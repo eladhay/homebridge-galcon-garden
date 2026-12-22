@@ -601,6 +601,7 @@ test('countdown snapshots discard malformed, unsolicited or stale results and ne
     await read.onclick()
     a.equal(field('countdown-value').textContent,'')
     a.match(field('countdown-note').textContent,/unavailable|busy|reopen|ordinary/i)
+    if(reply?.state==='busy')a.match(field('countdown-note').textContent,/local shutoff now/)
     a.doesNotMatch(field('countdown-note').textContent,/secret|\boff\b|idle|manual/i)
   }
   a.equal(state.writes,0)

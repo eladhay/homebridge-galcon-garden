@@ -37,6 +37,16 @@ test('the private package, README and GitHub name the same author and three supp
   }
 })
 
+test('time-left help covers stopping in both permission modes',()=>{
+  const help=text('demo/editor.html').match(/<p id="gg-countdown-help">([^<]+)<\/p>/)?.[1]
+  const guide=text('docs/CONFIG.md').split('## Read time left once\n')[1].split('\n## ')[0].replaceAll('**','')
+  for(const section of [help,guide]){
+    assert.match(section,/Use Stop (?:now|immediately) if available/)
+    assert.match(section,/Status only, Home can(?:not|[’']t) stop watering/)
+    assert.match(section,/local shutoff/)
+  }
+})
+
 test('the shipped Markdown links point to included files and current headings',()=>{
   for(const doc of pkg.files.filter(s=>s.endsWith('.md'))){
     for(const [,url] of text(doc).matchAll(/\]\(([^)]+)\)/g)){

@@ -561,7 +561,7 @@
             'Possible countdown. The type of run is unconfirmed. Check the program in Galcon BT and verify flow separately.'
         }else{
           const messages={
-            busy:viewOnly?'Bluetooth is busy. Use Stop immediately if needed.':'Bluetooth is busy. Let the current connection finish.',
+            busy:viewOnly?'Bluetooth is busy. Use Stop immediately if needed.':'Bluetooth is busy. To stop watering, use the local shutoff now.',
             unsupported:'This check needs an ordinary Linux account.',
             configuration:'Settings changed or could not be confirmed. Reopen Plugin Config.',
             changed:'The page changed. Reopen Plugin Config.',

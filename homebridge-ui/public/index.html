@@ -149,7 +149,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
     </details>
     <details id="gg-snapshot" class="gg-check" hidden>
       <summary>Time left on a run</summary>
-      <p id="gg-countdown-help">One reading briefly uses Bluetooth and can delay other controls. It cannot confirm water flow. If you need to stop, use Stop right away. If water keeps running, use the local shutoff.</p>
+      <p id="gg-countdown-help">This check can delay controls and cannot verify flow. Need to stop? Use Stop now if available. In Status only, Home can’t stop watering. Use the local shutoff if needed.</p>
       <button type="button" id="gg-read-countdown" aria-describedby="gg-countdown-help">Read time left once</button>
       <div id="gg-countdown-report" role="status" aria-atomic="true" hidden>
         <small id="gg-countdown-label" hidden>Time reported at the check · Snapshot only</small>

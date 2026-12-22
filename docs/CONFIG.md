@@ -82,7 +82,9 @@ A mismatch, clock change, stale forecast or missing coverage can prevent a resul
 
 Keep your current permissions. A saved, enabled timer supports this check in both **Status only** and **Manual** modes. Never start a run to diagnose a display problem.
 
-1. During an existing supervised run, open **Time left on a run**. If you need to stop watering, use Stop immediately. A reading can occupy Bluetooth for up to 55 seconds.
+**Need to stop watering?** Don’t wait for the reading. Use **Stop** immediately if available. In **Status only**, Home cannot stop watering. Use the local shutoff if Stop is unavailable or water keeps flowing.
+
+1. During an existing supervised run, open **Time left on a run**. The Bluetooth check can delay controls and cannot verify flow. A result can take up to 55 seconds.
 2. Choose **Read time left once**. Garden requests one status update. If the timer reports a countdown, the number shows how much time it reported at the check.
 3. Close the section to clear the result. With manual access, the display expires one minute after the click or sooner for a shorter reading. Garden checks for expiry again when you return to the page. A blank or expired result does not mean the valve closed.
 
