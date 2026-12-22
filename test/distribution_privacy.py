@@ -248,8 +248,7 @@ def check_tree(root=ROOT):
     return len(names)
 
 
-def standard_files(root):
-    meta = json.loads(read_file(root, Path('package.json')))
+def standard_files(meta):
     if (meta['name'] != 'homebridge-galcon-garden' or meta['private'] is not True
             or not re.fullmatch(r'\d+\.\d+\.\d+(?:-preview\.\d+)?', meta['version'])
             or not isinstance(meta['files'], list) or not meta['files']):
@@ -265,6 +264,10 @@ def standard_files(root):
 
 
 def check_archive(data, root=ROOT):
+    return verified_archive(data, root)[0]
+
+
+def verified_archive(data, root=ROOT):
     # npm emits one gzip stream with no filename/comment, then a simple tar of
     # regular files. Bound decompression and reject extended metadata, extra
     # streams, path aliases, links and unlisted entries. Never extract to disk.
@@ -274,7 +277,10 @@ def check_archive(data, root=ROOT):
     raw = decoder.decompress(data, ARCHIVE_LIMIT + 1)
     if not decoder.eof or decoder.unused_data or len(raw) > ARCHIVE_LIMIT or len(raw) % 512:
         raise Finding('unexpected gzip contents')
-    pending = standard_files(root)
+    # Derive the staging name and member list from the same verified bytes.
+    manifest = read_file(root, Path('package.json'))
+    meta = json.loads(manifest)
+    pending = standard_files(meta)
     count = len(pending)
     offset = 0
     while pending:
@@ -289,7 +295,8 @@ def check_archive(data, root=ROOT):
         end = offset + item.size
         content = raw[offset:end]
         inspect(name, content)
-        if content != read_file(root, check_path(name)):
+        expected = manifest if name == 'package.json' else read_file(root, check_path(name))
+        if content != expected:
             raise Finding('package differs from source', name)
         offset = (end + 511) // 512 * 512
         if any(raw[end:offset]):
@@ -297,4 +304,4 @@ def check_archive(data, root=ROOT):
         pending.remove(name)
     if len(raw)-offset < 1024 or any(raw[offset:]):
         raise Finding('unexpected tar trailer')
-    return count
+    return count, meta

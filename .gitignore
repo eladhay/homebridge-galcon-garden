@@ -27,3 +27,7 @@ private.json
 Garden-weekly-draft*.json
 Garden-cyclic-draft*.json
 Garden-forecast-*.json
+Garden-weekly-comparison*.json
+Garden-cyclic-comparison*.json
+controller.json
+AccessoryInfo.*.json

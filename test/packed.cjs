@@ -33,8 +33,9 @@ async function check(tmp) {
     'setup/check_profile.py','diagnostics/profile_probe.py']) {
     assert.ok(!pack.files.some(f=>f.path===study), 'Keep standalone diagnostics in the source tree only')
   }
-  execFileSync(process.env.PYTHON||'python3',['-ISB',join(root,'test/test_distribution_privacy.py'),
-    '--archive',join(tmp,pack.filename)],{cwd:root,stdio:'inherit',timeout:30000})
+  stage='archive privacy and npm file metadata'
+  execFileSync(process.env.PYTHON||'python3',['-ISB',join(root,'tools/stage_package.py'),
+    '--check',join(tmp,pack.filename)],{cwd:root,stdio:'inherit',timeout:45000})
   stage='offline installation'
   npm('install','--engine-strict','--no-save','--prefix',tmp,join(tmp,pack.filename))
   const dest=join(tmp,'node_modules',manifest.name)

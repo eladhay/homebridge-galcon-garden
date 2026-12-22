@@ -74,6 +74,39 @@ class DistributionPrivacy(unittest.TestCase):
         with self.assertRaises(audit.Finding):
             audit.check_path(names[0])
 
+    def test_private_downloads_and_pairing_files(self):
+        names = ('Garden-weekly-comparison.json', 'Garden-weekly-comparison (1).json',
+                 'Garden-cyclic-comparison.json', 'Garden-cyclic-comparison 2.json',
+                 'controller.json', 'AccessoryInfo.020102030405.json')
+        protected = [prefix + name for prefix in ('', 'downloads/') for name in names]
+        controls = ['package.json', 'config.schema.json', 'tools/paired/package.json']
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+
+            def git(*args):
+                subprocess.run(['git', *args], cwd=root, check=True, timeout=10,
+                               env={'PATH': os.environ['PATH'], 'HOME': str(root),
+                                    'GIT_CONFIG_NOSYSTEM': '1', 'GIT_CONFIG_GLOBAL': os.devnull},
+                               stdin=subprocess.DEVNULL, capture_output=True)
+
+            git('init', '--quiet', '--template=')
+            (root / '.gitignore').write_bytes(audit.read_file(audit.ROOT, Path('.gitignore')))
+            for name in protected + controls:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b'{}')
+            self.assertCountEqual(audit.source_names(root), ['.gitignore'] + controls)
+            self.assertEqual(audit.check_tree(root), 1 + len(controls))
+
+            # Git can still track ignored files. The privacy check must catch each one.
+            git('add', '--force', '--', *protected)
+            self.assertCountEqual(audit.source_names(root), ['.gitignore'] + controls + protected)
+            for name in protected:
+                with self.assertRaises(audit.Finding):
+                    audit.check_path(name)
+            with self.assertRaises(audit.Finding):
+                audit.check_tree(root)
+
     def test_new_export_paths_and_links(self):
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()

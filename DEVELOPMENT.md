@@ -73,5 +73,18 @@ The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` co
 
 ```sh
 npm pack --offline --ignore-scripts --pack-destination "$scratch"
-python3 -ISB test/test_distribution_privacy.py --archive "$scratch/homebridge-galcon-garden-0.3.0-preview.5.tgz"
+archive="$scratch/homebridge-galcon-garden-0.3.0-preview.5.tgz"
+python3 -ISB tools/stage_package.py --check "$archive"
 ```
+
+### Keep local paths out of npm metadata
+
+An npm version record can include the absolute path to a tarball in `_resolved`, even when you supply a relative filename. Keep the workspace path out of that record. The check above verifies the archive against the checkout, copies it into a neutral, owner-only temporary directory, reads the staged file metadata with the selected npm CLI’s bundled reader and removes the copy. The packed installation test runs the same check offline in CI.
+
+For an independent review, use the reviewed SHA-256 digest to retain a verified copy with a neutral filename.
+
+```sh
+python3 -ISB tools/stage_package.py --stage "$archive" "$reviewed_sha256"
+```
+
+Only the printed staging path has been checked. Moving or renaming the file changes the metadata. Remove the staged copy after the review. Both commands are offline and require the private preview manifest. Neither publishes a package. A future npm release requires separate authorization and another check of the final archive, CLI and anonymous registry metadata.
