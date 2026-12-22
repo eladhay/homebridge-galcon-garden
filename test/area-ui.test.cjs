@@ -342,7 +342,8 @@ test('timing edits preserve pending and completed timer comparisons over an exis
     ui.begin().send()
     ui.sent[0].port.onmessage({data:hourly()})
     ui.delay(30)
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
+    a.match($('occurrences').innerHTML,/One-time forecast[^<]*Garden sent no pause\./)
     const draft=panel.encode()
     state.answer=()=>gate.promise
     if(cyclic){
@@ -360,7 +361,7 @@ test('timing edits preserve pending and completed timer comparisons over an exis
     for(const after of [false,true]){
       if(after)ui.delay(90)
       a.equal($('programDifference').hidden,false,change+' '+(cyclic?'Cyclic':'Weekly'))
-      a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+      a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
       a.equal(panel.encode(),draft)
     }
     ui.place()

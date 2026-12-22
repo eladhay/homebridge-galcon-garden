@@ -1274,7 +1274,7 @@ test('Mixed week keeps the third distinct window on its original start across sh
   view.pageshow()
   const html=$('occurrences').innerHTML
   a.doesNotMatch(html,/12:15/)
-  a.match(html,/12:35.*Rain skip.*13:01.*Preview.*14:10.*Review/)
+  a.match(html,/12:35.*Threshold met.*13:01.*Preview.*14:10.*Review/)
   a.equal(html.match(/class="planRow"/g).length,3)
   a.equal(view.encode(),before)
 })
@@ -1534,7 +1534,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' keeps cleared weather separate
     a.match($('forecastMessage').textContent,/Open forecast.*Use sample/)
     a.doesNotMatch($('forecastMessage').textContent,/Open-Meteo|Imported/)
     a.equal($('occurrences').innerHTML.match(/>Review</g)?.length,3)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip|peak|mm counted|Sample weather/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met|peak|mm counted|Sample weather/)
     a.equal($('pauseRain').textContent,'')
     a.ok($('weekCredit').hidden&&$('pauseCredit').hidden)
     a.equal(encode(),draft)
@@ -1542,7 +1542,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' keeps cleared weather separate
   choose()
   $('useSample').click()
   set('sky','rain')
-  const example=()=>a.match($('occurrences').innerHTML,/Rain skip.*Sample weather/)
+  const example=()=>a.match($('occurrences').innerHTML,/Threshold met.*Sample weather/)
   example()
   for(const reset of [
     ()=>{set('rainOpt',false);set('rainOpt',true)},
@@ -1584,7 +1584,7 @@ test('a zone-only change warns about actual starts and rain even when all local 
   a.match($('occurrences').innerHTML,/16:00.*?Recheck.*?75% peak · 4 mm counted/)
   set('planZone','America/New_York')
   a.equal(first()-utc,5*hour)
-  a.doesNotMatch($('occurrences').innerHTML,/Rain skip|4 mm counted/)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met|4 mm counted/)
   a.match($('occurrences').innerHTML,/16:00.*?Recheck.*?10% peak · 0 mm counted/)
   a.match(status.textContent,/local settings match.*time zones differ.*start times.*rain advice/i)
   a.doesNotMatch(status.textContent,/All three settings match/)
@@ -1601,11 +1601,12 @@ test('mixed examples keep the same weather for starts sharing twelve complete ho
     $('useSample').click()
     return Array.from($('occurrences').innerHTML.matchAll(/<small class="[^"]*">([^<]+)<\/small>/g),m=>m[1])
   }
-  a.deepEqual(show(['12:15','12:35','13:00']),['Rain skip','Rain skip','Rain skip'])
-  a.equal($('occurrences').innerHTML.match(/80% peak · 3\.2 mm counted/g).length,3)
-  a.deepEqual(show(['12:15','12:35','13:01']),['Rain skip','Rain skip','Preview'])
+  a.deepEqual(show(['12:15','12:35','13:00']),['Threshold met','Threshold met','Threshold met'])
+  a.match($('page').innerHTML,/id="rainOpt"><span><b>Rain advice<\/b>/)
+  a.equal($('occurrences').innerHTML.match(/Sample weather · 80% peak · 3\.2 mm counted\. Garden sent no pause\./g).length,3)
+  a.deepEqual(show(['12:15','12:35','13:01']),['Threshold met','Threshold met','Preview'])
   a.match($('occurrences').innerHTML,/80% peak · 1\.4 mm counted/)
-  a.deepEqual(show(['12:15','13:01','13:35']),['Rain skip','Preview','Preview'])
+  a.deepEqual(show(['12:15','13:01','13:35']),['Threshold met','Preview','Preview'])
 })
 test('the second mixed start retains its shared hour after the first start passes',()=>{
   const {$,load,setNow}=preview()
@@ -1639,11 +1640,12 @@ test('mixed samples show separate decisions and never overrule a blocked start',
   $('useSample').click()
   set('sky','mixed')
   const results=()=>Array.from($('occurrences').innerHTML.matchAll(/<small class="[^"]*">([^<]+)<\/small>/g),m=>m[1])
-  a.deepEqual(results(),['Rain skip','Preview','Review'])
+  a.deepEqual(results(),['Threshold met','Preview','Review'])
+  a.equal($('occurrences').innerHTML.match(/Garden sent no pause\./g).length,1)
   for(const reason of ['conflict','rain','offline','busy','late','duplicate','clock','stale']){
     set('planScenario',reason)
     a.deepEqual(results(),['Skip','Skip','Skip'],reason)
-    a.doesNotMatch($('occurrences').innerHTML,/mm counted|peak|Forecast expires/)
+    a.doesNotMatch($('occurrences').innerHTML,/mm counted|peak|Forecast expires|Garden sent no pause/)
   }
   set('planScenario','good')
   set('rainOpt',false)
@@ -1658,12 +1660,15 @@ test('fresh advice warns only on covered starts after the imported forecast expi
   await openForecast(forecastFile())
   // File received at noon. Starts at 14:01 and tomorrow need fresh advice.
   a.equal(warnings(),2)
-  a.match(rows(),/14:00.*Rain skip.*14:01.*Recheck.*Forecast expires/)
-  a.equal(rows().match(/>Rain skip</g)?.length,1)
+  a.match(rows(),/14:00.*Threshold met.*14:01.*Recheck.*Forecast expires/)
+  a.equal(rows().match(/>Threshold met</g)?.length,1)
+  a.match(rows(),/Forecast file · 75% peak · 4 mm counted\. Garden sent no pause\./)
+  a.doesNotMatch(rows(),/Sample weather|One-time forecast/)
+  a.equal(rows().match(/Garden sent no pause\./g).length,1)
   a.equal(rows().match(/>Recheck</g)?.length,2)
   set('chance','90%')
   a.match(rows(),/14:00.*Preview.*14:01.*Recheck.*Forecast expires/)
-  a.doesNotMatch(rows(),/Rain skip/)
+  a.doesNotMatch(rows(),/Threshold met|Garden sent no pause/)
   set('chance','60%')
   set('planScenario','rain')
   a.equal(warnings(),0)
@@ -1680,6 +1685,7 @@ test('fresh advice warns only on covered starts after the imported forecast expi
   $('recalculate').click()
   a.equal(warnings(),0)
   a.equal(rows().match(/>Review</g)?.length,3)
+  a.doesNotMatch(rows(),/Threshold met|Garden sent no pause/)
   a.equal($('weekCredit').innerHTML,'')
 })
 for(const drift of [0,1500])test('Plugin Config projects forecast age through each start with '+drift+' ms elapsed drift',async()=>{
@@ -1698,7 +1704,7 @@ for(const drift of [0,1500])test('Plugin Config projects forecast age through ea
   const paused=$('pauseDays').children[0].children[1].children.map(t=>t.textContent)
   a.equal(rows.match(/4 mm counted/g)?.length,2)
   a.deepEqual({starts:labels.slice(0,2),paused},{
-    starts:['Rain skip',drift?'Recheck':'Rain skip'],
+    starts:['Threshold met',drift?'Recheck':'Threshold met'],
     paused:['13:20 · Threshold met',drift?'13:30 · Review':'13:30 · Threshold met']
   })
 })
@@ -1750,18 +1756,18 @@ test('a supplied forecast evaluates each weekly or cyclic start at the current r
   a.match(rows(),/Recheck.*75% peak · 4 mm counted.*Recheck.*10% peak · 0 mm counted.*Review.*coverage/)
   set('chance','80%')
   a.match(rows(),/Recheck.*75% peak · 0 mm counted/)
-  a.doesNotMatch(rows(),/Rain skip/)
+  a.doesNotMatch(rows(),/Threshold met/)
   set('chance','60%')
   $('cyclicMode').click()
   set('cycleTime','16:00')
   set('unit','hours')
   set('interval','8')
   a.match(rows(),/Recheck.*4 mm counted.*Recheck.*0 mm counted.*Recheck.*0 mm counted/)
-  a.doesNotMatch(rows(),/Rain skip|Preview/)
+  a.doesNotMatch(rows(),/Threshold met|Preview/)
   $('useSample').click()
   a.equal($('sky').disabled,false)
   a.equal($('useSample').hidden,true)
-  a.doesNotMatch(rows(),/Rain skip/)
+  a.doesNotMatch(rows(),/Threshold met/)
   a.doesNotMatch($('forecastMessage').textContent,/Imported/)
 })
 test('future and expired files, including a file aging during preview, give review only',async()=>{
@@ -1769,7 +1775,7 @@ test('future and expired files, including a file aging during preview, give revi
   load(rainyWeek)
   const review=()=>{
     a.equal($('occurrences').innerHTML.match(/>Review</g)?.length,3)
-    a.doesNotMatch($('occurrences').innerHTML,/peak|Rain skip/)
+    a.doesNotMatch($('occurrences').innerHTML,/peak|Threshold met/)
     a.match($('forecastMessage').textContent,/out of date|future/i)
   }
   await openForecast(forecastFile(noon+1))
@@ -1803,7 +1809,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' requires a forecast valid at f
   const review=$=>{
     a.match($('forecastMessage').textContent,/future/i)
     a.equal($('occurrences').innerHTML.match(/>Review</g)?.length,3)
-    a.doesNotMatch($('occurrences').innerHTML,/peak|Rain skip/)
+    a.doesNotMatch($('occurrences').innerHTML,/peak|Threshold met/)
     a.equal($('pauseRain').textContent,'')
     a.doesNotMatch($('pauseTiming').textContent,/received in time/)
   }
@@ -1811,7 +1817,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' requires a forecast valid at f
   // file.text() must not make a future receipt valid.
   const earliest=noon+60000
   const exact=await readFile(earliest,earliest,earliest+1)
-  a.match(exact('occurrences').innerHTML,/14:01.*Rain skip/)
+  a.match(exact('occurrences').innerHTML,/14:01.*Threshold met/)
   a.match(exact('pauseTiming').textContent,/received in time/)
   review(await readFile(earliest-1,earliest,earliest))
   const oldest=noon-2*hour+1
@@ -1828,13 +1834,13 @@ test('failed forecast imports clear prior advice and never silently replace it w
   for(const file of [{size:0,text},{size:65537,text},{size:65536,text},{size:3,text:async()=>{throw Error('private')}}]){
     await openForecast(file)
     a.equal($('occurrences').innerHTML.match(/>Review</g)?.length,3)
-    a.doesNotMatch($('forecastMessage').textContent+$('occurrences').innerHTML,/private|<img|peak|Rain skip/)
+    a.doesNotMatch($('forecastMessage').textContent+$('occurrences').innerHTML,/private|<img|peak|Threshold met/)
     a.equal($('sky').disabled,true)
     a.equal($('useSample').hidden,false)
   }
   a.equal(reads,1)
   $('useSample').click()
-  a.match($('occurrences').innerHTML,/Rain skip/)
+  a.match($('occurrences').innerHTML,/Threshold met/)
 })
 function delayedImport(open,text){
   let resolve,reject
@@ -1942,7 +1948,7 @@ test('a silently disabled forecast finishes without reviving an import or leavin
     set('rainOpt',true)
     $('recalculate').click()
     a.match($('forecastMessage').textContent,/No forecast selected/)
-    a.doesNotMatch($('occurrences').innerHTML,/Opening forecast|peak|Rain skip/)
+    a.doesNotMatch($('occurrences').innerHTML,/Opening forecast|peak|Threshold met/)
     await openForecast(file)
     a.match($('forecastMessage').textContent,/Imported forecast/)
   }
@@ -1955,7 +1961,7 @@ test('a pending forecast read is discarded after the editor is detached',async()
   await pending
   a.equal(waiting(),false)
   a.doesNotMatch($('forecastMessage').textContent,/Imported/)
-  a.doesNotMatch($('occurrences').innerHTML,/peak|Rain skip/)
+  a.doesNotMatch($('occurrences').innerHTML,/peak|Threshold met/)
 })
 test('idle forecasts advance starts and expire after two hours without restarting a finished countdown',async()=>{
   const {$,load,advance,openForecast,watchers}=preview()
@@ -2005,7 +2011,7 @@ test('an imported forecast rechecks the wall clock when a suspended panel become
   visible(false)
   setNow(noon+3*hour)
   visible(true)
-  a.doesNotMatch($('occurrences').innerHTML,/peak|Rain skip/)
+  a.doesNotMatch($('occurrences').innerHTML,/peak|Threshold met/)
   a.match($('forecastMessage').textContent,/out of date/i)
   a.deepEqual(watchers(),[1,1])
 })
@@ -2038,7 +2044,7 @@ test('a resumed panel counts the age at import plus elapsed time when the wall c
   setElapsed(hour+1)
   visible(true)
   a.equal(rows().match(/>Review</g)?.length,3)
-  a.doesNotMatch(rows(),/peak|Rain skip/)
+  a.doesNotMatch(rows(),/peak|Threshold met/)
   a.match($('forecastMessage').textContent,/out of date/i)
   a.deepEqual(watchers(),[1,1])
 })
@@ -2056,14 +2062,14 @@ for(const mode of ['weekly','cyclic'])test(mode+' imported advice stops when ela
   view.setNow(noon+1800000-500)
   view.setElapsed(1800000-1)
   view.visible(true)
-  a.match($('occurrences').innerHTML,/12:30.*Rain skip/)
+  a.match($('occurrences').innerHTML,/12:30.*Threshold met/)
   view.advance(noon+1800000-499)
   for(const elapsed of [1800000,1801000]){
     if(elapsed>1800000){
       view.setElapsed(elapsed)
       view.pageshow()
     }
-    a.match($('occurrences').innerHTML,/12:30.*Review.*already.*13:30.*Rain skip/)
+    a.match($('occurrences').innerHTML,/12:30.*Review.*already.*13:30.*Threshold met/)
     const paused=$('pauseDays').children[0].children[1].children
     a.deepEqual(paused.slice(0,2).map(t=>t.textContent),['12:30 · Review','13:30 · Threshold met'])
     a.match($('pauseNote').textContent,/already/)
@@ -2080,7 +2086,7 @@ test('an unchanged sample preview keeps its elapsed deadline when the calendar w
   view.setElapsed(1500)
   view.visible(true)
   view.advance(noon+60000)
-  a.match($('occurrences').innerHTML,/12:02.*Rain skip/)
+  a.match($('occurrences').innerHTML,/12:02.*Threshold met/)
   view.advance(noon+119500)
   a.match($('occurrences').innerHTML,/12:02.*Review.*already/)
   a.deepEqual(view.watchers(),[1,1])
@@ -2131,7 +2137,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' cannot revive a reached start 
   const blocked=()=>{
     const first=$('occurrences').innerHTML.split('13:30')[0]
     a.match(first,/12:30.*Review.*already/)
-    a.doesNotMatch(first,/Rain skip/)
+    a.doesNotMatch(first,/Threshold met/)
     a.equal($('pauseTiming').textContent,'')
     a.equal($('pauseWhen').textContent,'')
     a.match($('pauseNote').textContent,/already/)
@@ -2148,7 +2154,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' cannot revive a reached start 
   view.setNow(noon+1800001)
   view.setElapsed(1800501)
   view.pageshow()
-  a.match($('occurrences').innerHTML,/13:30.*Rain skip/)
+  a.match($('occurrences').innerHTML,/13:30.*Threshold met/)
   a.match($('pauseNote').textContent,/progress/)
 })
 test('a corrected wall clock permits fresh file advice without keeping an erroneous future date',async()=>{
@@ -2162,7 +2168,7 @@ test('a corrected wall clock permits fresh file advice without keeping an errone
   view.setNow(noon+20)
   view.setElapsed(20)
   await view.openForecast(forecastFile())
-  a.match($('occurrences').innerHTML,/12:30.*Rain skip/)
+  a.match($('occurrences').innerHTML,/12:30.*Threshold met/)
 })
 for(const mode of ['weekly','cyclic'])test(mode+' clock rollback cannot restore advice for a passed start',async()=>{
   const {$,load,encode,advance,setNow,setElapsed,visible,pageshow,openForecast,watchers}=preview()
@@ -2172,7 +2178,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' clock rollback cannot restore 
   const original=encode()
   const rows=()=>$('occurrences').innerHTML
   await openForecast(forecastFile())
-  a.match(rows(),/Fri,? 1 Jan.*12:30.*Rain skip/)
+  a.match(rows(),/Fri,? 1 Jan.*12:30.*Threshold met/)
   advance(noon+31*60000)
   a.doesNotMatch(rows(),/Fri,? 1 Jan/)
   if(mode==='weekly')visible(false)
@@ -2182,7 +2188,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' clock rollback cannot restore 
   else pageshow()
   const review=()=>{
     a.equal(rows().match(/>Review</g)?.length,3)
-    a.doesNotMatch(rows(),/peak|Rain skip/)
+    a.doesNotMatch(rows(),/peak|Threshold met/)
     a.match($('forecastMessage').textContent,/clock/i)
     a.equal($('sky').disabled,true)
   }
@@ -2196,7 +2202,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' clock rollback cannot restore 
   a.match(rows(),/peak/)
   $('useSample').click()
   a.equal($('sky').disabled,false)
-  a.match(rows(),/Rain skip/)
+  a.match(rows(),/Threshold met/)
 })
 for(const mode of ['weekly','cyclic'])test(mode+' cannot revive a passed start with a small backward step',async()=>{
   for(const [past,delta,back] of [[500,500,900],[1950,0,1900]]){
@@ -2215,10 +2221,10 @@ for(const mode of ['weekly','cyclic'])test(mode+' cannot revive a passed start w
     a.doesNotMatch(after,/Fri,? 1 Jan/)
     a.match(after,/peak/)
     const reversed=check(-back,delta+100)
-    a.doesNotMatch(reversed,/Rain skip|peak/)
+    a.doesNotMatch(reversed,/Threshold met|peak/)
     a.equal(reversed.match(/>Review</g)?.length,3)
     a.match($('forecastMessage').textContent,/clock/i)
-    a.doesNotMatch(check(5000,5000),/Rain skip|peak/)
+    a.doesNotMatch(check(5000,5000),/Threshold met|peak/)
   }
 })
 for(const phase of ['reading','displaying'])test('two seconds of clock skew tolerated while '+phase+' a forecast',async()=>{
@@ -2269,7 +2275,7 @@ test('replacing or disabling the forecast keeps one calendar clock and detaching
   a.match(limited.$('occurrences').innerHTML,/Recheck.*4 mm counted/)
   limited.setNow(noon+3*hour)
   limited.$('recalculate').click()
-  a.doesNotMatch(limited.$('occurrences').innerHTML,/peak|Rain skip/)
+  a.doesNotMatch(limited.$('occurrences').innerHTML,/peak|Threshold met/)
 })
 test('a slow draft import cannot erase a newer forecast selection, even after returning to samples',async()=>{
   const {$,load,openForecast,openDraft,current,pending:waiting}=preview()

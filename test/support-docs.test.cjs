@@ -71,3 +71,18 @@ test('the optional Python check precedes entering a name and stays out of the pr
   }
   assert.doesNotMatch(text('demo/Galcon-Plugin-Config.html'),/id="gg-(?:check-bluez|bluez-check|identifier)"/)
 })
+
+test('the optional BlueZ check asks only the existing local bus about registration',()=>{
+  const section=guide.split('### Optional BlueZ discovery\n')[1].split('\n### ')[0]
+  const address=text('setup/bluez_select.py').match(/^BUS = '(unix:path=\/[^']+)'$/m)[1]
+  const commands=Array.from(section.matchAll(/~~~sh\n([\s\S]*?)\n~~~/g),m=>m[1])
+  assert.equal(commands.length,3)
+  assert.ok(commands[0].endsWith(' --check-bindings'))
+  assert.equal(commands[1].replace(/\\\n/g,' ').replace(/\s+/g,' '),
+    '[ -S '+address.slice('unix:path='.length)+' ] && /usr/bin/busctl --address='+address+
+    ' --auto-start=no --allow-interactive-authorization=no --no-pager --timeout=2s'+
+    ' call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.bluez')
+  assert.ok(commands[2].endsWith(' --find'))
+  assert.match(section,/`b true`.*permission/)
+  assert.match(section,/`b false`.*installed/)
+})

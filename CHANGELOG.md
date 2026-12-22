@@ -10,7 +10,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 - A local Bluetooth access check, a separate Python check for optional BlueZ discovery and confirmation of idle before linking.
 - A full Plugin Config editor with manual limits and read-only program estimates. Check time left without turning off manual Stop access.
 - Weekly and Cyclic draft planning, comparison tools and a browser simulator using sample data.
-- Optional rain advice with hourly totals, forecast age checks and a preview of affected starts. A matching Weekly reading can show the projected end of a one-run pause and the following start. Garden sends no pause.
+- Optional **Rain advice** labels each forecast that meets the threshold and identifies its source. A matching Weekly reading can show the projected end of a one-run pause and the following start. Garden sends no pause.
 - A linked author badge and optional support links.
 
 ### Recovery and verification

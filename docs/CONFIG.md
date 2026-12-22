@@ -78,7 +78,7 @@ Replacing the preview resets both planner tabs, copies only the selected program
 
 ### Compare a forecast with the stored program
 
-Match the draft to the timer’s active program, including the time zone and numbered start. Choose **Ready and idle**, enable **Skip for rain** and [request or open a forecast](WEATHER.md#check-a-real-forecast-once). While idle, select **Read stored program**. The comparison applies to the first estimated start and uses the forecast already in this window.
+Match the draft to the timer’s active program, including the time zone and numbered start. Choose **Ready and idle**, enable **Rain advice** and [request or open a forecast](WEATHER.md#check-a-real-forecast-once). While idle, select **Read stored program**. The comparison applies to the first estimated start and uses the forecast already in this window.
 
 **What if I skipped just this run?** When the first matching Weekly start meets the threshold, look for **Preview only**. Garden checks whether ending a pause one minute after the planned finish would cover just that start. If the timing is unclear, the preview stays hidden. Cyclic plans show advice for the assumed start only.
 
@@ -120,7 +120,7 @@ If the cached reading is inconclusive, confirm idle independently and open **Req
 
 ### Check weather here
 
-The full installed dashboard can make [one approved area forecast request](WEATHER.md#in-homebridge-ui-x). For offline practice, choose **Ready and idle → Skip for rain → Mixed week** under the sample forecast. Review [pause coverage](WEATHER.md#check-pause-coverage) before treating one recommendation as relevant to another start.
+The full installed dashboard can make [one approved area forecast request](WEATHER.md#in-homebridge-ui-x). For offline practice, choose **Ready and idle → Rain advice → Mixed week** under the sample forecast. Review [pause coverage](WEATHER.md#check-pause-coverage) before treating one recommendation as relevant to another start.
 
 ### Store or remove a draft
 

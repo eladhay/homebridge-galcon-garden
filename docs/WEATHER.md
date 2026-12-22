@@ -5,7 +5,7 @@
 ## Try sample weather
 
 1. Open the [sample editor](../README.md#try-the-editor-offline). Under **Programs & rain · Preview**, choose a [Weekly or Cyclic draft](PROGRAM.md#what-the-planner-supports) and check the time zone.
-2. Set **Simulate conditions** to **Ready and idle**. Enable **Skip for rain**. Choose **Use sample** if offered, then select **Mixed week**. Look for the **Sample weather** label.
+2. Set **Simulate conditions** to **Ready and idle**. Enable **Rain advice**. Choose **Use sample** if offered, then select **Mixed week**. Look for the **Sample weather** label.
 3. Review **Next three times**. Change the hourly chance or total rainfall threshold. Each start has its own window, so a later run can get a different answer.
 
 For a separate example, open `demo/Galcon-Rain-Check.html` from the extracted source. Leave the area empty. Under **Rain by start**, select an occurrence and expand **Show all 12 hours**. The initial weather is fictional.
@@ -25,9 +25,11 @@ Garden uses the next 12 **complete** forecast hours. For a 07:15 UTC start, the 
 | Editor label | Meaning |
 | --- | --- |
 | **Preview** | The total is below the selected threshold. This gives no assurance that the timer is ready. |
-| **Rain skip** | The total meets the threshold. The timer’s program stays unchanged. |
+| **Threshold met** | Check the source and total below this start. Garden sent no pause. The saved program can still water. |
 | **Recheck** | The forecast would be more than two hours old at the start. Obtain another forecast closer to the start. |
 | **Review** | Advice is unavailable. Check forecast age, coverage, the draft and the clock. |
+
+A result marked **Sample weather** uses fictional measurements. **Forecast file** uses data you opened. **One-time forecast** uses the last check you requested. To compare a real forecast with your timer, [read the stored program](CONFIG.md#compare-a-forecast-with-the-stored-program).
 
 The two-hour limit runs from receipt. A file can be fresh now and already too old for a later start. The underlying weather model may be older still. Files dated in the future or older than two hours cannot support a fresh decision.
 
@@ -53,7 +55,7 @@ This is optional. [Review what the service receives](#what-leaves-your-device) b
 
 ### In Homebridge UI X
 
-1. In the installed full editor, select **Ready and idle → Skip for rain → Check weather here**. Check the time zone and the next start.
+1. In the installed full editor, select **Ready and idle → Rain advice → Check weather here**. Check the time zone and the next start.
 2. Enter decimal latitude and longitude for a nearby area. Confirm the rounded **Area to share**. Leave the timing box clear to check now, or select **Check before the next start** and choose a lead time.
 3. If you agree, select **Share this rounded area once with Open-Meteo**. Choose **Check now** or **Schedule one check** within one minute.
 4. For a delayed request, keep the panel open and the computer awake. Closing the panel, changing the draft or missing the scheduled minute cancels the pending check. Cancel cannot recall a sent request. A scheduled check never rolls forward to another start.

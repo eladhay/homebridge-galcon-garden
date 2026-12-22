@@ -218,7 +218,7 @@ test('an explicit no-link timing result replaces idle and retires timer and rain
   await button.onclick()
   a.match(report.textContent,/reported idle.*9400 ms/)
   a.ok(!$('useEstimate').disabled)
-  a.match($('occurrences').innerHTML,/Rain skip/)
+  a.match($('occurrences').innerHTML,/Threshold met/)
   const reads=state.reads
   state.answer=()=>({state:'no-link'})
   await button.onclick()
@@ -1332,10 +1332,10 @@ test('stored plans require a weather choice even when saved with rain off, with 
     if(!restricted){
       a.match($('forecastMessage').textContent,/Open forecast.*Use sample/)
       a.match($('occurrences').innerHTML,/Review/)
-      a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+      a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
       $('useSample').onclick()
     }
-    a.match($('occurrences').innerHTML,/Rain skip.*Sample weather/)
+    a.match($('occurrences').innerHTML,/Threshold met.*Sample weather/)
     a.equal(state.writes,0)
     a.deepEqual(state.calls,[])
   }
@@ -1496,14 +1496,14 @@ async function forecastEditor(draft,options={}){
   $('pauseCheck').open=true
   $('pauseHours').value='6'
   await wetForecast($)
-  a.match($('occurrences').innerHTML,/Rain skip/)
+  a.match($('occurrences').innerHTML,/Threshold met/)
   a.match($('pauseRain').textContent,/1 at threshold/)
   return ui
 }
 function heldAdvice($){
   noHours($)
   a.match($('occurrences').innerHTML,/Review/)
-  a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
   a.match($('forecastMessage').textContent,/reopen Plugin Config/i)
   a.match($('pauseNote').textContent,/reopen Plugin Config/i)
   a.equal($('pauseSummary').textContent,'Review the timing')
@@ -1579,7 +1579,7 @@ test('saved timer or program changes retire rain and pause advice for the whole 
     state.answer=()=>draft===friday?{...estimate,line:fridayLine('00:30')}:{state:'interval',days:3}
     if(draft===friday)await read()
     else await checkDays(ui)
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     if(change==='timer')state.blocks[0].address=Array(6).fill('C3').join(':')
     if(change==='program')state.blocks[0].programDraft=JSON.stringify({...draft,minutes:15})
     if(change==='server')state.answer=()=>({state:'configuration'})
@@ -1660,7 +1660,7 @@ test('an invalid Weekly line from the timer retires advice while invalid pasted 
   $('estimateText').value='invalid'
   $('estimateText').oninput()
   $('reviewEstimate').onclick()
-  a.match($('occurrences').innerHTML,/Rain skip/)
+  a.match($('occurrences').innerHTML,/Threshold met/)
   a.ok($('estimateReview').hidden)
   a.equal(state.calls.length,0)
   state.answer=()=>({...estimate,line:'invalid'})
@@ -1697,7 +1697,7 @@ test('a settings warning still retires advice after closing the timing panel, or
   state.answer=()=>({state:'busy'})
   await field('time-idle').onclick()
   a.match(field('idle-report').textContent,/busy/i)
-  a.match($('occurrences').innerHTML,/Rain skip/)
+  a.match($('occurrences').innerHTML,/Threshold met/)
   const gate=deferred()
   state.answer=()=>gate.promise
   const job=field('time-idle').onclick()
@@ -1728,7 +1728,7 @@ test('collapsing a pending program check hides the result and retires stale rain
     await pending
     a.equal(field('stored-card').hidden,true)
     a.match($('differenceText').textContent,/closed before comparison/)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
     a.doesNotMatch($('pauseRain').textContent,/at threshold/)
     a.equal(state.calls.length,1)
     a.equal(state.writes,0)
@@ -1748,7 +1748,7 @@ test('a late forecast cannot revive advice after a rejected binding check or aff
   heldAdvice($)
   for(const ui of [reopened,offline]){
     await ui.advance(60000)
-    a.match(ui.$('occurrences').innerHTML,/Rain skip/)
+    a.match(ui.$('occurrences').innerHTML,/Threshold met/)
     a.match(ui.$('pauseRain').textContent,/1 at threshold/)
     a.deepEqual(ui.state.calls,[])
     a.equal(ui.state.writes,0)
@@ -1780,7 +1780,7 @@ test('Apply retires weather immediately across a stale tab, draft removal and an
     a.deepEqual(state.calls,[])
   }
 })
-test('moving a matched start cannot turn a dry timer window into a Rain skip for a different hour',async()=>{
+test('moving a matched start cannot turn a dry timer window into a Threshold met for a different hour',async()=>{
   const {$,panel,state,read}=await open()
   panel.load(JSON.stringify(friday))
   $('pauseCheck').open=true
@@ -1797,7 +1797,7 @@ test('moving a matched start cannot turn a dry timer window into a Rain skip for
   const held=()=>{
     a.match($('differenceText').textContent,/Timer estimate.*compare again/i)
     a.match($('occurrences').innerHTML,/01:30.*Review/)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
     a.match($('pauseNote').textContent,/Galcon BT/)
     a.equal($('pauseRain').textContent,'')
   }
@@ -1812,7 +1812,7 @@ test('moving a matched start cannot turn a dry timer window into a Rain skip for
   state.answer=()=>({...estimate,line:fridayLine('01:30')})
   await read()
   a.ok($('programDifference').hidden)
-  a.match($('occurrences').innerHTML,/01:30.*Rain skip.*4 mm counted/)
+  a.match($('occurrences').innerHTML,/01:30.*Threshold met.*4 mm counted/)
   a.match($('pauseRain').textContent,/1 at threshold/)
   a.equal(JSON.parse(panel.encode()).plan.starts[0],'01:30')
   a.deepEqual(state.calls.map(call=>call[0]),['/weekly','/weekly','/weekly'])
@@ -1823,7 +1823,7 @@ function zoneHold($){
   a.match($('differenceText').textContent,/time zone.*compare again/i)
   a.equal($('programDifference').hidden,false)
   a.match($('occurrences').innerHTML,/Review/)
-  a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
   noHours($)
   a.equal($('pauseRain').textContent,'')
   a.equal($('pauseTiming').textContent,'')
@@ -1876,7 +1876,7 @@ test('a Weekly estimate holds rain after a zone change until that source is chec
     }
     await compare()
     a.equal($('programDifference').hidden,true)
-    a.match($('occurrences').innerHTML,/Rain skip.*4 mm counted/)
+    a.match($('occurrences').innerHTML,/Threshold met.*4 mm counted/)
     a.match($('pauseRain').textContent,/1 at threshold/)
     a.match($('rainCaption').textContent,/Atlantic\/Azores/)
     a.equal(state.calls.length,direct?3:0)
@@ -1926,7 +1926,7 @@ test('two time zones with the same offset now can select different rain hours af
   $('planZone').oninput()
   zoneHold($)
   $('discardCheck').onclick()
-  a.match($('occurrences').innerHTML,/Rain skip.*4 mm counted/)
+  a.match($('occurrences').innerHTML,/Threshold met.*4 mm counted/)
 })
 
 test('Weekly evidence reviewed from Cyclic holds different rain advice without replacing the current draft',async()=>{
@@ -1955,11 +1955,11 @@ test('Weekly evidence reviewed from Cyclic holds different rain advice without r
     if(prior!=='unchanged'){
       a.ok($('differenceText').textContent.includes(source+' estimate'))
       a.match($('occurrences').innerHTML,/Review/)
-      a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+      a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
       await compare('00:30')
     }
     a.ok($('programDifference').hidden)
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     a.equal(state.writes,0)
   }
 })
@@ -1974,7 +1974,7 @@ test('a pasted Weekly match follows numbered times, weekdays and duration, indep
     $('amount').oninput()
     await wetForecast($)
     a.ok($('programDifference').hidden)
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     if(edit==='row'){
       $('enable0').checked=false
       $('enable3').checked=true
@@ -1990,7 +1990,7 @@ test('a pasted Weekly match follows numbered times, weekdays and duration, indep
       }
     }
     a.match($('differenceText').textContent,/Pasted estimate.*compare again/i)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
     $('discardCheck').onclick()
     a.ok($('programDifference').hidden)
     if(edit==='restore'){
@@ -1999,7 +1999,7 @@ test('a pasted Weekly match follows numbered times, weekdays and duration, indep
       noHours($)
       $('recalculate').onclick()
     }
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     a.deepEqual(state.calls,[])
     a.equal(state.writes,0)
   }
@@ -2018,12 +2018,12 @@ for(const [draft,field] of [[friday,'enable0'],[rainyCycle,'cycleRepeats']]){
       const compare=()=>source==='Pasted'?paste():weekly?ui.read():checkDays(ui)
       await compare()
       a.ok($('programDifference').hidden)
-      a.match($('occurrences').innerHTML,/Rain skip/)
+      a.match($('occurrences').innerHTML,/Threshold met/)
       for(const checked of [false,true]){
         $(field).checked=checked
         if(source==='Pasted')await advance(60000)
         else $('recalculate').onclick()
-        a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+        a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
         a.equal($('pauseRain').textContent,'')
         noHours($)
       }
@@ -2035,7 +2035,7 @@ for(const [draft,field] of [[friday,'enable0'],[rainyCycle,'cycleRepeats']]){
       a.match($('pauseNote').textContent,/Galcon BT/)
       await compare()
       a.ok($('programDifference').hidden)
-      a.match($('occurrences').innerHTML,/Rain skip/)
+      a.match($('occurrences').innerHTML,/Threshold met/)
       a.match($('pauseRain').textContent,/1 at threshold/)
       a.deepEqual(JSON.parse(panel.encode()),draft)
       a.equal(state.calls.length,source==='Timer'?2:0)
@@ -2059,7 +2059,7 @@ test('an invalid Cyclic duration neither changes a day match nor hides a changed
     $('cycleDuration').value='00:10'
     $('recalculate').onclick()
     a.equal($('programDifference').hidden,!change)
-    a.equal(/Rain skip/.test($('occurrences').innerHTML),!change)
+    a.equal(/Threshold met/.test($('occurrences').innerHTML),!change)
   }
   a.deepEqual(state.calls,[])
   a.equal(state.writes,0)
@@ -2076,18 +2076,18 @@ test('a detailed Cyclic read compares all four fields and keeps rain and pause a
     a.ok(!$('cycleReadTable').hidden)
     a.match($('cycleReadTitle').textContent,new RegExp(label))
     a.match($('cycleReadTable').innerHTML,/Timer estimate.*Draft.*Repeat every.*Start in.*Start at.*Duration/)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
     a.equal($('pauseRain').textContent,'')
     state.answer=()=>({state:'interval',days:3})
     await checkDays(ui)
     pasteCount($,3)
     a.equal($('programDifference').hidden,false)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
     state.answer=()=>cycleSettings
     await checkDays(ui)
     a.equal($('cycleReadTitle').textContent,'All four settings match')
     a.ok($('programDifference').hidden)
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     a.equal(panel.encode(),initial)
     a.equal(state.writes,0)
   }
@@ -2118,7 +2118,7 @@ test('timer comparisons expire on invalid or reverted edits and zone changes on 
     $('recalculate').onclick()
     if(change==='zone')$('cyclicMode').onclick()
     a.equal($('programDifference').hidden,false,change)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
     a.ok($('cycleReadResult').hidden)
   }
 })
@@ -2181,7 +2181,7 @@ test('silent edits cannot leave previously matched rain totals visible after a r
     const ui=await forecastEditor(currentCycle),{$,state}=ui,gate=deferred()
     state.answer=()=>cycleSettings
     await checkDays(ui)
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     state.answer=()=>gate.promise
     if(when==='before')$('cycleTime').value='03:00'
     const pending=checkDays(ui)
@@ -2190,7 +2190,7 @@ test('silent edits cannot leave previously matched rain totals visible after a r
     gate.resolve(cycleSettings)
     await pending
     a.equal($('programDifference').hidden,false)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
     a.equal($('pauseRain').textContent,'')
     a.ok($('cycleReadTable').hidden)
     a.equal(state.writes,0)
@@ -2218,7 +2218,7 @@ test('a matched Cyclic day estimate flags a new day count without claiming a tim
 function checkDifference($){
   a.equal($('programDifference').hidden,false)
   a.match($('differenceText').textContent,/4 days.*3 days/)
-  a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
   a.match($('occurrences').innerHTML,/Review/)
   a.equal($('pauseRain').textContent,'')
   a.equal($('pauseTiming').textContent,'')
@@ -2281,12 +2281,12 @@ for(const draft of [friday,rainyCycle]){
       a.match($('pauseNote').textContent,/Refresh/)
       a.equal($('pauseRain').textContent,'')
       a.match($('occurrences').innerHTML,/Review.*Refresh/)
-      a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted|>Preview</)
+      a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted|>Preview</)
       noHours($)
     }
     $('recalculate').onclick()
     a.equal(panel.encode(),original)
-    a.match($('occurrences').innerHTML,/Rain skip.*4 mm counted/)
+    a.match($('occurrences').innerHTML,/Threshold met.*4 mm counted/)
     a.match($('pauseRain').textContent,/1 at threshold/)
     a.equal($('rainBreakdown').hidden,false)
     a.deepEqual(state.calls,[])
@@ -2302,7 +2302,7 @@ test('silently restored rain opt-out drops forecast data and holds the start ver
       a.throws(panel.encode,/preview-changed/)
       a.equal($('rainSettings').hidden,true)
       a.match($('occurrences').innerHTML,/Review.*Refresh/)
-      a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted|>Preview</)
+      a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted|>Preview</)
       noHours($)
     }
     $('recalculate').onclick()
@@ -2310,7 +2310,7 @@ test('silently restored rain opt-out drops forecast data and holds the start ver
     a.match($('occurrences').innerHTML,/>Preview</)
     $('rainOpt').checked=true
     $('rainOpt').oninput()
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
     noHours($)
     a.deepEqual(state.calls,[])
     a.equal(state.writes,0)
@@ -2326,7 +2326,7 @@ test('refreshing a restored draft cannot revive a forecast that expired during r
   await advance(Rain.maxAge+1)
   $('recalculate').onclick()
   a.match($('occurrences').innerHTML,/Forecast out of date/)
-  a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
   noHours($)
 })
 test('silently restored Cyclic fields block a first-only click until the draft is refreshed',async()=>{
@@ -2379,7 +2379,7 @@ test('a conflicting day count holds weather and pause advice in either order wit
     state.answer=()=>({state:'interval',days:4})
     if(first==='weather'){
       await wetForecast($)
-      a.match($('occurrences').innerHTML,/Rain skip/)
+      a.match($('occurrences').innerHTML,/Threshold met/)
     }
     await checkDays(ui)
     if(first==='timer')await wetForecast($)
@@ -2397,7 +2397,7 @@ test('a conflicting day count holds weather and pause advice in either order wit
     state.answer=()=>({state:'interval',days:3})
     await checkDays(ui)
     a.equal($('programDifference').hidden,true)
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     a.equal(state.calls.length,3)
   }
 })
@@ -2418,14 +2418,14 @@ test('a matching day count cannot support hourly rain advice, even with the same
     }
     await wetForecast($)
     a.ok($('programDifference').hidden)
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     for(const unit of ['hours','days']){
       $('unit').value=unit
       $('unit').oninput()
       a.equal($('programDifference').hidden,false)
       a.ok($('differenceText').textContent.includes(source+' estimate matched an earlier draft'))
       a.match($('occurrences').innerHTML,/Review/)
-      a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+      a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
       a.equal($('pauseRain').textContent,'')
     }
     a.equal(state.calls.length,Number(source==='Timer'))
@@ -2586,7 +2586,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' weather disagreement survives 
     $('pauseCheck').open=true
     $('pauseHours').value='6'
     await wetForecast($)
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     if(mode==='weekly')await read()
     else{
       state.answer=()=>({state:'interval',days:4})
@@ -2601,13 +2601,13 @@ for(const mode of ['weekly','cyclic'])test(mode+' weather disagreement survives 
       a.equal($('weeklyRead').hidden,checked!==prior)
       a.equal($('programDifference').hidden,false)
       a.equal($('differenceText').textContent,original)
-      a.doesNotMatch($('occurrences').innerHTML,/Rain skip|mm counted/)
+      a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
       a.match($('pauseNote').textContent,/Galcon BT/)
       a.equal($('pauseRain').textContent,'')
       a.deepEqual(JSON.parse(panel.encode()),draft)
     }
     $('discardCheck').onclick()
-    a.match($('occurrences').innerHTML,/Rain skip/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
     a.equal(state.calls.length,1)
     a.equal(state.writes,0)
   }
@@ -2618,18 +2618,18 @@ test('reviewing a different Weekly estimate flags the differing fields and prese
   const draft={...rainyCycle,mode:'weekly',plan:{days:[5],starts:['00:30',null,null,null]}}
   panel.load(JSON.stringify(draft))
   await wetForecast($)
-  a.match($('occurrences').innerHTML,/Rain skip/)
+  a.match($('occurrences').innerHTML,/Threshold met/)
   await read()
   a.equal($('programDifference').hidden,false)
   a.match($('differenceText').textContent,/weekdays.*start.*duration/)
-  a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
   a.deepEqual(JSON.parse(panel.encode()),draft)
   $('chance').value='40%'
   $('chance').oninput()
   a.equal($('estimateReview').hidden,true)
   a.equal($('programDifference').hidden,false)
   $('discardCheck').onclick()
-  a.match($('occurrences').innerHTML,/Rain skip/)
+  a.match($('occurrences').innerHTML,/Threshold met/)
   a.equal(state.calls.length,1)
   a.equal(state.writes,0)
 })
@@ -2647,7 +2647,7 @@ test('Weekly disagreement survives weekday reselection and unordered draft input
     a.equal($('programDifference').hidden,false)
     a.match($('differenceText').textContent,/start rows or times/)
     a.doesNotMatch($('differenceText').textContent,/weekdays/)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
   }
 })
 
@@ -2677,7 +2677,7 @@ test('a passive change and reversal cannot erase a previous disagreement',async(
     $('cycleTime').value=at
     await advance(60000)
     a.equal($('programDifference').hidden,false)
-    a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
     a.match($('pauseNote').textContent,/Galcon BT/)
     if(at==='00:40')a.match($('differenceText').textContent,/earlier draft/)
     else checkDifference($)

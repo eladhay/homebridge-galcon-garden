@@ -421,7 +421,7 @@ async function checkArea({page,field,save,state,configPath}){
       else{
         const rows=field('occurrences').locator('.planRow small')
         assert.deepEqual(await rows.allTextContents(),['Review','Review','Review'])
-        assert.doesNotMatch(await field('occurrences').innerText(),/Sample weather|mm counted|Rain skip/)
+        assert.doesNotMatch(await field('occurrences').innerText(),/Sample weather|mm counted|Threshold met/)
       }
       assert.ok(!await consent.isChecked()&&await check.isDisabled())
       assert.equal(state.lookups,index+1)
@@ -1095,7 +1095,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.match(await field('differenceText').textContent(),/Timer estimate 4 days · Draft 3 days/)
   await field('rainOpt').check()
   assert.match(await field('occurrences').textContent(),/Review/)
-  assert.doesNotMatch(await field('occurrences').textContent(),/Rain skip/)
+  assert.doesNotMatch(await field('occurrences').textContent(),/Threshold met/)
   await field('pauseCheck > summary').click()
   await field('pauseNote').filter({hasText:/Recheck the estimate/}).waitFor()
   assert.equal(await field('pauseRain').textContent(),'')

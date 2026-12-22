@@ -280,7 +280,7 @@ async function navigate(id){
       set(g('draftAction'),'store')
       // Keep the next section out of the crop on browsers with shorter native fields.
       g('apply').style.visibility='hidden'
-      if(!p('occurrences').textContent.includes('Rain skip'))throw Error('No example rain skip')
+      if(!p('occurrences').textContent.includes('Threshold met'))throw Error('No sample reached the rain threshold')
     }
     g('planner').gardenPlanner.encode()
     top=id.startsWith('pause-')?p('pauseCheck').getBoundingClientRect().top-12:

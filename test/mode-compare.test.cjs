@@ -152,7 +152,7 @@ test('the comparison includes projected starts even when sample rain would skip 
   $('useSample').onclick()
   $('sky').value='rain'
   $('sky').oninput()
-  assert.match($('occurrences').innerHTML,/Rain skip/i)
+  assert.match($('occurrences').innerHTML,/Threshold met/i)
   assert.deepEqual(columns($)[1].dates,starts.cyclic)
 })
 

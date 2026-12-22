@@ -279,7 +279,7 @@ async function check(){
   expect(!p('programDifference').hidden&&p('differenceText').textContent.includes('Pasted estimate 4 days · Draft 3 days'))
   expect(encoded()===beforePin&&!p('rainOpt').checked)
   p('rainOpt').click()
-  expect(!p('occurrences').textContent.includes('Rain skip')&&p('occurrences').textContent.includes('Review'))
+  expect(!p('occurrences').textContent.includes('Threshold met')&&p('occurrences').textContent.includes('Review'))
   for(const id of ['cyclePaste','programDifference'])expect(p(id).clientWidth>0&&p(id).scrollWidth<=p(id).clientWidth+1)
   p('discardCheck').click()
   expect(p('programDifference').hidden)
@@ -417,7 +417,7 @@ async function check(){
   const checkAdvice=()=>{
     const text=p('occurrences').textContent
     const due=(text.match(/Forecast expires before this start/g)||[]).length
-    expect(due>=2&&due<=3&&(text.match(/Recheck/g)||[]).length===due&&(text.match(/Rain skip/g)||[]).length===3-due)
+    expect(due>=2&&due<=3&&(text.match(/Recheck/g)||[]).length===due&&(text.match(/Threshold met/g)||[]).length===3-due)
   }
   expect(p('forecastMessage').textContent.includes('Imported forecast'))
   checkAdvice()
@@ -434,7 +434,7 @@ async function check(){
     expect(p('sky').disabled&&!p('useSample').hidden&&noCredits())
     expect(p('forecastMessage').textContent.includes('Open forecast or Use sample'))
     const rows=p('occurrences').textContent
-    expect((rows.match(/Review/g)||[]).length===3&&!/Rain skip|Recheck|mm counted/.test(rows)&&encoded()===planned)
+    expect((rows.match(/Review/g)||[]).length===3&&!/Threshold met|Recheck|mm counted/.test(rows)&&encoded()===planned)
   }
   p('rainOpt').click()
   expect(p('rainSettings').hidden&&noCredits()&&p('rainBreakdown').hidden&&!p('rainHours').rows.length)
@@ -478,12 +478,12 @@ async function check(){
     expect(p('rainBreakdown').hidden&&!p('rainHours').textContent)
   }finally{Date.now=realNow}
   p('recalculate').click()
-  expect(!/Rain skip|Recheck/.test(p('occurrences').textContent)&&encoded()===planned&&noCredits())
+  expect(!/Threshold met|Recheck/.test(p('occurrences').textContent)&&encoded()===planned&&noCredits())
   await open(data)
   checkAdvice()
   step('unavailable forecast')
   await open('{}')
-  expect(p('forecastMessage').textContent.includes('Could not open')&&!/Rain skip|Recheck/.test(p('occurrences').textContent)&&noCredits())
+  expect(p('forecastMessage').textContent.includes('Could not open')&&!/Threshold met|Recheck/.test(p('occurrences').textContent)&&noCredits())
   p('useSample').click()
   expect(!p('sky').disabled&&p('useSample').hidden&&encoded()===planned&&noCredits())
   step('pause credit beside an imported forecast')

@@ -80,7 +80,7 @@ function weekly(snapshot){
     '<section id="programDifference" hidden><strong>Check the program before using rain advice</strong>'+
     '<p id="differenceText" role="status"></p><p>Estimates can be old. Check the saved program and next irrigation in Galcon BT. You can also set this check aside to explore your draft.</p>'+
     '<div class="weekActions"><button type="button" id="discardCheck">Continue with draft only</button></div></section>'+
-    '<section class="forecast"><label class="check"><input type="checkbox" id="rainOpt"><span><b>Skip for rain</b><span class="sub">Check 12 full hours after each start. Advice cannot skip actual watering.</span></span></label>'+
+    '<section class="forecast"><label class="check"><input type="checkbox" id="rainOpt"><span><b>Rain advice</b><span class="sub">Check 12 full hours after each start. Watering stays unchanged.</span></span></label>'+
     '<div id="rainSettings" hidden><div id="forecastSource"><label>Sample forecast<select id="sky"><option value="mixed">Mixed week</option><option value="rain">Rainy</option><option value="dry">Dry</option><option value="stale">Out of date</option></select></label></div>'+
     '<p class="sub" id="forecastMessage" role="status"></p>'+
     '<div class="rules"><label>Chance at least<select id="chance"><option>40%</option><option selected>60%</option><option>80%</option><option>90%</option></select></label><label>Total at least<select id="amount"><option>1 mm</option><option selected>2 mm</option><option>3 mm</option><option>5 mm</option></select></label></div></div></section>'+
@@ -1065,10 +1065,14 @@ function weekly(snapshot){
       if(r==='example'&&forecast.decision==='review')r='review'
       if(r==='example'&&forecast.refreshBeforeStart)r='recheck'
       if(r==='example'&&forecast.decision==='skip')r='rain-skip'
+      if(r==='rain-skip'){
+        if(forecastSource)hint=(forecastSource.online?'One-time forecast':'Forecast file')+' · '+hint
+        hint+='. Garden sent no pause.'
+      }
       const when=label.format(new Date(row.date+'T12:00:00Z'))
       const ok=r==='example'
       const end=ok?' – '+row.finish+(row.nextDay?' (+1)':''):''
-      return '<div class="planRow"><b>'+toText(when)+(row.number?'<em>Start '+row.number+'</em>':'')+'</b><span>'+row.at+end+'</span><small class="'+(ok?'':'skip')+'">'+(ok?'Preview':r==='recheck'?'Recheck':r==='review'?'Review':r==='rain-skip'?'Rain skip':'Skip')+'</small></div>'+
+      return '<div class="planRow"><b>'+toText(when)+(row.number?'<em>Start '+row.number+'</em>':'')+'</b><span>'+row.at+end+'</span><small class="'+(ok?'':'skip')+'">'+(ok?'Preview':r==='recheck'?'Recheck':r==='review'?'Review':r==='rain-skip'?'Threshold met':'Skip')+'</small></div>'+
         (hint?'<div class="hint">'+toText(hint)+'</div>':'')+
         (reasons[r]?'<p class="sub">'+reasons[r]+'. This slot is skipped.</p>':'')
     }).join('')

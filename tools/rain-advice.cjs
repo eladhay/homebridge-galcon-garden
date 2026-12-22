@@ -178,7 +178,7 @@ async function cli(args,{get=globalThis.fetch,now=Date.now,tick=()=>performance.
     checkClock=draftClock(at,tick,length)
     try{draft=readDraft(file,at)}
     catch{log('Invalid draft. Choose a regular Garden draft file up to 2048 bytes. No request made.');return 1}
-    if(!draft.rain.enabled){log('Skip for rain is off in this draft. No request made.');return 0}
+    if(!draft.rain.enabled){log('Rain advice is off in this draft. No request made.');return 0}
     previous=preflight(draft,at,length)
     if(previous.decision)return noRequest(previous,log)
   }

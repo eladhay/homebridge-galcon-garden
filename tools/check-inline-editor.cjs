@@ -110,7 +110,7 @@ async function exercise(fragment,width){
     p('enable3').click()
     change(p('time4'),'18:40')
     p('rainOpt').click()
-    check(p('occurrences').textContent.includes('Rain skip'))
+    check(p('occurrences').textContent.includes('Threshold met'))
     layout()
     const week=encode()
     check(JSON.parse(week).plan.starts.join(',')===',,,18:40')

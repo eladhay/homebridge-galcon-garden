@@ -107,7 +107,23 @@ In the full editor, choose **Check Python support**. For a terminal check, run t
 ~~~
 
 - `bindings-ready` means Python loaded Gio and GLib. Confirm BlueZ is already running and discovery is permitted. This check cannot determine range or find a device.
-- `bindings-unavailable` or any other result means stop new setup. Ask the host administrator to check the system Python installation, PyGObject and the Gio and GLib libraries. Keep Homebridge unprivileged. A missing library does not imply a weak Bluetooth signal.
+- `bindings-unavailable` or any other result means stop new setup. Ask the host administrator to check that `/usr/bin/python3` can import `gi` (PyGObject) and load Gio and GLib. Keep Homebridge unprivileged. A missing library does not imply a weak Bluetooth signal.
+
+**If Python support or discovery fails**, check BlueZ registration separately. An existing status link can still work when both prerequisites are missing. On a host with a running system bus and `busctl`, use the same ordinary account. This asks the local bus daemon whether BlueZ is registered without activating BlueZ, scanning or listing devices.
+
+~~~sh
+[ -S /run/dbus/system_bus_socket ] &&
+  /usr/bin/busctl --address=unix:path=/run/dbus/system_bus_socket \
+    --auto-start=no --allow-interactive-authorization=no --no-pager --timeout=2s \
+    call org.freedesktop.DBus /org/freedesktop/DBus \
+    org.freedesktop.DBus NameHasOwner s org.bluez
+~~~
+
+- `b true` means BlueZ is registered right now. Discovery permission and Bluetooth range still need separate checks.
+- `b false` means BlueZ is unregistered right now. It may still be installed.
+- No output or an error leaves registration unknown.
+
+If registration is missing or unknown, pause new setup and ask the host administrator to check the local bus and BlueZ. Leave services unchanged. Confirm both Python support and BlueZ registration before searching.
 
 Use only an idle, disconnected timer that is unpaired and unblocked in BlueZ. If those conditions hold, use one search method. For a separate terminal search, run the following command.
 
