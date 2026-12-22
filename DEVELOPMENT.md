@@ -19,6 +19,8 @@ node test/packed.cjs --check-boot
 
 The privacy test checks source paths and contents. In a Git checkout, the index provides tracked names and modes. The scanner reads working files, including untracked files that Git does not ignore. A partially staged file can contain different bytes in the index. Check a clean clone of the exact revision before sharing. It cannot decide whether an otherwise ordinary example describes a real place or routine. Review the entire proposed change and the images yourself.
 
+Keep guide images in the repository and link them with relative Markdown paths. For a new or changed illustration, use an offline sample, then inspect the pixels, text, codes, metadata and link targets before staging it. Check the exact file with a local SHA-256 tool. After visual review, update its path and digest in `REVIEWED_IMAGES` in `test/distribution_privacy.py`. Include the image and digest in the same review. The source and package checks reject unexpected image bytes. A matching digest confirms only that the file is the one reviewed.
+
 The verification suite uses simulated radios and disposable files. It runs the JavaScript and Python tests, checks how a cached valve reopens, installs the packed plugin offline and compares the generated pages with their sources. The boot check starts isolated Homebridge instances. A successful run does not establish real reception, controller delivery or water flow.
 
 ## Paired upgrade and rollback

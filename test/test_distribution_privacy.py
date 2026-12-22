@@ -232,6 +232,66 @@ class DistributionPrivacy(unittest.TestCase):
                     timeout=5, capture_output=True)
                 self.assertEqual((result.returncode, result.stdout, result.stderr), (expected, b'', b''))
 
+    def test_reviewed_illustrations(self):
+        names = {n for n in audit.source_names(audit.ROOT) if n.endswith(('.png', '.svg'))}
+        self.assertEqual(names, set(audit.REVIEWED_IMAGES))
+        for name in names:
+            image = audit.read_file(audit.ROOT, Path(name))
+            audit.inspect(name, image)
+            with self.assertRaisesRegex(audit.Finding, 'unreviewed illustration'):
+                audit.inspect('other/' + name, image)
+        with self.assertRaisesRegex(audit.Finding, 'unreviewed illustration'):
+            audit.inspect('demo/scene.svg', b'<svg/>')
+
+    def test_replaced_illustration_in_source_and_package(self):
+        # Same size, different pixels. Even a matching archive and clean PNG
+        # metadata cannot replace the prior visual review.
+        def chunk(kind, body):
+            return pack('>I', len(body)) + kind + body + pack('>I', zlib.crc32(kind + body))
+
+        image = 'docs/images/manual-control.png'
+        original = audit.read_file(audit.ROOT, Path(image))
+        audit.inspect(image, original)
+        size = original[16:24]
+        width, height = int.from_bytes(size[:4], 'big'), int.from_bytes(size[4:], 'big')
+        self.assertLessEqual((width + 1) * height, audit.LIMIT)
+        replacement = (audit.PNG + chunk(b'IHDR', size + bytes([8, 0, 0, 0, 0]))
+                       + chunk(b'IDAT', zlib.compress(bytes((width + 1) * height))) + chunk(b'IEND', b''))
+        self.assertIsNone(audit.png_issue(replacement))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            data = json.dumps(dict(name='homebridge-galcon-garden', version='1.0.0',
+                                   private=True, files=[image])).encode()
+            (root / 'package.json').write_bytes(data)
+            (root / image).parent.mkdir(parents=True)
+            (root / image).write_bytes(replacement)
+            entries = [('package.json', data), (image, replacement)]
+            with self.assertRaisesRegex(audit.Finding, 'unreviewed illustration'):
+                audit.check_tree(root)
+            with self.assertRaisesRegex(audit.Finding, 'unreviewed illustration'):
+                audit.check_archive(package(entries), root)
+
+    def test_illustration_links(self):
+        ref = b'![Sample](images/manual-control.png)'
+        audit.inspect('docs/CONFIG.md', ref)
+        audit.inspect('README.md', ref.replace(b'images/', b'docs/images/'))
+        for link in (ref, b'![Sample](https://example.org/image.png)', b'![Sample][capture]',
+                     b'![a[b](docs/images/manual-control.png)](https://example.org/foo.png)',
+                     br'![a\](docs/images/manual-control.png)](https://example.org/foo.png)',
+                     b'![Sample](docs/./images/manual-control.png)',
+                     b'![Sample](docs/images/new.png)', b'![Sample](file:///pictures/a.png)',
+                     b'![Sample](../docs/images/manual-control.png)', b'<img src="example.png">',
+                     b'<picture><source srcset="example.png"></picture>',
+                     b'[Local](%252f' + b'Users%252fexample%252ffile)',
+                     b'[Local](&#47;Users&#47;example&#47;file)'):
+            with self.assertRaises(audit.Finding):
+                audit.inspect('README.md', link)
+        for name in ('index.html', 'sample.css', 'demo.js', 'README.md'):
+            for value in (b'data&#58;image/png;base64,example', b'file%253A///pictures/example'):
+                with self.assertRaises(audit.Finding) as raised:
+                    audit.inspect(name, value)
+                self.assertNotIn('example', str(raised.exception))
+
     def test_metadata_and_trailing_data(self):
         def chunk(kind, body):
             return pack('>I', len(body)) + kind + body + pack('>I', zlib.crc32(kind + body))

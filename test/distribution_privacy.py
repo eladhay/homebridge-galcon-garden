@@ -5,6 +5,7 @@ or echo matching bytes. A finding identifies a rule and a path fingerprint.
 """
 from contextlib import ExitStack
 from hashlib import sha256
+from html import unescape
 import json
 import os
 from pathlib import Path
@@ -67,6 +68,44 @@ SAMPLE_ADDRESSES = set('''
 SAMPLE_NAMES = set('XXXXXXX AAAAAAA 0000000 ABC1234 BBBBBBB 1234567 ABC1DEF ABC1DEG'.split())
 
 
+# Pin the bytes seen in visual review. The PNG container alone cannot tell us
+# whether a screenshot shows a real installation. Never refresh these in CI.
+REVIEWED_IMAGES = {
+    'demo/scene.svg': '755b93750aa540ee616f2d5660e902053151a6ed0db3db246bec0ca49367a651',
+    'docs/images/cyclic-draft.png': '6baddd2fbcf315346c04e4072ce79c000ed279336ec87a1d51458ed863f626d1',
+    'docs/images/link-timer.png': '5acde59f4f3f7521c77e4f71dba917a683c1004f8461ef20057d6c9dd88a80f8',
+    'docs/images/manual-control.png': '9dd7cbd49b0c8fbd50dc3c9e1ca25ee7ed18ffdf737390d34f4a4172ed00c268',
+    'docs/images/pause-coverage.png': 'f083f4e968dcd8b1fb70502b6f0d6cb646a465016440faa1b7528989142012d5',
+    'docs/images/pause-until.png': 'e7c3ba6fd42cae642068b047e8181ac5b361562e47729a95838c0a009dfd1f54',
+    'docs/images/program-rain.png': 'efd817ebb53b541b0983c797be211f7c6d7a8f21a85b624fb42d0037a249d944',
+    'docs/images/rain-hours.png': 'e629c9ced0fb4be7063446dec4ebbf2ca75d696695dc6aff67129e4b2392d253',
+    'docs/images/stored-program.png': 'dcc0d2cd3f91c10c6548f89db24ebc40473bef587755f32df54f639d9dfabf9f',
+    'docs/images/time-left.png': 'ebd6305d302f482ef888909942eaec3208eda5e3b3fee0af0cc0ac31ecf97af0',
+    'docs/images/weekly-compare.png': 'e5d7ad2f87206f9411e6395717af16ebdbead626c18b8bb7de7b545a3164f731',
+    'docs/images/weekly-draft.png': '35d25c78113e45dc026ae9d023bfde97ce12170bb82e80f77bd62cf14bf05d93',
+    'docs/images/weekly-view.png': '610b52e5900b214016df39c5049b53f4ac5b4de5c2801ead59e955b61cd870f1',
+}
+
+
+def illustration_issue(text, name):
+    # Source and generated pages use inline vector shapes, no embedded photos.
+    if re.search(r'<(?:img|image|source|picture)\b|\bsrcset\s*=|\bdata\s*:\s*image/|\bfile\s*:/', text, re.I):
+        return 'unreviewed image or file reference'
+    if not name.endswith('.md'):
+        return None
+    # The guides use a small subset of Markdown. Keep destinations literal,
+    # repository-relative and restricted to illustrations already reviewed.
+    for part in text.split('![')[1:]:
+        match = re.match(r'[^\[\]\\\r\n]*\]\(([A-Za-z0-9_./-]+)\)', part)
+        if not match:
+            return 'unreviewed Markdown image'
+        target = match[1]
+        if (target.startswith('/') or Path(target).as_posix() != target
+                or (Path(name).parent / target).as_posix() not in REVIEWED_IMAGES):
+            return 'unreviewed Markdown image'
+    return None
+
+
 class Finding(ValueError):
     """Safe to report even when a file name itself contains a secret."""
 
@@ -78,7 +117,20 @@ class Finding(ValueError):
 def text_issue(data, name=''):
     if b'\0' in data:
         return 'binary data'
-    text = re.sub(r'\\+', '/', unquote(data.decode('utf-8')).replace(r'\/', '/'))
+    text = data.decode('utf-8')
+    rendered = name.endswith(('.md', '.html', '.svg', '.js', '.mjs', '.css'))
+    for _ in range(4):
+        if rendered:
+            issue = illustration_issue(text, name)
+            if issue:
+                return issue
+        decoded = unquote(unescape(text) if rendered else text)
+        if decoded == text:
+            break
+        text = decoded
+    else:
+        return 'excessive encoding'
+    text = re.sub(r'\\+', '/', text.replace(r'\/', '/'))
     # These are calls to GLib's cancellation API, not credential values.
     if name in ('setup/bluez_select.py', 'test/test_bluez_select.py'):
         text = re.sub(r'\btoken\s*=\s*gio\.Cancellable\.new(?:\(\)|\.return_value)', '', text)
@@ -189,6 +241,8 @@ def inspect(name, data):
     issue = png_issue(data) if name.endswith('.png') else text_issue(data, name)
     if issue:
         raise Finding(issue, name)
+    if name.endswith(('.png', '.svg')) and sha256(data).hexdigest() != REVIEWED_IMAGES.get(name):
+        raise Finding('unreviewed illustration', name)
 
 
 def index_names(data):
