@@ -119,3 +119,63 @@ test('setup failures and scenario warnings clean up without retry or disclosure'
   suite([],'controls','Unexpected test host diagnostics · controls · pairing-length · lines 1',1)
   suite([],'startup','Paired test failed at controls · startup (1)',1)
 })
+
+// Execute the restart parent with real temporary files and simulated process
+// results. Only its fixed numeric categories may reach the upgrade runner.
+function restartFailure(fault, result) {
+  const fs=require('node:fs'), path=require('node:path')
+  const dir=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'test-restart-'))
+  const file=require.resolve('../tools/paired/restart.cjs')
+  const local=require('node:module').createRequire(file)
+  const calls=[], marks=[]
+  const child=(_exe,args)=>{
+    const step=args[args.length-1]
+    calls.push(step)
+    if(step===fault)return result
+    return {status:0,stdout:'checked\n',stderr:''}
+  }
+  const load=name=>name==='node:child_process'?{spawnSync:child}:local(name)
+  try {
+    fs.writeFileSync(path.join(dir,'package.json'),JSON.stringify({name:'homebridge',...modern}))
+    const mock={}
+    const launch=require('node:vm').compileFunction(fs.readFileSync(file,'utf8'),
+      ['require','__dirname','module','process'])
+    launch(load,path.dirname(file),mock,{versions:{node:'24.0.0'},execPath:process.execPath})
+    const restart=mock.exports(dir,dir,code=>marks.push(code))
+    assert.throws(()=>['initial','upgrade','rollback'].forEach(restart),
+      error=>!error.message.includes(privateText))
+    assert.equal(calls[calls.length-1],fault)
+    return marks[marks.length-1]
+  } finally {fs.rmSync(dir,{recursive:true,force:true})}
+}
+
+test('each failed paired boot stops immediately and identifies its stage',()=>{
+  const steps=['initial','upgrade','restart','disabled','status','recovery','rollback']
+  for(const [index,step] of steps.entries()){
+    assert.equal(restartFailure(step,{status:99,stderr:privateText}),31+index)
+  }
+  assert.equal(restartFailure('upgrade',{status:0,stderr:'',stdout:privateText}),32)
+  assert.equal(restartFailure('rollback',{status:null,signal:'SIGTERM',stderr:notice}),37)
+})
+
+test('restart warnings stay fatal and use fixed codes without forwarding child text',()=>{
+  const code=stderr=>restartFailure('initial',{status:0,stdout:'checked\n',stderr})
+  assert.equal(code(notice),41)
+  assert.equal(code('Error when sending event notifications: '+privateText),42)
+  assert.equal(code('HAP-NodeJS WARNING: '+privateText),43)
+  assert.equal(code('(node:10) DeprecationWarning: '+privateText),44)
+  assert.equal(code(notice+'\n'+privateText),45)
+  assert.equal(code('restart-test initial 99\n'+privateText),45)
+})
+
+test('paired upgrade reports a fixed code when its private directory cannot be created',()=>{
+  const {spawnSync}=require('node:child_process')
+  const file=require.resolve('./upgrade.cjs')
+  // A regular file cannot contain a scratch directory. No pairing or npm needed.
+  const result=spawnSync(process.execPath,[file,'--paired'],{
+    encoding:'utf8',timeout:10000,env:{TMPDIR:file,TEMP:file,TMP:file}
+  })
+  assert.equal(result.status,20)
+  assert.equal(result.stdout,'')
+  assert.ok(result.stderr==='Paired upgrade failed with code 20\n')
+})

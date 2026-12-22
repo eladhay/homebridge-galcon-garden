@@ -8,7 +8,12 @@ const fs = require('node:fs')
 const path = require('node:path')
 const diagnostics = require('./diagnostics.cjs')
 
-module.exports = function rehearsal(dir,host) {
+// The public workflow suppresses stdout and stderr. Report the current boot
+// through the parent's exit status. Never forward a child's exit code.
+const bootCode={initial:31,upgrade:32,restart:33,disabled:34,status:35,recovery:36,rollback:37}
+const warningCode={'pairing-length':41,events:42,characteristic:43,runtime:44,unclassified:45}
+
+module.exports = function rehearsal(dir,host,mark) {
   dir=fs.realpathSync(dir)
   host=fs.realpathSync(host)
   const hb=JSON.parse(fs.readFileSync(path.join(host,'package.json'),'utf8'))
@@ -28,6 +33,7 @@ module.exports = function rehearsal(dir,host) {
     assert.equal(stage,order.shift())
     const steps=stage==='upgrade'?['upgrade','restart','disabled','status','recovery']:[stage]
     for(const step of steps) {
+      mark(bootCode[step])
       const result=spawnSync(process.execPath,[...args,path.join(__dirname,'restart-host.cjs'),step],{
         cwd:home,encoding:'utf8',timeout:30000,env:{HOME:home,TMPDIR:home,HOMEBRIDGE_ROOT:host}
       })
@@ -36,7 +42,12 @@ module.exports = function rehearsal(dir,host) {
         throw Error('Restart failed during '+step+' at '+(line?line[1]+' line '+line[2]:'startup')+
           ' ('+(result.error?.code || result.signal || result.status)+')')
       }
-      diagnostics(result.stderr,step,hb)
+      try {
+        diagnostics(result.stderr,step,hb)
+      } catch (error) {
+        if(Object.hasOwn(warningCode,error.category))mark(warningCode[error.category])
+        throw error
+      }
       assert.ok(result.stdout==='checked\n','Unexpected restart output')
       boots++
     }

@@ -20,6 +20,8 @@ module.exports = function warnings(stderr,mode,hb) {
       lines.some(line=>line.includes('Error when sending event notifications'))?'events':
       lines.some(line=>line.includes('HAP-NodeJS WARNING:'))?'characteristic':
       lines.some(line=>/^\(node:\d+\) \w+Warning:/.test(line))?'runtime':'unclassified'
-    throw Error('Unexpected test host diagnostics · '+mode+' · '+category+' · lines '+lines.length)
+    const error=Error('Unexpected test host diagnostics · '+mode+' · '+category+' · lines '+lines.length)
+    error.category=category
+    throw error
   }
 }

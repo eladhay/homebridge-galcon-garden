@@ -141,14 +141,20 @@ async function withRegistry(packages,run){
   }
 }
 
-async function rehearse(dir,uiRoot,paired){
+// Paired run exit codes for the quiet CI wrapper. See tools/paired/restart.cjs
+// for the seven boot codes (31–37) and fatal diagnostic codes (41–45).
+async function rehearse(dir,uiRoot,paired,mark){
   const prior=join(dir,'prior'),site=join(dir,'host'),dest=join(site,'node_modules',name)
   fs.mkdirSync(site)
-  const restart=paired?require('../tools/paired/restart.cjs')(dir,hb):null
+  const restart=paired?require('../tools/paired/restart.cjs')(dir,hb,mark):null
   const env={HOME:dir,TMPDIR:dir,PATH:process.env.PATH,HOMEBRIDGE_ROOT:hb,npm_config_cache:join(dir,'cache'),
     npm_config_userconfig:join(dir,'empty-user'),npm_config_globalconfig:join(dir,'empty-global')}
+  // Explicit pipes keep execFileSync from forwarding a failing child's
+  // stderr to the terminal before the paired error handler can report.
+  const pipes=paired?{stdio:'pipe'}:{}
   const npm=(...args)=>execFileSync('npm',[...args,'--offline','--no-audit','--no-fund',
-    '--ignore-scripts','--no-update-notifier'],{cwd:dir,env,encoding:'utf8',timeout:30000})
+    '--ignore-scripts','--no-update-notifier'],{...pipes,cwd:dir,env,encoding:'utf8',timeout:30000})
+  mark(21) // Reconstruct the reviewed fixture
   const fixture=baseline()
   fs.mkdirSync(prior)
   for(const [file,data] of fixture)fs.writeFileSync(join(prior,file),data,{flag:'wx'})
@@ -157,6 +163,7 @@ async function rehearse(dir,uiRoot,paired){
     a.equal(result.name,name)
     return {...result,source,tar:join(dir,result.filename)}
   }
+  mark(22) // Build both archives
   const previous=pack(prior),candidate=pack(repo)
   a.deepEqual(previous.files.map(f=>f.path).sort(),[...fixture.keys()].sort())
   a.notEqual(previous.version,candidate.version)
@@ -165,7 +172,7 @@ async function rehearse(dir,uiRoot,paired){
     a.equal(fs.realpathSync(dest),join(fs.realpathSync(site),'node_modules',name))
     a.equal(JSON.parse(read(join(dest,'package.json'))).version,pkg.version)
     for(const file of pkg.files)a.deepEqual(read(join(dest,file.path)),read(join(pkg.source,file.path)))
-    const output=execFileSync(process.execPath,[__filename,'--child'],{cwd:site,env,timeout:15000,
+    const output=execFileSync(process.execPath,[__filename,'--child'],{...pipes,cwd:site,env,timeout:15000,
       input:JSON.stringify({phase,previous:cache})})
     cache=JSON.parse(output)
   }
@@ -209,23 +216,24 @@ async function rehearse(dir,uiRoot,paired){
       await install('upgrade',candidate,'next')
       await install('rollback',previous,previous.version)
     })
-    console.log('Loopback registry passed four installs by name and two UI X draft checks')
   }else{
     for(const [phase,pkg] of [['initial',previous],['upgrade',candidate],['rollback',previous]]){
+      mark(23) // Offline install
       npm('install',...options,pkg.tar)
+      mark(24) // File comparison and cached accessory checks
       check(phase,pkg)
       if(restart)restart(phase)
     }
   }
+  mark(25) // Rollback residue and uninstall
   for(const {path} of candidate.files){
     if(!previous.files.some(f=>f.path===path))a.equal(fs.existsSync(join(dest,path)),false)
   }
   npm('uninstall','--prefix',site,'--no-save','--no-package-lock',name)
   a.equal(fs.existsSync(dest),false)
-  if(restart)console.log('One disposable HomeKit pairing passed upgrade, disabled startup, status only, recovery and rollback with a simulated timer')
-  console.log(JSON.stringify({from:previous.version,to:candidate.version,rollback:true,uninstalled:true,
+  return {from:previous.version,to:candidate.version,rollback:true,uninstalled:true,
     synthetic:true,sameUUID:true,disabledZonePreserved:true,
-    ...(restart?{pairedBoots:7,simulatedStarts:1,simulatedStops:1,automaticCommands:0}:{commands:0})}))
+    ...(restart?{pairedBoots:7,simulatedStarts:1,simulatedStops:1,automaticCommands:0}:{commands:0})}
 }
 if(process.argv[2]==='--child'){
   exercise().catch(err=>{console.error(err);process.exitCode=1})
@@ -233,7 +241,29 @@ if(process.argv[2]==='--child'){
   const flags=process.argv.slice(2)
   const paired=flags.length===1&&flags[0]==='--paired'
   a.ok(!flags.length||paired||(flags.length===2&&flags[0]==='--registry'&&flags[1]),'Expected --paired or --registry with UI X fixture path')
-  const tmp=fs.mkdtempSync(join(tmpdir(),'garden-replace-'))
-  rehearse(tmp,flags[1]&&resolve(flags[1]),paired).finally(()=>fs.rmSync(tmp,{recursive:true,force:true}))
-    .catch(error=>{console.error(error);process.exitCode=1})
+  let code=20 // Host and controller setup
+  const mark=status=>{
+    // An unknown phase must never turn a failure into a successful process.
+    code=1
+    a.ok(Number.isInteger(status)&&((status>=21&&status<=25)||
+      (status>=31&&status<=37)||(status>=41&&status<=45)))
+    code=status
+  }
+  async function run(){
+    const tmp=fs.mkdtempSync(join(tmpdir(),'garden-replace-'))
+    let summary
+    try { summary=await rehearse(tmp,flags[1]&&resolve(flags[1]),paired,mark) }
+    finally {
+      try { fs.rmSync(tmp,{recursive:true,force:true}) }
+      catch (error) { code=26; throw error }
+    }
+    // Only report success after the disposable controller has been removed.
+    if(flags[0]==='--registry')console.log('Loopback registry passed four installs by name and two UI X draft checks')
+    if(paired)console.log('One disposable HomeKit pairing passed upgrade, disabled startup, status only, recovery and rollback with a simulated timer')
+    console.log(JSON.stringify(summary))
+  }
+  run().catch(error=>{
+    process.exitCode=paired?code:1
+    console.error(paired?'Paired upgrade failed with code '+code:error)
+  })
 }
