@@ -1,0 +1,66 @@
+{
+  "pluginAlias": "GalconGarden",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "GL7001A only. The Linux Homebridge server or compatible HOOBS box needs Bluetooth LE within direct range of the timer. Your phone and Wi-Fi cannot relay this link. Verify idle from the final spot before enabling manual watering.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Valve name",
+        "type": "string",
+        "default": "Garden",
+        "minLength": 1,
+        "maxLength": 48
+      },
+      "address": {
+        "title": "Provisioned Bluetooth address",
+        "type": "string",
+        "pattern": "^([A-Fa-f0-9]{2}:){5}[A-Fa-f0-9]{2}$",
+        "description": "From the local setup check. Never guess this from the printed name."
+      },
+      "addressType": {
+        "title": "Address type",
+        "type": "string",
+        "enum": [
+          "public",
+          "random"
+        ]
+      },
+      "enabled": {
+        "title": "Connect to the verified timer for status",
+        "type": "boolean",
+        "default": false,
+        "description": "Requires a supported Linux Bluetooth LE adapter. Close Galcon BT and any other app using the timer."
+      },
+      "enableControl": {
+        "type": "boolean",
+        "title": "Allow real manual watering",
+        "default": false,
+        "description": "Enables timed Start and early Stop in Home. Test in person with a local shutoff available."
+      },
+      "maximumDuration": {
+        "title": "Manual watering limit in seconds",
+        "type": "integer",
+        "minimum": 60,
+        "maximum": 10800,
+        "multipleOf": 60,
+        "default": 300,
+        "description": "Choose 1 to 180 whole minutes in seconds. Default 300. Runs over 5 minutes are experimental. Supervise the first test with a local shutoff."
+      },
+      "duration": {
+        "title": "Default duration in seconds",
+        "type": "integer",
+        "minimum": 60,
+        "maximum": 10800,
+        "default": 60,
+        "multipleOf": 60,
+        "description": "Used after restart. Default 60. Choose a whole minute up to your limit."
+      }
+    },
+    "required": [
+      "name"
+    ]
+  },
+  "customUi": true
+}

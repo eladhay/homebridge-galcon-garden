@@ -1,0 +1,803 @@
+'use strict'
+const test=require('node:test')
+const a=require('node:assert/strict')
+const {open,saved,estimate,settle,deferred}=require('./weekly-editor-fixture.cjs')
+const trusted={isTrusted:true}
+function hourly(){
+  return {utc_offset_seconds:0,hourly_units:{time:'unixtime',rain:'mm',showers:'mm',precipitation_probability:'%'},
+    hourly:{time:Array.from({length:168},(_,i)=>Date.UTC(2027,0,1,i)/1000),
+      rain:Array(168).fill(1),showers:Array(168).fill(0),precipitation_probability:Array(168).fill(90)}}
+}
+
+async function editor(options={}){
+  const ui=await open({weather:true,...options}),{$,field}=ui
+  field('programs').open=true
+  $('rainOpt').checked=true
+  $('rainOpt').oninput()
+  const panel=$('areaPanel')
+  panel.open=true
+  panel.ontoggle()
+  function place(){
+    $('areaLat').value='52.543'
+    $('areaLon').value='-13.478'
+    $('areaLon').oninput()
+  }
+  function approve(){
+    place()
+    a.equal($('areaConsent').disabled,false,$('areaStatus').textContent)
+    $('areaConsent').checked=true
+    $('areaConsent').onchange(trusted)
+    a.equal($('areaCheck').disabled,false)
+  }
+  const sent=[]
+  function wired(){
+    const frame=panel.children.at(-1)
+    a.equal(frame.sandbox,'allow-scripts')
+    a.equal(frame.referrerpolicy,'no-referrer')
+    frame.contentWindow={postMessage(args,target,[port]){sent.push({args:JSON.parse(JSON.stringify(args)),target,port:port.reply})}}
+    return {frame,send:frame.onload}
+  }
+  function begin(){
+    approve()
+    $('areaCheck').onclick(trusted)
+    a.ok(ui.panel.pending())
+    return wired()
+  }
+  function delay(minutes){
+    $('areaLater').checked=true
+    $('areaLater').onchange(trusted)
+    if(minutes!==undefined){
+      $('areaLead').value=String(minutes)
+      $('areaLead').onchange(trusted)
+    }
+  }
+  function later(minutes){
+    delay(minutes)
+    approve()
+    $('areaCheck').onclick(trusted)
+    a.ok(ui.panel.pending())
+    a.equal(panel.children.length,0)
+    a.match($('areaStatus').textContent,/Scheduled/)
+  }
+  return {...ui,place,approve,begin,delay,later,wired,sent}
+}
+
+const due=6.5*3600000
+const storedWeek={state:'program',pattern:'weekly',line:'Garden Weekly estimate | Mon Wed Fri | Start 1 | 07:00 | 1 min'}
+const storedCycle={state:'program',pattern:'cyclic',days:3,delay:0,at:'07:00',minutes:1}
+async function readSchedule({state,field},reply){
+  field('stored').open=true
+  state.answer=()=>reply
+  await field('read-program').onclick()
+}
+async function withWeather({cyclic=false,manual=false,when=due,wet=true}={}){
+  const ui=await editor({blocks:[{...saved,enableControl:manual}]})
+  if(cyclic)ui.$('cyclicMode').onclick()
+  await ui.advance(when)
+  ui.begin().send()
+  const sample=hourly()
+  if(!wet)sample.hourly.rain.fill(0)
+  ui.sent[0].port.onmessage({data:sample})
+  return ui
+}
+test('a stored reading compares the matching first start with the received forecast, preserving access and the draft',async()=>{
+  for(const manual of [true,false])for(const cyclic of [true,false])for(const wet of [true,false]){
+    const ui=await withWeather({manual,cyclic,wet}),{field,state,panel}=ui
+    const draft=panel.encode()
+    await readSchedule(ui,cyclic?storedCycle:storedWeek)
+    a.equal(field('stored-rain').hidden,false)
+    a.match(field('stored-when').textContent,/2027-01-01.*07:00.*UTC/)
+    a.match(field('stored-when').textContent,cyclic?/Assumed/:/Estimated/)
+    a.match(field('stored-rain-result').textContent,wet?/Threshold met.*12 mm/:/Below threshold.*0 mm/)
+    a.match(field('stored-rain-result').textContent,/60%.*2 mm/)
+    a.equal(panel.encode(),draft)
+    a.equal(state.writes,0)
+    a.equal(field('control').checked,manual)
+    a.deepEqual(state.calls.map(([path])=>path),[manual?'/view-program':'/program-status'])
+    a.equal(ui.sent.length,1)
+    field('stored').open=false
+    field('stored').ontoggle()
+    a.ok(field('stored-rain').hidden)
+    a.equal(field('stored-rain-result').textContent,'')
+  }
+})
+test('the timer card cannot use fictional rain or reassociate a forecast with different timing',async()=>{
+  for(const reason of ['off','sample','time','slot','day','duration','different mode','too early','restored','old','scenario']){
+    const ui=['off','sample'].includes(reason)?await editor():await withWeather({when:reason==='too early'?0:due})
+    const {field,$}=ui
+    let row={...storedWeek}
+    if(reason==='off'){$('rainOpt').checked=false;$('rainOpt').oninput()}
+    if(reason==='time')row.line=row.line.replace('07:00','07:01')
+    if(reason==='slot')row.line=row.line.replace('Start 1','Start 2')
+    if(reason==='day')row.line=row.line.replace('Mon ','')
+    if(reason==='duration')row.line=row.line.replace('1 min','2 min')
+    if(reason==='different mode')row=storedCycle
+    if(reason==='restored')$('chance').value='80%'
+    if(reason==='old')await ui.advance(7200001)
+    if(reason==='scenario'){$('planScenario').value='busy';$('planScenario').oninput()}
+    await readSchedule(ui,row)
+    a.ok(!field('stored-card').hidden,reason)
+    a.equal(field('stored-rain').hidden,['off','restored'].includes(reason),reason)
+    a.doesNotMatch(field('stored-rain-result').textContent,/Threshold met|Below threshold|mm/,reason)
+    if(reason==='too early')a.match(field('stored-rain-result').textContent,/expire/i)
+    if(reason==='slot')a.match(field('stored-rain-result').textContent,/differ/i)
+    if(reason==='sample')a.match(field('stored-rain-result').textContent,/forecast/i)
+  }
+})
+test('silently restored Ready and idle requires an explicit refresh before a timer forecast',async()=>{
+  const ui=await withWeather(),{$,field}=ui
+  $('planScenario').value='busy'
+  $('planScenario').oninput()
+  $('planScenario').value='good'
+  await readSchedule(ui,storedWeek)
+  a.match(field('stored-rain-result').textContent,/refresh the preview/)
+  $('recalculate').onclick()
+  await readSchedule(ui,storedWeek)
+  a.match(field('stored-rain-result').textContent,/Threshold met/)
+})
+test('the stored forecast follows the preview clock and cannot survive a silent restore or a non-input edit',async()=>{
+  for(const reason of ['day','mode','sample','silent','clock','conflict','area','settings']){
+    const ui=await withWeather(),{field,$}=ui
+    await readSchedule(ui,storedWeek)
+    await ui.advance(60000)
+    a.match(field('stored-rain-result').textContent,/Threshold met/)
+    if(reason==='day')$('day1').onclick()
+    if(reason==='mode')$('cyclicMode').onclick()
+    if(reason==='sample')$('useSample').onclick()
+    if(reason==='silent'){$('chance').value='80%';await ui.advance(60000)}
+    if(reason==='clock'){await ui.advance(240000,true);await ui.advance(60000)}
+    if(reason==='conflict')ui.panel.interruptedStored()
+    if(reason==='area')ui.place()
+    if(reason==='settings')ui.panel.holdAdvice()
+    a.ok(field('stored-rain').hidden,reason)
+    a.equal(field('stored-rain-result').textContent,'',reason)
+    a.equal(ui.sent.length,1)
+    a.equal(ui.state.calls.length,1)
+  }
+})
+test('a read crossing the planned start keeps the timer record without offering a later rain decision',async()=>{
+  for(const cyclic of [false,true]){
+    const ui=await withWeather({when:7*3600000-15000,cyclic}),{state,field}=ui,gate=deferred()
+    const reading=readSchedule(ui,gate.promise)
+    await settle()
+    a.equal(state.calls.length,1)
+    await ui.advance(20000)
+    gate.resolve(cyclic?storedCycle:storedWeek)
+    await reading
+    a.equal(field('stored-time').textContent,'07:00')
+    a.doesNotMatch(field('stored-rain-result').textContent,/Threshold met|Below threshold|mm/)
+    a.equal(ui.sent.length,1)
+    a.equal(state.writes,0)
+  }
+})
+test('a forecast comparison ends on the start or the five-minute read deadline and never moves to another start',async()=>{
+  for(const gap of [1,30]){
+    const ui=await withWeather({when:7*3600000-gap*60000}),{field}=ui
+    await readSchedule(ui,storedWeek)
+    a.match(field('stored-rain-result').textContent,/Threshold met/)
+    await ui.advance(Math.min(gap,5)*60000)
+    a.ok(field('stored-rain').hidden)
+    a.equal(field('stored-rain-result').textContent,'')
+    a.equal(field('stored-time').textContent,'07:00')
+    a.equal(ui.sent.length,1)
+    a.equal(ui.state.calls.length,1)
+  }
+})
+test('timing edits preserve pending and completed timer comparisons over an existing forecast',async()=>{
+  for(const cyclic of [false,true])for(const change of ['areaLead','areaLater']){
+    const ui=await editor(),{$,state,panel}=ui,gate=deferred()
+    if(cyclic)$('cyclicMode').onclick()
+    await ui.advance(370*60000)
+    ui.begin().send()
+    ui.sent[0].port.onmessage({data:hourly()})
+    ui.delay(30)
+    a.match($('occurrences').innerHTML,/Rain skip/)
+    const draft=panel.encode()
+    state.answer=()=>gate.promise
+    if(cyclic){
+      $('confirmCycleDays').checked=true
+      $('confirmCycleDays').oninput()
+    }
+    const read=cyclic?$('readCycleDays').onclick():ui.read()
+    await settle()
+    a.equal(state.calls.length,1)
+    if(change==='areaLead')$('areaLead').value='15'
+    else $('areaLater').checked=false
+    $(change).onchange(trusted)
+    gate.resolve(cyclic?{state:'interval',days:4}:estimate)
+    await read
+    for(const after of [false,true]){
+      if(after)ui.delay(90)
+      a.equal($('programDifference').hidden,false,change+' '+(cyclic?'Cyclic':'Weekly'))
+      a.doesNotMatch($('occurrences').innerHTML,/Rain skip/)
+      a.equal(panel.encode(),draft)
+    }
+    ui.place()
+    a.ok($('areaConsent').disabled)
+    a.equal(ui.sent.length,1)
+    a.equal(state.calls.length,1)
+    a.equal(state.writes,0)
+  }
+})
+
+test('the one-time lead is optional and each choice opens one check at the displayed minute',async()=>{
+  const choices=[5,10,15,30,45,60,90]
+  for(const minutes of choices){
+    const ui=await editor(),{$,panel,sent,state}=ui
+    const lead=$('areaLead'),draft=panel.encode()
+    a.match($('forecastMessage').inserted,/for="areaLead"[^>]*>Minutes before start/)
+    a.deepEqual(lead.options.map(o=>o.value),choices.map(String))
+    a.ok(!$('areaLater').checked&&$('areaLeadField').hidden&&lead.disabled)
+    a.equal(lead.value,'30')
+    ui.delay(minutes)
+    a.ok(!$('areaLeadField').hidden&&!lead.disabled)
+    ui.approve()
+    const wait=(7*60-minutes)*60000
+    const at=Date.UTC(2027,0,1)+wait
+    const displayed=new Date(at).toISOString().slice(11,16)
+    a.ok($('areaStatus').textContent.includes(displayed))
+    $('areaCheck').onclick(trusted)
+    a.ok(panel.pending()&&lead.disabled&&$('areaLater').disabled)
+    a.ok($('forecastMessage').textContent.includes(displayed))
+    await ui.advance(wait-1)
+    a.equal($('areaPanel').children.length,0)
+    await ui.advance(1)
+    const {send}=ui.wired()
+    a.equal(sent.length,0)
+    send()
+    send()
+    a.equal(sent.length,1)
+    a.deepEqual(sent[0].args,{coords:[52.5,-13.5],wall:at,mono:at})
+    sent[0].port.onmessage({data:hourly()})
+    a.ok(!lead.disabled&&!panel.pending())
+    a.equal(panel.encode(),draft)
+    a.equal(state.writes+state.calls.length,0)
+  }
+})
+
+test('a changed lead cannot inherit the displayed time, consent or pending request',async()=>{
+  for(const stage of ['display','input','change','silent','waiting','restore','frame','reply','immediate']){
+    const ui=await editor(),{$,sent,panel}=ui
+    const lead=$('areaLead'),consent=$('areaConsent'),check=$('areaCheck')
+    if(stage!=='immediate')ui.delay(15)
+    if(stage==='display'){
+      ui.place()
+      lead.value='45'
+      consent.checked=true
+      consent.onchange(trusted)
+      a.match($('areaStatus').textContent,/06:15/)
+    }else{
+      ui.approve()
+      const pending=['waiting','restore','frame','reply'].includes(stage)
+      if(pending)check.onclick(trusted)
+      if(stage==='frame'||stage==='reply'){
+        await ui.advance((7*60-15)*60000)
+        const {frame,send}=ui.wired()
+        if(stage==='reply')send()
+        lead.value='45'
+        if(stage==='reply')sent[0].port.onmessage({data:hourly()})
+        else send()
+        a.ok(frame.removed)
+        a.doesNotMatch($('occurrences').innerHTML,/12 mm counted/)
+      }else{
+        lead.value='45'
+        if(stage==='input')lead.oninput()
+        else if(stage==='change'||stage==='waiting')lead.onchange(trusted)
+        else if(stage==='restore')await ui.advance(60000)
+        else check.onclick(trusted)
+      }
+    }
+    a.ok(!consent.checked&&check.disabled&&!panel.pending(),stage)
+    await ui.advance(7*3600000)
+    a.equal(sent.length,Number(stage==='reply'),stage)
+    if(stage!=='frame'&&stage!=='reply')a.equal($('areaPanel').children.length,0,stage)
+  }
+})
+
+test('an invalid or expired lead cannot silently turn into a different check',async()=>{
+  const ui=await editor(),{$}=ui
+  ui.delay()
+  ui.place()
+  for(const value of ['','015','15.0','46','90 ']){
+    $('areaLead').value=value
+    $('areaLead').onchange()
+    a.ok($('areaConsent').disabled&&$('areaCheck').disabled,value)
+  }
+  ui.delay(90)
+  ui.place()
+  await ui.advance((7*60-90)*60000)
+  a.ok($('areaConsent').disabled)
+  a.match($('areaStatus').textContent,/90 minutes/)
+  ui.delay(5)
+  ui.approve()
+  a.match($('areaStatus').textContent,/06:55/)
+  $('areaLater').checked=false
+  $('areaLater').onchange()
+  a.ok($('areaLeadField').hidden&&$('areaLead').disabled&&!$('areaConsent').checked)
+  a.equal($('areaCheck').textContent,'Check now')
+  a.equal($('areaPanel').children.length+ui.sent.length,0)
+})
+
+test('choosing a lead updates pause advice without selecting the suggestion or authorizing a check',async()=>{
+  const ui=await editor(),{$,panel,state}=ui
+  $('time2').value='08:31'
+  $('enable1').checked=true
+  $('enable1').oninput()
+  $('pauseHours').value='12'
+  $('pauseCheck').open=true
+  $('pauseCheck').ontoggle()
+  const draft=panel.encode(),timing=$('pauseWhen')
+  ui.delay(90)
+  a.match(timing.textContent,/90 minutes.*too early.*15 minutes.*06:45/)
+  a.equal($('areaLead').value,'90')
+  $('areaLead').value='15'
+  $('areaLead').onchange()
+  a.match(timing.textContent,/07:00/)
+  a.doesNotMatch(timing.textContent,/too early/)
+  $('areaLater').checked=false
+  $('areaLater').onchange()
+  a.match(timing.textContent,/30 minutes.*too early/)
+  a.ok(!$('areaConsent').checked&&$('areaCheck').disabled&&!panel.pending())
+  a.equal(panel.encode(),draft)
+  a.equal(ui.sent.length+state.calls.length+state.writes,0)
+})
+
+test('the one-day wait limit is measured from the selected check time',async()=>{
+  const ui=await editor(),{$}=ui
+  $('day6').onclick()
+  $('day5').onclick()
+  $('planTime').value='01:31'
+  $('planTime').oninput()
+  ui.delay(90)
+  ui.place()
+  a.ok($('areaConsent').disabled)
+  a.match($('areaStatus').textContent,/25½ hours/)
+  await ui.advance(60000)
+  a.ok(!$('areaConsent').disabled&&!$('areaConsent').checked)
+  a.match($('areaStatus').textContent,/02 Jan 2027.*00:01/)
+  a.equal(ui.sent.length,0)
+})
+
+test('a non-default lead can cross midnight in the draft zone',async()=>{
+  const ui=await editor(),{$}=ui
+  $('planZone').value='Asia/Kathmandu'
+  $('planZone').oninput()
+  $('day6').onclick()
+  $('day5').onclick()
+  $('planTime').value='00:20'
+  $('planTime').oninput()
+  ui.later(90)
+  a.match($('areaStatus').textContent,/01 Jan 2027.*22:50.*Asia\/Kathmandu.*2027-01-02 at 00:20/)
+  await ui.advance((17*60+5)*60000)
+  ui.wired().send()
+  a.equal(ui.sent[0].args.wall,Date.UTC(2027,0,1,17,5))
+})
+
+for(const tomorrow of [true,false]){
+  test('an open weather panel follows the '+(tomorrow?'opening':'closing')+' of the delayed window without a plan edit',async()=>{
+    const ui=await editor(),{$,panel,sent,state}=ui
+    // The fixture starts at Friday midnight UTC. Choose Saturday or keep today.
+    if(tomorrow){$('day6').onclick();$('day5').onclick()}
+    $('planTime').value='00:31'
+    $('planTime').oninput()
+    $('areaLater').checked=true
+    $('areaLater').onchange(trusted)
+    ui.place()
+    const consent=$('areaConsent'),button=$('areaCheck'),status=$('areaStatus')
+    a.equal(consent.disabled,tomorrow,status.textContent)
+    const draft=panel.encode()
+    await ui.advance(60000)
+    a.equal(consent.disabled,!tomorrow,status.textContent)
+    a.match(status.textContent,tomorrow?/Check once on .*00:01/:/30 minutes/)
+    await ui.advance(60000)
+    a.equal(consent.disabled,!tomorrow,status.textContent)
+    a.match(status.textContent,tomorrow?/Check once on 02 Jan 2027, 00:01/:/30 minutes/)
+    a.ok($('areaLater').checked&&!consent.checked&&button.disabled&&!panel.pending())
+    a.equal(panel.encode(),draft)
+    a.equal($('areaPanel').children.length+sent.length+state.writes+state.calls.length,0)
+  })
+}
+
+test('the first clock update after sleep releases an expired check without waiting for its paused timeout',async()=>{
+  const ui=await editor(),{$,panel,sent,state}=ui
+  ui.later()
+  await ui.advance(due,true)
+  await ui.advance(60000)
+  a.ok(!panel.pending()&&$('areaCancel').hidden)
+  a.match($('forecastMessage').textContent,/expired/)
+  await ui.advance(due)
+  a.equal($('areaPanel').children.length+sent.length+state.writes+state.calls.length,0)
+})
+
+test('a scheduled or in-flight forecast points blocked actions to Cancel without cancelling the check',async()=>{
+  for(const delayed of [false,true])for(const cyclic of [false,true]){
+    const ui=await editor(),{$,field,panel,state}=ui
+    if(cyclic)$('cyclicMode').onclick()
+    const pin=$(cyclic?'pinCycle':'pinWeek')
+    pin.onclick()
+    if(delayed)ui.later()
+    else ui.begin().send()
+    const wait=/forecast.*Cancel.*Check weather here/
+    $(cyclic?'prepareCycle':'prepareWeek').onclick()
+    a.match($(cyclic?'cycleCheckStatus':'weekCheckStatus').textContent,wait)
+    pin.onclick()
+    a.match($(cyclic?'cycleDiffStatus':'weekDiffStatus').textContent,wait)
+    if(cyclic){
+      $('compareEstimate').onclick()
+      a.match($('cyclePasteMessage').textContent,wait)
+      $('confirmCycleDays').checked=true
+      $('confirmCycleDays').oninput()
+      await $('readCycleDays').onclick()
+      a.match($('cycleReadMessage').textContent,wait)
+    }else{
+      await ui.read()
+      a.match($('estimateMessage').textContent,wait)
+    }
+    await field('apply').onclick()
+    a.match(field('message').textContent,wait)
+    a.match(field('message').textContent,/Nothing was staged/)
+    a.ok(panel.pending()&&!$('areaCancel').hidden)
+    a.equal(state.calls.length+state.writes,0)
+    $('areaCancel').onclick()
+    a.ok(!panel.pending())
+    await ui.advance(due)
+    a.equal(ui.sent.length,delayed?0:1)
+  }
+})
+
+test('Apply still identifies a real draft or forecast file while it opens',async()=>{
+  for(const id of ['draftFile','forecastFile']){
+    const {$,field,panel,state}=await editor(),gate=deferred()
+    const file=$(id)
+    file.files=[{size:1,text:()=>gate.promise}]
+    const opening=file.onchange({currentTarget:file})
+    await field('apply').onclick()
+    a.match(field('message').textContent,/Wait for the file to open.*Nothing was staged/)
+    a.doesNotMatch(field('message').textContent,/Cancel/)
+    a.equal(state.writes,0)
+    gate.resolve('{')
+    await opening
+    a.ok(!panel.pending())
+  }
+})
+
+test('a delayed check waits for the reviewed instant, sends once and dates the result from receipt',async()=>{
+  const ui=await editor(),{$,panel,sent,state}=ui
+  const draft=panel.encode()
+  ui.later()
+  a.deepEqual([$('areaLat').value,$('areaLon').value],['',''])
+  a.match($('forecastMessage').textContent,/Scheduled.*06:30.*UTC/)
+  a.match($('areaStatus').textContent,/07:00/)
+  a.ok($('areaCheck').disabled&&!$('areaCancel').hidden)
+  await ui.advance(due-1)
+  a.ok(panel.pending())
+  a.equal($('areaPanel').children.length,0)
+  await ui.advance(1)
+  const {send}=ui.wired()
+  a.equal(sent.length,0)
+  send()
+  send()
+  a.equal(sent.length,1)
+  a.deepEqual(sent[0].args,{coords:[52.5,-13.5],wall:Date.UTC(2027,0,1,6,30),mono:Date.UTC(2027,0,1,6,30)})
+  await ui.advance(500)
+  sent[0].port.onmessage({data:hourly()})
+  a.match($('areaStatus').textContent,/Forecast ready/)
+  a.match($('forecastMessage').textContent,/06:30 UTC · 0 min ago/)
+  a.match($('occurrences').innerHTML,/12 mm counted/)
+  a.ok(!panel.pending()&&$('areaCancel').hidden)
+  await ui.advance(120000)
+  a.equal($('areaPanel').children.length,1)
+  a.equal(panel.encode(),draft)
+  a.equal(state.writes,0)
+  a.deepEqual(state.calls,[])
+})
+
+test('the editor and Rain check close a delayed check at the same minute boundary',async()=>{
+  for(const offset of [59999,60000,65000]){
+    const ui=await editor(),{$,sent,state}=ui
+    ui.later()
+    await ui.advance(due+58000)
+    ui.wired().send()
+    a.equal(sent.length,1)
+    const reply=sent[0].port.onmessage
+    await ui.advance(offset-58000)
+    reply({data:hourly()})
+    a.equal($('occurrences').innerHTML.includes('12 mm counted'),offset<60000)
+    a.equal(ui.panel.pending(),false)
+    a.equal(sent.length,1)
+    a.equal(state.writes,0)
+  }
+})
+test('changing time of request clears consent and never silently falls back to Check now',async()=>{
+  const ui=await editor(),{$,advance}=ui
+  ui.approve()
+  $('areaLater').checked=true
+  $('areaLater').onchange(trusted)
+  a.ok(!$('areaConsent').checked&&$('areaCheck').disabled)
+  ui.approve()
+  $('areaLater').checked=false // silent form restoration
+  $('areaCheck').onclick(trusted)
+  a.equal($('areaPanel').children.length,0)
+  $('areaLater').checked=true
+  await advance(due+1)
+  ui.place()
+  a.ok($('areaConsent').disabled&&$('areaCheck').disabled&&$('areaLater').checked)
+  a.match($('areaStatus').textContent,/30 minutes/)
+  a.ok(!ui.panel.pending())
+})
+
+test('cancel, plan edits, old hosts and expired windows retire the queued check before loading a frame',async()=>{
+  for(const action of [
+    ({$})=>$('areaCancel').onclick(),
+    ({$})=>{$('amount').value='5 mm'},
+    ({$})=>{$('day4').onclick();$('day4').onclick()},
+    ({$})=>{$('areaLater').checked=false},
+    ({$})=>{$('areaLat').value='40'},
+    ({$})=>{$('planTime').value='07:05'},
+    ({$})=>{$('planScenario').value='offline'},
+    ({$})=>{$('areaPanel').open=false},
+    ({field})=>{field('programs').open=false},
+    ({window})=>{window.homebridge=null},
+    ({host})=>{delete host.request},
+    ({panel})=>panel.holdAdvice(),
+    ({weatherWindow})=>weatherWindow.events.pagehide(),
+    ({advance})=>advance(60000+due),
+    ({advance})=>advance(2100,true)
+  ]){
+    const ui=await editor()
+    ui.later()
+    await action(ui)
+    await ui.advance(due)
+    a.equal(ui.$('areaPanel').children.length,0,String(action))
+    a.ok(!ui.panel.pending(),String(action))
+    a.doesNotMatch(ui.$('occurrences').innerHTML,/mm counted|Sample weather/)
+  }
+})
+
+test('both clocks must reach the scheduled minute and leave time for the sandbox handoff',async()=>{
+  for(const drift of [0,1300]){
+    const ui=await editor(),{$}=ui
+    ui.later()
+    if(drift){
+      await ui.advance(drift,true)
+      await ui.advance(due-drift)
+      a.equal($('areaPanel').children.length,0)
+    }
+    await ui.advance((drift?drift:due)+58000-drift)
+    const {send}=ui.wired()
+    await ui.advance(1000)
+    a.ok(ui.panel.pending())
+    send()
+    a.equal(ui.sent.length,0)
+    a.ok(!ui.panel.pending())
+  }
+})
+
+test('a slow wall clock cannot authorize a check after the reviewed time has already elapsed',async()=>{
+  const ui=await editor(),{$}=ui
+  await ui.advance(due-2000)
+  $('areaLater').checked=true
+  $('areaLater').onchange(trusted)
+  ui.approve()
+  await ui.advance(-1000,true)
+  await ui.advance(2500)
+  $('areaCheck').onclick(trusted)
+  a.ok(!ui.panel.pending())
+  await ui.advance(500)
+  a.equal($('areaPanel').children.length,0)
+  a.equal(ui.sent.length,0)
+})
+
+test('a Cyclic draft gets one forecast for its first start and does not arm another for the repeat',async()=>{
+  const ui=await editor(),{$,sent,panel}=ui
+  $('cyclicMode').onclick()
+  $('cycleTime').value='08:15'
+  $('cycleTime').oninput()
+  const before=panel.encode()
+  ui.later()
+  a.match($('areaStatus').textContent,/07:45.*UTC.*2027-01-01 at 08:15/)
+  await ui.advance((7*60+45)*60000)
+  ui.wired().send()
+  a.equal(sent.length,1)
+  sent[0].port.onmessage({data:hourly()})
+  a.match($('occurrences').innerHTML,/12 mm counted/)
+  await ui.advance(3*86400000)
+  a.ok(!panel.pending())
+  a.equal($('areaPanel').children.length,1)
+  a.equal(sent.length,1)
+  a.equal(panel.encode(),before)
+})
+
+test('a check that precedes midnight keeps the start date in the draft zone',async()=>{
+  const ui=await editor(),{$}=ui
+  $('day6').onclick()
+  $('day5').onclick()
+  $('planTime').value='00:20'
+  $('planTime').oninput()
+  ui.later()
+  a.match($('areaStatus').textContent,/01 Jan 2027.*23:50.*UTC.*2027-01-02 at 00:20/)
+  await ui.advance(23*3600000+50*60000)
+  ui.wired().send()
+  a.equal(ui.sent.length,1)
+  ui.sent[0].port.onmessage({data:hourly()})
+  a.match($('occurrences').innerHTML,/12 mm counted/)
+})
+
+test('the one-time browser check is unavailable in practice, restricted and settings-only hosts',async()=>{
+  for(const options of [{practice:true},{restricted:true},{saveGuard:false},{request:false},
+    {blocks:[{...saved,platform:undefined}]}]){
+    const ui=await open({weather:true,...options})
+    a.equal(ui.hasButton('areaCheck'),false)
+  }
+})
+
+test('only a trusted one-use approval dispatches the two reviewed numbers, even on a second load event',async()=>{
+  const {$,begin,sent,state,panel,place}=await editor()
+  place()
+  $('areaConsent').checked=true
+  $('areaConsent').onchange({isTrusted:false})
+  a.ok($('areaCheck').disabled)
+  const draft=panel.encode()
+  const {frame,send}=begin()
+  a.equal(sent.length,0)
+  send()
+  send()
+  a.equal(sent.length,1)
+  const [{args,port}]=sent
+  a.deepEqual(args,{coords:[52.5,-13.5],wall:Date.UTC(2027,0,1),mono:Date.UTC(2027,0,1)})
+  a.deepEqual([$('areaLat').value,$('areaLon').value],['',''])
+  port.onmessage({data:hourly()})
+  a.ok(frame.removed&&port.closed&&!panel.pending())
+  a.match($('forecastMessage').textContent,/One-time forecast · Open-Meteo/)
+  a.match($('occurrences').innerHTML,/90% peak · 12 mm counted/)
+  a.equal(panel.encode(),draft)
+  a.equal(state.writes,0)
+  a.deepEqual(state.calls,[])
+  a.ok(!$('areaConsent').checked&&$('areaCheck').disabled)
+  $('recalculate').onclick()
+  a.equal(sent.length,1)
+  place()
+  a.doesNotMatch($('occurrences').innerHTML,/90% peak|Sample weather/)
+  a.equal($('areaLat').value,'52.543')
+})
+
+test('one-use consent cannot follow a silent edit, expiry, draft mismatch or clock jump',async()=>{
+  for(const mutate of [
+    ({$})=>{$('areaLat').value='52.544'},
+    ({$})=>{$('amount').value='5 mm'},
+    ({$})=>{$('planTime').value='12:35'},
+    ({$})=>{$('day0').onclick();$('day0').onclick()},
+    ({$})=>{$('planScenario').value='offline'},
+    ({field})=>{field('programs').open=false},
+    ({window})=>{window.homebridge=null},
+    ({advance})=>advance(60000),
+    ({advance})=>advance(3000,true)
+  ]){
+    const ui=await editor(),{$}=ui
+    ui.approve()
+    await mutate(ui)
+    $('areaCheck').onclick(trusted)
+    a.equal($('areaPanel').children.length,0,String(mutate))
+    a.ok(!ui.panel.pending()&&$('areaCheck').disabled)
+  }
+})
+
+test('permission and timing are checked again at frame load and on reply',async()=>{
+  for(const after of [false,true])for(const change of [
+    ({$})=>{$('planTime').value='08:00'},
+    ({$})=>{$('chance').value='90%';$('chance').oninput()},
+    ({$})=>{$('areaCancel').onclick()},
+    ({$})=>{$('areaPanel').open=false;$('areaPanel').ontoggle()},
+    ({panel})=>panel.holdAdvice(),
+    ({weatherWindow})=>weatherWindow.events.pagehide(),
+    ({field})=>{field('fields').disabled=true},
+    ({window})=>{window.homebridge={}},
+    ({advance})=>advance(9000),
+    ({advance})=>advance(2200,true)
+  ]){
+    const ui=await editor(),{frame,send}=ui.begin()
+    if(after)send()
+    await change(ui)
+    if(after)ui.sent[0].port.onmessage({data:hourly()})
+    else send()
+    a.equal(ui.sent.length,after?1:0,String(change))
+    a.ok(frame.removed&&!ui.panel.pending(),String(change))
+    a.doesNotMatch(ui.$('occurrences').innerHTML,/90% peak|Sample weather/)
+    a.equal(ui.state.writes,0)
+  }
+})
+
+test('failed checks do not reuse an old forecast or switch to sample weather',async()=>{
+  for(const data of [null,{}, {...hourly(),utc_offset_seconds:60}]){
+    const ui=await editor(),{$}=ui
+    const first=ui.begin()
+    first.send()
+    ui.sent[0].port.onmessage({data:hourly()})
+    ui.begin().send()
+    ui.sent[1].port.onmessage({data})
+    a.match($('forecastMessage').textContent,/No usable forecast/)
+    a.doesNotMatch($('occurrences').innerHTML,/90% peak|Sample weather/)
+    a.equal(ui.sent.length,2)
+    a.ok(!ui.panel.pending())
+  }
+})
+
+test('choosing sample weather, a file or a draft supersedes an unanswered request',async()=>{
+  for(const id of ['useSample','forecastFile','draftFile','rainOpt']){
+    const ui=await editor(),{$}=ui
+    const {frame,send}=ui.begin()
+    send()
+    if(id==='useSample')$(id).onclick()
+    else if(id==='rainOpt'){$(id).checked=false;$(id).oninput()}
+    else{
+      $(id).files=[{size:1,text:async()=>'x'}]
+      await $(id).onchange({currentTarget:$(id)})
+    }
+    ui.sent[0].port.onmessage({data:hourly()})
+    await settle()
+    a.ok(frame.removed&&!ui.panel.pending(),id)
+    a.doesNotMatch($('occurrences').innerHTML,/90% peak/)
+    a.equal(ui.state.writes,0)
+  }
+})
+
+test('an unresolved timing difference blocks area approval',async()=>{
+  const ui=await editor(),{$}=ui
+  await ui.read()
+  a.equal($('programDifference').hidden,false)
+  ui.place()
+  a.equal($('areaConsent').disabled,true)
+})
+
+test('approval requires the exact area and start on display, including after silent restoration',async()=>{
+  const ui=await editor(),{$}=ui
+  ui.place()
+  a.match($('areaStatus').textContent,/52\.5, -13\.5/)
+  $('areaLat').value='10'
+  $('areaConsent').checked=true
+  $('areaConsent').onchange(trusted)
+  a.ok(!$('areaConsent').checked&&$('areaCheck').disabled)
+  a.match($('areaStatus').textContent,/10\.0, -13\.5/)
+  ui.begin().send()
+  ui.sent[0].port.onmessage({data:hourly()})
+  $('areaLon').value='32'
+  $('recalculate').onclick()
+  a.doesNotMatch($('occurrences').innerHTML,/90% peak|Sample weather/)
+  a.match($('forecastMessage').textContent,/Area changed/)
+  ui.place()
+  await ui.advance(7*3600000,true)
+  $('areaConsent').checked=true
+  $('areaConsent').onchange(trusted)
+  a.ok(!$('areaConsent').checked&&$('areaCheck').disabled)
+  a.equal(ui.sent.length,1)
+})
+
+test('a late or unapproved iframe message cannot start the lookup, including after sleep',async()=>{
+  const {readFileSync}=require('node:fs')
+  const {runInNewContext}=require('node:vm')
+  const transport=readFileSync(require.resolve('../demo/area-provider.js'),'utf8')
+    .replace('__PROVIDER__',readFileSync(require.resolve('../tools/forecast-client.js'),'utf8'))
+  const now=Date.UTC(2027,0,1)
+  for(const [age,elapsed,coords,count] of [
+    [0,0,[52.5,-13.5],1],[990,990,[52.5,-13.5],1],
+    [1000,1,[52.5,-13.5],0],[0,1000,[52.5,-13.5],0],
+    [-1,1,[52.5,-13.5],0],[10,1,[52.543,-13.5],0],[0,0,[91,1],0]
+  ]){
+    let receive,calls=0,closed=false
+    const parent={},port={postMessage(value){a.equal(value,null)},close(){closed=true}}
+    const window={addEventListener(event,fn,{once}){
+      a.equal(event,'message')
+      a.equal(once,true)
+      receive=fn
+    },async fetch(url){
+      calls++
+      a.equal(new URL(url).searchParams.has('wall'),false)
+      throw Error('mock only')
+    }}
+    runInNewContext(transport,{window,parent,URL,URLSearchParams,AbortSignal,
+      performance:{timeOrigin:now,now:()=>elapsed},Date:{now:()=>now+age}})
+    await receive({source:parent,ports:[port],data:{coords,wall:now,mono:now}})
+    a.equal(calls,count)
+    a.ok(closed)
+  }
+})

@@ -1,0 +1,55 @@
+'use strict'
+
+const assert = require('node:assert/strict')
+const {test} = require('node:test')
+const {readFileSync} = require('node:fs')
+const {join} = require('node:path')
+const {verify} = require('../setup/status.cjs')
+const {pluginAlias,schema} = require('../config.schema.json')
+const text = path => readFileSync(join(__dirname,'..',path),'utf8')
+const guide = text('docs/INSTALL.md')
+
+test('the local check table gives a next step for every host result',()=>{
+  // Read the message keys without invoking the Bluetooth check.
+  const messages = text('setup/check_host.py').match(/^MESSAGES\s*=\s*\{([\s\S]*?)^\}/m)[1]
+  const keys = Array.from(messages.matchAll(/^\s*['"]([a-z-]+)['"]:/gm), m=>m[1])
+  const rows = Array.from(guide.matchAll(/^\| `([a-z-]+)` \| (\S[^|\n]*) \|$/gm), m=>m[1])
+  assert.ok(keys.includes('selection-needed'))
+  assert.deepEqual(rows.sort(),keys.sort())
+})
+
+test('both documented setup routes use the shipped helpers and the correct Python options',()=>{
+  const {files}=require('../package.json')
+  for(const [result,heading,script,flags] of [
+    ['check-discovery','direct-discovery','find_timer','-ISB'],
+    ['selection-needed','optional-bluez-discovery','bluez_select','-IB']
+  ]){
+    const file='setup/'+script+'.py'
+    assert.ok(files.includes(file))
+    assert.ok(guide.split('\n').some(line=>line.startsWith('| `'+result+'` |')&&line.includes('(#'+heading+')')))
+    assert.equal(guide.split('\n').filter(line=>line.endsWith(file+' --find')).join(''),
+      '/usr/bin/python3 '+flags+' '+file+' --find')
+  }
+})
+
+test('basic form labels and values match a simulated status-only enrollment',async()=>{
+  const name = 'GL7001A--'+'A'.repeat(7)
+  const seen = {name,address:Array(6).fill('C1').join(':'),addressType:'random',seenAt:1000}
+  const {platform,...settings} = await verify(JSON.stringify(seen),'STATUS '+name,1001,()=>({
+    binding:{address:seen.address,addressType:seen.addressType,control:false},
+    sample:async()=>({verified:true,mode:'idle',active:false,seconds:0}),
+    close(){}
+  }))
+  assert.equal(platform,pluginAlias)
+  assert.equal(settings.enabled,true)
+  assert.equal(settings.enableControl,false)
+  const rows = Array.from(guide.matchAll(/^\| \*\*([^*]+)\*\* \| `(\w+)` \| ([^|\n]+) \|$/gm))
+  assert.deepEqual(rows.map(m=>m[2]).sort(),Object.keys(settings).sort())
+  for(const [,title,field,value] of rows){
+    assert.equal(title,schema.properties[field].title)
+    if(field==='address'||field==='addressType'){
+      // A sample binding or fixed address type must never become a default.
+      assert.doesNotMatch(value,/\b(?:public|random|(?:[0-9a-f]{2}:){5}[0-9a-f]{2})\b/i)
+    }else assert.equal(value,'`'+settings[field]+'`',field)
+  }
+})

@@ -1,0 +1,154 @@
+'use strict'
+
+// Install only into a disposable directory. Exercise real platform registration
+// without starting a server, loading a user config, or accessing a radio.
+const assert = require('node:assert/strict')
+const {execFileSync} = require('node:child_process')
+const {existsSync, mkdtempSync, readFileSync, realpathSync, rmSync} = require('node:fs')
+const {tmpdir} = require('node:os')
+const {dirname, join, normalize} = require('node:path')
+const {pathToFileURL} = require('node:url')
+const root = join(__dirname, '..')
+const manifest = require('../package.json')
+const hb = process.env.HOMEBRIDGE_ROOT || '/usr/local/lib/node_modules/homebridge'
+
+// Keep filenames, assertion diffs, settings and command output out of failure labels.
+let stage='Homebridge API'
+async function check(tmp) {
+  const {HomebridgeAPI} = await import(pathToFileURL(
+    ['dist/api.js','lib/api.js'].map(k=>join(hb,k)).find(existsSync)))
+  assert.equal(manifest.name,'homebridge-galcon-garden')
+  const npm = (...args) => execFileSync('npm', [...args, '--offline', '--no-audit',
+    '--no-fund','--ignore-scripts','--no-update-notifier'], {
+    cwd:tmp, timeout:30000, encoding:'utf8',
+    env:{PATH:process.env.PATH,HOME:tmp,TMPDIR:tmp,npm_config_cache:join(tmp,'cache')}
+  })
+  stage='archive inventory'
+  const [pack] = JSON.parse(npm('pack',root,'--json'))
+  assert.deepEqual(pack.files.map(f=>f.path).sort(),[...manifest.files,'package.json'].sort())
+  assert.ok(!pack.files.some(f=>f.path.startsWith('pilot/')), 'Keep the Weekly rehearsal out of the plugin')
+  for (const study of ['setup/compare_starts.py','diagnostics/multiple_starts.py',
+    'setup/compare_hold.py','diagnostics/hold_evidence.py',
+    'diagnostics/rain-window.cjs','diagnostics/rain-history.cjs','diagnostics/rain-review.cjs',
+    'setup/check_profile.py','diagnostics/profile_probe.py']) {
+    assert.ok(!pack.files.some(f=>f.path===study), 'Keep standalone diagnostics in the source tree only')
+  }
+  execFileSync(process.env.PYTHON||'python3',['-ISB',join(root,'test/test_distribution_privacy.py'),
+    '--archive',join(tmp,pack.filename)],{cwd:root,stdio:'inherit',timeout:30000})
+  stage='offline installation'
+  npm('install','--engine-strict','--no-save','--prefix',tmp,join(tmp,pack.filename))
+  const dest=join(tmp,'node_modules',manifest.name)
+  assert.equal(realpathSync(dest),join(realpathSync(tmp),'node_modules',manifest.name))
+  // Check the installed reader's imports without the interactive flag or a radio.
+  const help=execFileSync(process.env.PYTHON||'python3',['-ISB',join(dest,'setup/weekly.py')],{
+    encoding:'utf8',cwd:tmp,timeout:10000,stdio:['ignore','pipe','inherit']})
+  assert.match(help,/No connection attempted/)
+  stage='settings checks'
+  const weekly=await require('./packed-weekly.cjs')(tmp,dest)
+  console.log('Packed settings child',weekly)
+  stage='installed files and documentation'
+  const links=new Set()
+  for(const {path} of pack.files){
+    const data=readFileSync(join(dest,path))
+    assert.deepEqual(data,readFileSync(join(root,path)))
+    if(!path.endsWith('.md'))continue
+    for (const [,href] of data.toString().matchAll(/\]\(([^)]+)\)/g)){
+      if(href.startsWith('https://'))continue
+      // A heading-only link targets this Markdown file in the installed package.
+      const [target]=href.split('#')
+      const local=target ? normalize(join(dirname(path),target)) : path
+      assert.ok(pack.files.some(f=>f.path===local),path+' missing '+local)
+      links.add(local)
+    }
+  }
+  // Resolve the installed package through Homebridge itself before testing
+  // its exported entry point. Never search the host's global plugin paths.
+  const schema=JSON.parse(readFileSync(join(dest,'config.schema.json'),'utf8'))
+  assert.equal(schema.pluginType,'platform')
+  assert.equal(schema.pluginAlias,'GalconGarden')
+  assert.equal(schema.singular,true)
+  // Catch packaging regressions even when the source guide still looks right.
+  const installed=file=>readFileSync(join(dest,file),'utf8')
+  const listing=JSON.parse(installed('package.json')).description
+  const panel=installed('homebridge-ui/public/index.html').split('<fieldset')[0]
+  for(const notice of [listing,schema.headerDisplay,panel,installed('README.md').split('## Plugin Config')[0],
+    installed('docs/INSTALL.md').split('## 1.')[0],installed('docs/CONFIG.md').split('## Practice offline')[0]]){
+    for(const term of ['GL7001A','Linux','Bluetooth LE','Homebridge','HOOBS','range'])
+      assert.ok(notice.includes(term),'Missing bridge requirement in installed materials: '+term)
+  }
+  assert.match(panel,/phone and Wi-Fi cannot relay/)
+  assert.match(listing.slice(0,80),/Bluetooth LE.*Linux Homebridge/)
+  assert.match(installed('docs/INSTALL.md'),/Discovery alone cannot show that a connection works/)
+  assert.match(installed('docs/RELEASE.md'),/two cold Home visits/)
+  stage='plugin discovery'
+  const {PluginManager}=await import(pathToFileURL(
+    ['dist/pluginManager.js','lib/pluginManager.js'].map(k=>join(hb,k)).find(existsSync)))
+  const app=new HomebridgeAPI()
+  const local=join(tmp,'node_modules')
+  const uiFlag=process.argv.indexOf('--check-ui')
+  const dashboard=process.argv.includes('--check-dashboard')
+  assert.ok(!dashboard||uiFlag!==-1,'--check-dashboard also requires --check-ui')
+  const saved=[]
+  let ui
+  if(uiFlag!==-1){
+    stage='UI X dashboard'
+    const uiRoot=process.argv[uiFlag+1]
+    assert.ok(uiRoot&&!uiRoot.startsWith('--'),'Pass the UI X 5.30.2 package directory after --check-ui')
+    ui=await require('./packed-ui.cjs')(uiRoot,local,manifest.name,block=>saved.push(block))
+    assert.equal(saved.length,dashboard?5:2)
+  }
+  stage='platform registration'
+  const manager=new PluginManager(app,{customPluginPath:local,strictPluginResolution:true,activePlugins:[manifest.name]})
+  assert.equal(manager.strictPluginResolution,true)
+  assert.deepEqual([...manager.searchPaths],[local])
+  let registrations=0
+  app.on('registerPlatform',name=>{assert.equal(name,schema.pluginAlias);registrations++})
+  app.on('registerPlatformAccessories',()=>assert.fail('Unexpected accessory during discovery'))
+  await manager.initializeInstalledPlugins()
+  assert.deepEqual([...manager.searchPaths],[local])
+  assert.equal(registrations,1)
+  const resolved=manager.getPluginForPlatform(schema.pluginAlias)
+  assert.equal(resolved.getPluginIdentifier(),manifest.name)
+  assert.equal(realpathSync(resolved.getPluginPath()),realpathSync(dest))
+  const Platform=resolved.getPlatformConstructor(schema.pluginAlias)
+  assert.equal(resolved.getPlatformConstructor(manifest.name+'.'+schema.pluginAlias),Platform)
+  const plugin=new Platform({error:()=>assert.fail('Unexpected error during discovery')},
+    {platform:schema.pluginAlias,name:'Sample',enabled:false,enableControl:false},app)
+  app.emit('didFinishLaunching')
+  assert.equal(plugin.valve,undefined)
+  app.emit('shutdown')
+  const register=require(dest)
+  for (const opt of [undefined,{name:'Garden',enabled:false,enableControl:false},...saved]){
+    // This path has no worker stub. Only the isolated boot child may ever
+    // receive a linked fixture, even on a developer's Linux workstation.
+    if(opt!==undefined){
+      assert.equal(opt.enabled,false)
+      assert.equal(opt.enableControl,false)
+      assert.ok(!('address' in opt || 'addressType' in opt))
+    }
+    const api=new HomebridgeAPI()
+    let Platform
+    api.on('registerPlatform',(name,T)=>{assert.equal(name,'GalconGarden');Platform=T})
+    api.on('registerPlatformAccessories',()=>assert.fail('Unexpected accessory'))
+    register(api)
+    const instance=new Platform({error:()=>assert.fail('Unexpected startup error')},opt,api)
+    api.emit('didFinishLaunching')
+    assert.equal(instance.valve,undefined)
+    api.emit('shutdown')
+  }
+  // Also run the status-only, manual, revoked and mismatched identity paths
+  // against the installed module with an in-memory adapter.
+  stage='onboarding'
+  const onboarding=await require('./onboarding.cjs').exercise(require(join(dest,'platform.js')).register)
+  stage='isolated boot'
+  if(process.argv.includes('--check-boot'))require('./boot.cjs').checkBoot(tmp,hb)
+  console.log(JSON.stringify({files:pack.files.length,linkTargets:links.size,onboarding,ui,
+    offlineInstall:true,discovered:schema.pluginAlias,disabledLaunches:3+saved.length,homebridge:new HomebridgeAPI().serverVersion}))
+}
+const tmp=mkdtempSync(join(tmpdir(),'galcon-pack-'))
+// An unfinished promise must never produce an exit-0 package verification.
+process.exitCode=1
+check(tmp).finally(()=>rmSync(tmp,{recursive:true,force:true})).then(()=>{process.exitCode=0}).catch(()=>{
+  console.error('Package verification failed during '+stage)
+  process.exitCode=1
+})

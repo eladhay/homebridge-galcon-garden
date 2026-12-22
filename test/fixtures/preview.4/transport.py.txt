@@ -1,0 +1,243 @@
+"""GL7001A single BLE connection. Only a matching, provisioned peer is eligible."""
+import ctypes, errno, json, os, select, socket, struct, sys, time
+from pathlib import Path
+SERVICE=bytes.fromhex('e86801009c4b11e4b5f70002a5d5c51b')[::-1]
+r={}
+def check(ok,reason):
+    if not ok:raise ValueError(reason)
+
+def note(_):
+    pass
+
+# Screenshot profile, properties R=2 WWR=4 W=8 N=16.
+PROFILE={0x100:{0x101:14,0x102:18,0x103:14},0x200:{0x201:12,0x202:18,0x203:12},
+         0x300:{0x301:12,0x302:18},0x400:{0x401:14,0x402:18}}
+def uid(n):
+    return SERVICE[:12]+struct.pack('<H',n)+SERVICE[14:]
+
+def addr(peer):
+    check(len(peer)==7 and peer[6] in (1,2),'address')
+    return struct.pack('<HH6sHBx',socket.AF_BLUETOOTH,0,peer[:6],4,peer[6])
+
+def connect_once(link,peer):
+    lib=ctypes.CDLL(None,use_errno=True)
+    link.setblocking(False)
+    for kind,sockaddr in [('bind',addr(bytes(6)+b'\x01')),('connect',addr(peer))]:
+        fn=getattr(lib,kind)
+        fn.argtypes=[ctypes.c_int,ctypes.c_char_p,ctypes.c_uint]
+        fn.restype=ctypes.c_int
+        if kind=='connect':r['attempts']=1
+        if fn(link.fileno(),sockaddr,len(sockaddr))!=0:
+            err=ctypes.get_errno()
+            if kind=='connect' and err==errno.EINPROGRESS:
+                check(select.select([],[link],[],13)[1],'connect-timeout')
+                err=link.getsockopt(socket.SOL_SOCKET,socket.SO_ERROR)
+            if err:raise OSError(err,kind)
+    r.update(link=True,step='services')
+    note('connected')
+
+def att(link,req,deadline):
+    # No write, subscribe, prepare, execute, login or pairing operation.
+    check((len(req)==7 and (req[0],req[-2:]) in ((16,b'\x00\x28'),(8,b'\x03\x28')))
+          or (len(req)==3 and req[0]==10),'read-only')
+    def limit():
+        remain=deadline-time.monotonic()
+        check(remain>0,'transaction-timeout')
+        link.settimeout(min(remain,5))
+    limit()
+    check(link.send(req)==len(req),'request')
+    limit()
+    reply=link.recv(64)
+    check(0<len(reply)<=23,'response-size')
+    if reply[0]==1:
+        check(len(reply)==5 and reply[1]==req[0],'att-error-format')
+        if reply[4]==10 and req[0]!=10:return None
+        r['att_error']=reply[4]
+        raise ValueError('att-denied')
+    check(reply[0]==req[0]+1,'unexpected-opcode')
+    return reply[1:]
+
+def entries(link,start,end,primary,deadline):
+    op,kind,width=(16,0x2800,(6,20)) if primary else (8,0x2803,(7,21))
+    for _ in range(32):
+        if start>end:return
+        response=att(link,struct.pack('<BHHH',op,start,end,kind),deadline)
+        if response is None:return
+        check(response and response[0] in width and len(response)>1 and (len(response)-1)%response[0]==0,'table-size')
+        for i in range(1,len(response),response[0]):
+            row=response[i:i+response[0]]
+            handle=int.from_bytes(row[:2],'little')
+            item=int.from_bytes(row[2:4] if primary else row[3:5],'little')
+            check(start<=handle<=item<=end and (primary or item==handle+1),'table-order')
+            yield handle,item,row[4:] if primary else row[5:],None if primary else row[2]
+            start=(item if primary else handle)+1
+    raise ValueError('discovery-cap')
+
+def identify(link):
+    deadline=time.monotonic()+17
+    services={}
+    vendor={uid(short):short for short in PROFILE}
+    for a,b,key,_ in entries(link,1,65535,True,deadline):
+        if key not in vendor:
+            check(len(key)==2 and key in (b'\x00\x18',b'\x01\x18'),'other-profile')
+            continue
+        check(key not in services,'duplicate-service')
+        services[key]=(a,b)
+    r['matches']=len(services)
+    check(services.keys()==vendor.keys(),'service-mismatch')
+    r.update(chars=0,step='characteristics')
+    status=session=control=None
+    for key,(a,b) in services.items():
+        expected={uid(n):v for n,v in PROFILE[vendor[key]].items()}
+        seen={}
+        last=a
+        for h,v,u,flags in entries(link,a+1,b,False,deadline):
+            check(h>last and u not in seen and expected.get(u)==flags,'characteristic-mismatch')
+            seen[u]=flags
+            last=v
+            r['chars']+=1
+            if key==SERVICE and u==uid(0x102):status=v
+            if key==SERVICE and u==uid(0x103):control=v
+            if key==uid(0x200) and u==uid(0x201):session=v
+        check(seen==expected,'incomplete-profile')
+    check(status and r['chars']==10,'status-handle')
+    check(session and control and status<control<session,'layout')
+    return status,control,session
+
+IDLE=(0x58,0)
+MANUAL=(0x59,1)
+REFRESH=bytes([1,2])
+STOP=bytes([1,0,0,0,0,0,0])
+MAX_MANUAL_SECONDS=3*3600
+
+def decode(b):
+    check(len(b)==7 and b[6]==0,'status-format')
+    state=(b[0],b[1])
+    h,m,s=b[2:5]
+    check(h<=23 and m<60 and s<=60,'time-format')
+    left=(h*60+m)*60+s
+    if state==IDLE and left==0:return {'mode':'idle','seconds':0}
+    if state==MANUAL and 0<left<=MAX_MANUAL_SECONDS:return {'mode':'manual','seconds':left}
+    # Other modes include scheduled runs, disabled devices and no data.
+    # They cannot authorize a manual change.
+    raise ValueError('unknown-state')
+
+def validated_limit(limit):
+    check(type(limit) is int and 60<=limit<=MAX_MANUAL_SECONDS and limit%60==0,'limit')
+    return limit
+
+def manual(seconds,maximum=300):
+    # The timer owns one countdown. Never extend a run by sending another start.
+    check(type(seconds) is int and 60<=seconds<=validated_limit(maximum) and seconds%60==0,'duration')
+    hours,remainder=divmod(seconds,3600)
+    return bytes([0,3,0,hours,remainder//60,0,0])
+
+def valid_start(payload,maximum):
+    if type(payload) is not bytes or len(payload)!=7 or payload[4]>=60:return False
+    seconds=payload[3]*3600+payload[4]*60
+    return 60<=seconds<=validated_limit(maximum) and payload==manual(seconds,maximum)
+
+class Timer:
+    def __init__(self,link,control_allowed,maximum=300):
+        self.maximum=validated_limit(maximum)
+        self.link=link
+        self.status,self.control,self.session=identify(link)
+        self.allowed=control_allowed
+        self.last=None
+        self.started=False
+        self.verifying=None
+    def put(self,h,payload):
+        check(h==self.session and payload==REFRESH or
+            (self.allowed is True and h==self.control and
+             (payload==STOP or valid_start(payload,self.maximum))),'write-guard')
+        pkt=struct.pack('<BH',18,h)+payload
+        self.link.settimeout(2.2)
+        check(self.link.send(pkt)==len(pkt),'tx')
+        check(self.link.recv(64)==bytes([19]),'ack')
+    def sample(self):
+        self.last=None
+        self.put(self.session,REFRESH)
+        time.sleep(1.2)
+        val=att(self.link,struct.pack('<BH',10,self.status),time.monotonic()+2.5)
+        shot=decode(val)
+        if self.verifying is not None:
+            if self.verifying=='stop':check(shot['mode']=='idle','stop-unconfirmed')
+            else:check(shot['mode']=='manual' and shot['seconds']<=self.verifying,'start-unconfirmed')
+            self.verifying=None
+        if shot['mode']=='idle':self.started=False
+        self.last=(time.monotonic(),shot['mode'])
+        return shot
+    def act(self,request):
+        check(self.allowed and self.last is not None and self.verifying is None,'no-sample')
+        when,mode=self.last
+        self.last=None
+        check(0<=time.monotonic()-when<1.6,'stale')
+        if request=={'action':'stop'}:
+            check(mode=='manual','stop-state')
+            self.verifying='stop'
+            self.put(self.control,STOP)
+        else:
+            check(mode=='idle' and set(request)=={'action','seconds'} and
+                request['action']=='start' and not self.started,'start-state')
+            payload=manual(request['seconds'],self.maximum)
+            # Never use the timer's default run time or change the program.
+            busy=att(self.link,struct.pack('<BH',10,self.control),time.monotonic()+1.5)
+            check(busy in (STOP,bytes(7)) and time.monotonic()-when<1.8,'busy')
+            self.verifying=request['seconds']
+            self.started=True
+            self.put(self.control,payload)
+        time.sleep(.4)
+        return {'ack':True}
+
+def receive_line(timeout,link=None):
+    watch=[sys.stdin] if link is None else [sys.stdin,link]
+    ready=select.select(watch,[],[],timeout)[0]
+    # This client has no subscriptions. A disconnect or unexpected PDU
+    # invalidates an idle session even when a request arrives concurrently.
+    if link in ready or sys.stdin not in ready:return None
+    line=sys.stdin.buffer.readline(321)
+    if not line:return None
+    check(len(line)<=320 and line.endswith(b'\n'),'input-size')
+    data=json.loads(line)
+    check(type(data) is dict,'input-format')
+    return data
+
+def emit(message):
+    sys.stdout.write(json.dumps(message,separators=(',',':'))+'\n')
+    sys.stdout.flush()
+
+def serve():
+    check(sys.platform=='linux' and os.geteuid()!=0,'account')
+    caps=Path('/proc/self/status').read_text().splitlines()
+    masks=[int(row.split(':')[1],16) for row in caps if row.startswith(('CapEff:','CapPrm:'))]
+    check(masks==[0,0],'capabilities')
+    options=receive_line(4)
+    check(options and set(options)=={'address','addressType','control','maximumDuration'} and
+          type(options['control']) is bool and options['addressType'] in ('public','random'),'options')
+    maximum=validated_limit(options['maximumDuration'])
+    octets=bytes.fromhex(options['address'].replace(':',''))
+    check(len(octets)==6 and octets not in (bytes(6),bytes([255])*6),'identity')
+    peer=octets[::-1]+bytes([1 if options['addressType']=='public' else 2])
+    with socket.socket(socket.AF_BLUETOOTH,socket.SOCK_SEQPACKET,0) as link:
+        connect_once(link,peer)
+        t=Timer(link,options['control'],maximum)
+        emit({'ready':True})
+        while True:
+            req=receive_line(22,link)
+            if req is None or req=={'action':'close'}:return
+            if req=={'action':'sample'}:res=t.sample()
+            else:res=t.act(req)
+            emit(res)
+
+if __name__=='__main__':
+    try:serve()
+    except (ValueError,OSError,TypeError,AttributeError,KeyError,OverflowError) as error:
+        reason=str(error) if type(error)==ValueError and str(error) in (
+            'busy','stale','stop-unconfirmed','start-unconfirmed','unknown-state',
+            'status-format','characteristic-mismatch','service-mismatch','account',
+            'capabilities','ack','connect-timeout','att-denied','layout') else 'transport'
+        if isinstance(error,OSError) and getattr(error,'errno',None) in (38,104,107,110,113):
+            reason='link-transient'
+        if isinstance(error,socket.timeout):reason='link-transient'
+        emit({'error':reason})
+        raise SystemExit(1)

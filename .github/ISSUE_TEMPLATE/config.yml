@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security or privacy concern
+    url: https://github.com/eladhay/homebridge-galcon-garden/security/policy
+    about: Check the private reporting options before sharing any details.

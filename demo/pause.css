@@ -1,0 +1,25 @@
+#pauseCheck{margin:14px 0;padding:0 14px;border:1px solid #d7e3df;border-radius:13px;color:#24483e;background:#fff;font-size:14px;line-height:1.45}
+#pauseCheck[open]{padding-bottom:12px}
+#pauseCheck summary{color:#185c4a;font-weight:650;cursor:pointer;padding:12px 0}
+#pauseCheck summary:focus-visible{outline:3px solid #448adb;outline-offset:2px}
+#pauseCheck label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:12px 0 5px;font-size:14px;font-weight:600}
+#pauseExact[hidden],#pauseCompare[hidden],#pauseFirst[hidden]{display:none}
+#pauseCompare{margin:10px 0;padding:11px 13px;border:1px solid #cadfd8;border-radius:10px}
+#pauseCheck #pauseFirst{box-sizing:border-box;max-width:100%;margin:8px 0 0;padding:8px 12px;border:1px solid #88b2a6;border-radius:8px;background:#fff;color:#185c4a;font:inherit;font-weight:600;white-space:normal;cursor:pointer}
+#pauseCheck #pauseFirst:hover{background:#eef6f3}
+#pauseCheck #pauseFirst:focus-visible{outline:3px solid #448adb;outline-offset:2px}
+#pauseExact label{justify-content:start;gap:4px}
+#pauseCheck #pauseUntil{box-sizing:border-box;flex:1 0 205px;min-width:0}
+#pauseCheck select,#pauseCheck #pauseUntil{width:auto;max-width:100%;margin:0;padding:7px 12px;background:#fff;color:#163e37;border-radius:9px;border:1px solid #adc6bb;font:inherit}
+#pauseCheck p{margin:0;font-size:13px;color:#455f56;overflow-wrap:anywhere}
+#pauseCheck .pauseBox{padding:13px 14px;background:#eef6f3;border-radius:10px;margin:12px 0}
+#pauseCheck strong{display:block;font-size:18px;letter-spacing:-.35px;margin-bottom:2px;color:#164838}
+#pauseDays>div{display:flex;flex-wrap:wrap;gap:2px 12px;padding:8px 0;border-block-start:1px solid #cedfd7;font-size:13px;font-variant-numeric:tabular-nums}
+#pauseDays>div:first-child{margin-top:9px}
+#pauseDays>div>span{flex:1 1 145px}
+#pauseCheck #pauseRain:not(:empty){font-weight:650;color:#154d42;margin:4px 0}
+#pauseDays .pauseTimes{display:flex;flex-wrap:wrap;gap:5px}
+#pauseDays .pauseTime{background:white;color:#304c45;border:1px solid #c8dad4;border-radius:6px;padding:2px 7px;font-size:12px;overflow-wrap:anywhere}
+#pauseDays .pauseTime.skip{background:#e3f1fb;border-color:#b3d2e5;color:#154e70}
+#pauseDays .pauseTime.review{background:#fff3db;border-color:#ebcfa2;color:#764813}
+#pauseCheck #pauseNext:not(:empty){padding-top:8px;font-weight:600;color:#204a3c}

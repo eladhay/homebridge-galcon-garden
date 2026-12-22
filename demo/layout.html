@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Galcon Garden · Try the setup</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#103e32;--muted:#506861;--mint:#e9f6ed;--lime:#d4f789;--edge:#dbe5df;--g:#16644a;--bg:#f4f6f0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.52 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button,select,input[type=checkbox],label:has(input[type=checkbox]){cursor:pointer}
+button{border:0;background:transparent;border-radius:12px;font-weight:600;transition:background .16s}
+button:disabled{opacity:.46;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #448adb;outline-offset:3px}
+svg{display:block}
+.shell{max-width:1160px;width:92%;margin:auto}
+header,footer,.row,.title,.cluster,.bottom,.tag,.choice,.primary,.mini{display:flex;align-items:center}
+header,footer,.row,.bottom{justify-content:space-between}
+header{padding:28px 0 25px}
+.title{gap:11px;letter-spacing:-.65px;font-size:21px;font-weight:720}
+.mark{background:var(--ink);border-radius:14px;padding:7px;width:41px}
+.tag{padding:7px 13px;gap:8px;font-size:12px;line-height:1.2;font-weight:650;background:#e5eae2;border-radius:40px}
+.tag i,.online:before{width:7px;height:7px;background:#439465;border-radius:50%;display:inline-block;content:""}
+.cluster{gap:12px}
+.mini{font-size:13px;gap:6px;padding:9px 11px}
+.mini:hover,.back:hover{background:#e9eeea}
+main{border-radius:29px;box-shadow:0 14px 42px #183b2810,0 2px 5px #183b2806;display:grid;grid-template-columns:38% minmax(0,1fr);overflow:hidden;background:white;min-height:640px}
+aside{position:relative;background:#0c3f35;color:#fff;overflow:hidden;isolation:isolate;padding:43px 37px}
+aside:before{background:radial-gradient(ellipse at 10% 10%,#1a5a49,transparent 72%);content:"";position:absolute;inset:0;z-index:-2}
+.art{position:absolute;inset:auto 0 0;width:100%;z-index:-1}
+.eyebrow{font-weight:680;font-size:11.5px;letter-spacing:1.55px;text-transform:uppercase;color:#51816c}
+aside .eyebrow{color:var(--lime)}
+h1,h2,p{margin:0}
+h1{font:500 clamp(36px,3.75vw,52px)/1.04 Georgia,serif;letter-spacing:-2.1px;margin:22px 0 16px;text-wrap:balance}
+aside p{color:#d4e9de;max-width:300px;line-height:1.55}
+article{padding:40px clamp(28px,4vw,63px) 35px;display:flex;flex-direction:column;min-width:0}
+nav{display:flex;gap:9px;margin-bottom:39px}
+nav div{flex:1;color:#61736b;font-size:12px;font-weight:570;padding-top:14px;position:relative}
+nav div:before{content:"";height:4px;position:absolute;inset:0 0 auto;background:#e3eae5;border-radius:3px}
+nav span{opacity:.8;margin-right:4px}
+nav .done:before{background:#77b990}
+nav .here:before{background:var(--g)}
+nav .here{font-weight:710;color:var(--g)}
+h2{font-size:clamp(26px,2.55vw,34px);font-weight:680;letter-spacing:-1.05px;line-height:1.14;text-wrap:balance}
+h2:focus{outline:0}
+.desc{color:var(--muted);margin-top:11px;max-width:510px;text-wrap:pretty}
+#view{min-height:362px}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:25px}
+.choice{background:white;border:1px solid var(--edge);padding:19px 17px;align-items:flex-start;flex-direction:column;gap:11px;text-align:left;position:relative;border-radius:17px;min-width:0}
+.choice svg{width:39px;height:39px}
+.choice strong{font-size:17px;letter-spacing:-.38px;font-weight:675}
+.choice .sub{margin-top:-8px}
+.choice[aria-pressed=true],.found[aria-pressed=true],.minutes button[aria-pressed=true]{background:#eff8f0;box-shadow:inset 0 0 0 1px var(--g);border-color:var(--g)}
+.choice:hover,.found:hover,.minutes button:hover{border-color:var(--g)}
+.radio{position:absolute;right:16px;top:17px;border-radius:50%;width:18px;height:18px;background:white;border:1.5px solid #bdcdc4}
+[aria-pressed=true] .radio{border:5px solid var(--g)}
+.sub{font-weight:420;font-size:13px;color:var(--muted);line-height:1.45}
+.note{display:flex;align-items:flex-start;gap:11px;padding:14px 0;color:#4c655c;font-size:13.5px;margin-top:11px}
+.note svg{flex:none;width:20px}
+.bottom{margin-top:auto;gap:10px;border-top:1px solid #e4ebe6;padding-top:23px}
+.primary,.secondary,.back{min-height:48px;padding:12px 19px;justify-content:center;gap:10px;font-size:14px}
+.primary{color:white;background:var(--g)}
+.primary:not(:disabled):hover{background:#0b4535}
+.secondary{background:var(--mint);color:#17523a}
+.secondary:hover{background:#d2ecda}
+.primary svg{width:17px}
+small{font-size:12.5px;color:var(--muted)}
+footer{padding:20px 4px 28px;gap:20px}
+footer label{display:flex;align-items:center;gap:9px;color:var(--muted);font-size:12.5px}
+select{border:1px solid #cddad0;border-radius:9px;background:#fff;padding:8px 12px;max-width:210px;font-size:13px;font-weight:550}
+.callout{margin:21px 0 17px;background:var(--mint);border-radius:13px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;font-size:14px}
+.callout svg{width:22px;flex:none}
+.callout strong{display:block;margin-bottom:3px}
+.alert{background:#fff3dc;color:#71471c}
+.alert p{color:#76512c}
+.found{position:relative;display:flex;align-items:center;gap:13px;text-align:left;padding:13px 42px 13px 14px;border:1px solid var(--edge);width:100%;margin:12px 0}
+.found span:not(.radio){display:block}
+.found svg{width:32px;flex:none}
+.found .radio{top:calc(50% - 9px)}
+.code{font:550 13px/1.6 ui-monospace,SFMono-Regular,monospace;letter-spacing:.25px;color:#375d4c}
+.check{display:flex;align-items:flex-start;gap:10px;font-size:14px;margin:17px 0}
+input[type=checkbox]{width:18px;height:18px;flex:none;margin:1px 0 0;accent-color:var(--g)}
+input[type=text]{width:100%;padding:11px 14px;outline-offset:1px;border:1px solid #c8d7cd;font-size:16px;border-radius:11px}
+.field{display:block;font-size:13px;font-weight:610;margin:18px 0 7px}
+.minutes{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+.minutes button{background:#fff;border:1px solid var(--edge);padding:11px 0;font-size:14px}
+.muted{color:var(--muted)}
+.line{display:flex;gap:15px;margin:17px 0;font-size:14px;align-items:flex-start}
+.number{background:var(--mint);color:var(--g);width:25px;height:25px;display:grid;place-items:center;font-size:13px;font-weight:650;flex:none;border-radius:50%}
+.mode{background:#f3f7f1;border-radius:16px;margin:16px 0;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.mode strong{display:block;font-size:16px}
+.mode .sub{display:block}
+.pill{background:#dbeddf;color:#165b41;border-radius:24px;padding:5px 11px;font-size:12px;font-weight:600;flex:none}
+.dial{width:130px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#257b51 var(--prog,0%),#dae8de 0);flex:none}
+.dial>div{background:white;width:calc(100% - 13px);aspect-ratio:1;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#time{font-size:31px;letter-spacing:-1.3px;line-height:1.12;font-variant-numeric:tabular-nums}
+.demo-card{display:flex;align-items:center;gap:25px;padding:17px 0}
+.demo-card .info{flex:1;min-width:0}
+.demo-card .info strong{font-size:20px;letter-spacing:-.5px;display:block;overflow-wrap:anywhere}
+#demoControl{justify-content:flex-start;display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:15px}
+#demoControl button{min-height:41px;padding:9px 15px}
+#demoControl .stop{background:#9d4627}
+details{padding:13px 0 18px;border-top:1px solid var(--edge)}
+details summary{cursor:pointer;font-weight:600;font-size:14px}
+details p{font-size:13px;margin:7px 0}
+#spinner{border-radius:50%;background:var(--mint);display:grid;place-items:center;margin:38px auto 19px;width:85px;height:85px}
+#spinner svg{width:34px;animation:breathe 1.2s ease-out infinite}
+@keyframes breathe{0%,100%{opacity:.3}50%{opacity:1}}
+.center{text-align:center}
+[hidden]{display:none!important}
+@media(max-width:930px){
+main{grid-template-columns:34% minmax(0,1fr)}
+aside{padding:33px 24px}
+article{padding:35px 32px}
+h1{font-size:39px}
+.art{width:120%;left:-10%}
+}
+@media(max-width:740px){
+.shell{width:94%;max-width:540px}
+header{padding:17px 3px}
+.mark{width:34px;border-radius:11px;padding:6px}
+.title{font-size:18px;gap:7px}
+main{display:flex;flex-direction:column;min-height:0;border-radius:22px}
+aside{padding:23px 21px;min-height:130px;display:flex;flex-direction:column;justify-content:center}
+aside p{display:none}
+aside .eyebrow{font-size:10px}
+h1{font-size:33px;max-width:60%;margin:8px 0 0;letter-spacing:-1.2px}
+.art{width:47%;right:-4px;left:auto;bottom:-13%}
+article{padding:24px 21px}
+nav{margin-bottom:25px}
+nav div{font-size:11px;padding-top:11px}
+nav span{display:none}
+#view{min-height:unset;padding-bottom:16px}
+.desc{font-size:14px}
+.choices{margin-top:19px;gap:10px}
+.choice{padding:15px 12px;gap:10px}
+.choice strong{font-size:15px}
+.choice svg{width:32px;height:32px}
+.choice .sub{font-size:12px}
+.radio{top:15px;right:11px}
+.note{font-size:13px;margin-top:6px}
+.bottom{padding-top:16px}
+.bottom .primary{flex:1}
+footer{padding:16px 3px 29px;flex-direction:column-reverse;align-items:flex-start;gap:11px}
+footer label{justify-content:space-between;width:100%}
+header .tag{font-size:11px;padding:6px 9px}
+header .mini{font-size:0;padding:6px;gap:0}
+header .cluster{gap:4px}
+.demo-card{gap:16px}
+.dial{width:110px}
+#time{font-size:26px}
+.minutes button{font-size:13px}
+}
+@media(max-width:390px){
+article{padding:21px 16px}
+aside{min-height:117px;padding:18px}
+h1{font-size:28px}
+.tag i{display:none}
+.primary,.secondary,.back{font-size:13px;padding:11px}
+.bottom small{display:none}
+.minutes button{font-size:12px}
+select{max-width:166px}
+.mode{padding:12px}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+__WEEKLY_CSS__
+__PAUSE_CSS__
+</style>
+</head>
+<body>
+<div class="shell">
+<header><div class="title"><svg class="mark" viewBox="0 0 30 30" aria-hidden="true"><path d="M15 2C12 8 4 13 4 18a11 11 0 0022 0C26 13 18 8 15 2" fill="#d4f789"/><path d="M10 22q8 1 10-10q-10 0-10 10M10 22l-2 2" fill="#195640" stroke="#195640" stroke-width="1.5"/><path d="M10 22l6-6" stroke="#d4f789" stroke-width="1.3"/></svg>Galcon Garden</div>
+<div class="cluster"><div class="tag"><i></i>Offline demo</div><button class="mini" id="reset" aria-label="Start over"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 4v7h7"/></svg>Start over</button></div></header>
+<main>
+<aside>
+<div class="eyebrow" id="topic">Local irrigation</div>
+<h1 id="hero">A garden<br>in your hands.</h1>
+<p id="intro">Bring your Bluetooth timer into Apple Home with a nearby bridge.</p>
+__ART__
+</aside>
+<article>
+<nav aria-label="Setup progress" id="steps"></nav>
+<section id="view" aria-live="polite"></section>
+<div class="bottom" id="bottom"></div>
+</article>
+</main>
+<footer><small>Community design preview · All devices and watering are simulated.</small>
+<label>Test a scenario<select id="scenario">
+<option value="good">Normal setup</option>
+<option value="access">No Bluetooth access</option>
+<option value="missing">Out of range</option>
+<option value="two">Two timers found</option>
+<option value="ambiguous">Duplicate identifier</option>
+<option value="profile">Unsupported model</option>
+<option value="busy">Program running</option>
+</select></label></footer>
+</div>
+<noscript>This preview needs JavaScript to run locally.</noscript>
+<script>
+;(()=>{
+"use strict"
+const GardenValve=(()=>{const module={exports:{}};__VALVE__
+return module.exports.Valve})()
+const Setup=(()=>{const module={exports:{}};__SETUP__
+return module.exports})()
+const Plan=(()=>{const module={exports:{}};__PLANNER__
+return module.exports})()
+const Rain=(()=>{const module={exports:{}};__RAIN__
+return module.exports})()
+const nodes=document
+__COMMON__
+__DRAFT__
+__DRAFT_UI__
+__PAUSE_UI__
+__WEEKLY_UI__
+__APP__
+})()
+</script>
+</body>
+</html>

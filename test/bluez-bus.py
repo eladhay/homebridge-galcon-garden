@@ -1,0 +1,125 @@
+"""Linux integration test. Run /usr/bin/python3 -IB test/bluez-bus.py.
+
+Always start a new session bus. The fake service and the selector use
+separate connections, with no dependency on a running desktop or radio.
+"""
+import os
+from pathlib import Path
+import sys
+import threading
+import time
+
+
+ADAPTER = '/org/bluez/hci0'
+SERVICE = 'e8680100-9c4b-11e4-b5f7-0002a5d5c51b'
+NAME = 'GL7001A--AAAAAAA'
+ADDRESS = bytes([194,0,0,0,0,1]).hex(':').upper()
+DBUS = 'org.freedesktop.DBus'
+MANAGER = DBUS + '.ObjectManager'
+RADIO = 'org.bluez.Adapter1'
+XML = f"""<node>
+  <interface name="{MANAGER}">
+    <method name="GetManagedObjects"><arg type="a{{oa{{sa{{sv}}}}}}" direction="out"/></method>
+    <signal name="InterfacesAdded"><arg type="o"/><arg type="a{{sa{{sv}}}}"/></signal>
+  </interface>
+  <interface name="{RADIO}">
+    <method name="SetDiscoveryFilter"><arg type="a{{sv}}" direction="in"/></method>
+    <method name="StartDiscovery"/>
+    <method name="StopDiscovery"/>
+  </interface>
+</node>"""
+
+
+def exercise():
+    from gi.repository import Gio, GLib
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'setup'))
+    from bluez_select import discover_bus
+
+    address = os.environ['DBUS_SESSION_BUS_ADDRESS']
+    assert address.startswith('unix:') and ';' not in address
+    flags = Gio.DBusConnectionFlags
+    bus = Gio.DBusConnection.new_for_address_sync(
+        address, flags.AUTHENTICATION_CLIENT | flags.MESSAGE_BUS_CONNECTION, None, None)
+    V = GLib.Variant
+    context = GLib.MainContext.new()
+    loop = GLib.MainLoop.new(context, False)
+    calls = []
+
+    def daemon(method, parameters):
+        return bus.call_sync(DBUS, '/org/freedesktop/DBus', DBUS, method, parameters,
+                             None, Gio.DBusCallFlags.NONE, 1000, None).unpack()[0]
+
+    def advertise(*_):
+        # An unrelated device appears before the matching fresh report.
+        for addr, name, service in [(ADDRESS[:-1]+'2', 'GL7001A--BBBBBBB',
+                                     '00001800-0000-1000-8000-00805f9b34fb'),
+                                    (ADDRESS, NAME, SERVICE)]:
+            path = ADAPTER + '/dev_' + addr.replace(':', '_')
+            props = {'Adapter': V('o', ADAPTER), 'Address': V('s', addr),
+                     'AddressType': V('s', 'public'), 'Name': V('s', name),
+                     'UUIDs': V('as', [service]), 'RSSI': V('n', -55),
+                     'Connected': V('b', False), 'Blocked': V('b', False),
+                     'Paired': V('b', False)}
+            bus.emit_signal(None, '/', MANAGER, 'InterfacesAdded',
+                            V('(oa{sa{sv}})', (path, {'org.bluez.Device1': props})))
+        return False
+
+    def handle(_, sender, path, interface, method, parameters, invocation):
+        calls.append((sender, method, parameters.unpack()))
+        if method == 'GetManagedObjects':
+            adapter = {'Powered': V('b', True), 'Discovering': V('b', False)}
+            invocation.return_value(V('(a{oa{sa{sv}}})', ({ADAPTER: {RADIO: adapter}},)))
+        else:
+            if method == 'StartDiscovery':
+                # An early report can precede the method reply.
+                advertise()
+            invocation.return_value(None)
+
+    # Synchronous selector calls must not block dispatch on the fake service.
+    info = Gio.DBusNodeInfo.new_for_xml(XML)
+    context.push_thread_default()
+    try:
+        for path, interface in [('/', MANAGER), (ADAPTER, RADIO)]:
+            bus.register_object(path, info.lookup_interface(interface), handle, None, None)
+    finally:
+        context.pop_thread_default()
+    owner = daemon('RequestName', V('(su)', ('org.bluez', 4)))
+    assert owner == 1, 'Could not claim org.bluez on the private test bus'
+    server = threading.Thread(target=loop.run, daemon=True)
+    server.start()
+    try:
+        before = int(time.time())
+        reports = discover_bus(address, lambda: False, seconds=1)
+        after = int(time.time())
+        assert [(method, args) for _, method, args in calls] == [
+            ('GetManagedObjects', ()),
+            ('SetDiscoveryFilter', ({'Transport': 'le', 'UUIDs': [SERVICE]},)),
+            ('StartDiscovery', ()), ('StopDiscovery', ())], calls
+        peer, = {sender for sender, _, _ in calls}
+        deadline = time.monotonic() + 1
+        while daemon('NameHasOwner', V('(s)', (peer,))):
+            assert time.monotonic() < deadline, 'Selector left its bus connection open'
+            time.sleep(0.01)
+        assert type(reports) is list
+        assert all(type(row[2]) is bool for row in reports)
+        hit, = [row for row in reports if row[2]]
+        assert hit[:3] == (NAME, (bytes.fromhex(ADDRESS.replace(':', '')), 'public'), True)
+        assert len(hit) == 4 and type(hit[3]) is int and before <= hit[3] <= after
+    finally:
+        loop.quit()
+        server.join(2)
+        bus.close_sync(None)
+        assert not server.is_alive(), 'Fake service did not exit'
+    print('Private BlueZ discovery, selection and cleanup passed.')
+
+
+if __name__ == '__main__':
+    if sys.platform != 'linux':
+        raise SystemExit('Requires Linux with python3-gi and dbus-run-session.')
+    # Ignore any inherited desktop bus. Bound the client and fake service
+    # together, so dbus-run-session also reaps its daemon on a test timeout.
+    os.execve('/usr/bin/dbus-run-session', [
+        'dbus-run-session', '--', '/usr/bin/timeout', '-k', '2', '15',
+        '/usr/bin/python3', '-IB', '-c',
+        "import runpy, sys; runpy.run_path(sys.argv[1])['exercise']()", str(Path(__file__).resolve())
+    ], {'PATH': '/usr/bin:/bin', 'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=/dev/null'})

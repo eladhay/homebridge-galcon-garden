@@ -1,0 +1,92 @@
+{
+  "name": "homebridge-galcon-garden",
+  "version": "0.3.0-preview.5",
+  "description": "Requires Bluetooth LE on a Linux Homebridge server or compatible HOOBS box in range of one Galcon GL7001A irrigation timer. Source preview. Manual control is optional. Schedule comparisons are read-only.",
+  "private": true,
+  "license": "UNLICENSED",
+  "author": {
+    "name": "Elad Hayun (eladhay)",
+    "url": "https://github.com/eladhay"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/eladhay/homebridge-galcon-garden.git"
+  },
+  "homepage": "https://github.com/eladhay/homebridge-galcon-garden#readme",
+  "bugs": {
+    "url": "https://github.com/eladhay/homebridge-galcon-garden/issues"
+  },
+  "funding": [
+    {
+      "type": "paypal",
+      "url": "https://paypal.me/eladhay"
+    },
+    {
+      "type": "github",
+      "url": "https://github.com/sponsors/eladhay"
+    },
+    {
+      "type": "kofi",
+      "url": "https://ko-fi.com/eladhay"
+    }
+  ],
+  "main": "index.js",
+  "type": "commonjs",
+  "keywords": [
+    "homebridge-plugin",
+    "supports-hap",
+    "irrigation"
+  ],
+  "engines": {
+    "node": "^20.5.1 || ^22.12.0 || ^24 || ^26",
+    "homebridge": "^1.8.4 || ^2.0.0"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.cjs demo/*.test.cjs"
+  },
+  "files": [
+    "index.js",
+    "platform.js",
+    "valve.js",
+    "config.schema.json",
+    "README.md",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "DEVELOPMENT.md",
+    "SECURITY.md",
+    "docs/INSTALL.md",
+    "docs/CONFIG.md",
+    "docs/images/link-timer.png",
+    "docs/images/stored-program.png",
+    "docs/images/program-rain.png",
+    "docs/images/time-left.png",
+    "docs/images/manual-control.png",
+    "docs/images/weekly-draft.png",
+    "docs/images/weekly-compare.png",
+    "docs/images/pause-coverage.png",
+    "docs/images/pause-until.png",
+    "docs/images/cyclic-draft.png",
+    "docs/images/rain-hours.png",
+    "docs/PROGRAM.md",
+    "docs/RELEASE.md",
+    "docs/WEATHER.md",
+    "transport.py",
+    "transport.js",
+    "homebridge-ui/public/index.html",
+    "homebridge-ui/public/editor.js",
+    "homebridge-ui/server.js",
+    "homebridge-ui/weekly.js",
+    "homebridge-ui/link.js",
+    "homebridge-ui/vendor/plugin-ui-utils.mjs",
+    "homebridge-ui/vendor/LICENSE",
+    "setup/check_host.py",
+    "setup/bluez_select.py",
+    "diagnostics/read_status.py",
+    "diagnostics/calendar_reader.py",
+    "diagnostics/schedule_evidence.py",
+    "setup/weekly.py",
+    "setup/editor_weekly.py",
+    "setup/find_timer.py",
+    "setup/status.cjs"
+  ]
+}

@@ -1,0 +1,198 @@
+<script>
+// The host can show Save before the external editor has finished loading.
+if (typeof window.homebridge?.disableSaveButton === 'function' &&
+    typeof window.homebridge.enableSaveButton === 'function') window.homebridge.disableSaveButton()
+</script>
+<style>
+#gg{max-width:620px;margin:0 auto;padding:12px 2px 18px;font:inherit;line-height:1.5}
+#gg [hidden]{display:none!important}
+#gg *{box-sizing:border-box}
+#gg .gg-top{color:#effffa;background:#0e4438;border-radius:16px;padding:20px 22px;margin-bottom:19px}
+#gg .gg-top div{color:#daf4a3;font-size:12px;letter-spacing:1.4px;font-weight:700;text-transform:uppercase}
+#gg h2{font-size:24px;color:inherit;font-weight:650;letter-spacing:-.6px;margin:8px 0}
+#gg p,#gg small{display:block;font-size:14px;margin:5px 0}
+#gg fieldset{border:0;min-width:0;padding:0;margin:0}
+#gg label{display:block;font-weight:600;margin:14px 0 3px;font-size:15px}
+#gg .gg-tick{display:flex;align-items:baseline;gap:10px}
+#gg small{opacity:.85}
+#gg textarea,#gg input[type=text],#gg select{display:block;border-radius:9px;border:1px solid #8ea399;font:inherit;max-width:100%;width:100%;padding:9px 12px;margin-top:6px;height:auto}
+#gg-identify{border-top:1px solid #98a89e88;margin-top:12px}
+#gg #gg-identifier{font-family:ui-monospace,monospace;text-transform:uppercase}
+#gg #gg-link-note:not(:empty){margin-top:9px}
+#gg textarea{min-height:98px;font:13px ui-monospace,monospace;resize:vertical}
+#gg input[type=checkbox]{flex:none;width:17px;height:17px;accent-color:#176349;align-self:flex-start;margin:3px 0 0}
+#gg-durations{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#gg button{border:0;padding:12px 22px;background:#176349;font:inherit;font-weight:620;color:white;border-radius:11px;margin:19px 0 5px}
+#gg button:disabled{opacity:.53}
+#gg-host-check,#gg .gg-check{border:1px solid #98a89e88;border-radius:13px;padding:14px 16px;margin-bottom:14px}
+#gg-host-check p,#gg .gg-check p{margin:4px 0;line-height:1.4}
+#gg-host-check button,#gg .gg-check button{margin:7px 0 0;padding:9px 15px}
+#gg-host-report:not(:empty),#gg-idle-report:not(:empty){border-top:1px solid #98a89e88;padding-top:10px;margin-top:12px}
+#gg .gg-check{margin:13px 0 0}
+#gg .gg-check summary{font-weight:650;cursor:pointer;font-size:15px}
+#gg .gg-check[open] summary{margin-bottom:8px}
+#gg-stored-card{margin:14px 0 0;border-radius:12px;overflow:hidden;background:#eff6f1;color:#153e33;font-size:14px;overflow-wrap:anywhere}
+#gg-stored-kind{display:block;padding:9px 14px;background:#164c3b;color:#ecffce;font-size:15px;font-weight:650}
+#gg-stored-card dl{margin:0 14px;padding:5px 0}
+#gg-stored-card dl div{display:flex;justify-content:space-between;gap:12px;padding:6px 0;flex-wrap:wrap}
+#gg-stored-card dl div+div{border-top:1px solid #d5e6da}
+#gg-stored-card dt,#gg-stored-card dd{margin:0;font-size:14px;font-variant-numeric:tabular-nums}
+#gg-stored-card dt{font-weight:450;color:#38634f}
+#gg-stored-card dd{font-weight:650}
+#gg-stored-card small{font-size:13px;margin:0;padding:0 14px 12px}
+#gg-stored-rain{margin:4px 12px 10px;padding:10px 12px;background:white;color:#173f34;border-radius:9px;line-height:1.45}
+#gg-stored-rain b,#gg-stored-rain span{display:block}
+#gg-stored-rain b{font-size:13px;font-weight:650;margin-bottom:3px}
+#gg-stored-rain span+span{font-size:13px;color:#44665b;margin-top:4px}
+#gg-stored-note:not(:empty){padding-top:8px}
+#gg-stored-copy{margin-top:6px}
+#gg-copy-review{overflow-wrap:anywhere;border-left:3px solid #7ea693;margin-top:12px;padding:2px 0 3px 12px}
+#gg-copy-review strong{font-size:15px}
+#gg #gg-copy-cancel{background:transparent;color:inherit;text-decoration:underline;text-underline-offset:3px}
+#gg-copy-result:not(:empty){margin:8px 0 0;overflow-wrap:anywhere}
+#gg-countdown-report{margin-top:12px;background:#edf5ef;color:#153e33;border-radius:10px;padding:10px 14px;font-size:14px}
+#gg-countdown-value:not(:empty){display:block;font-weight:650;font-size:23px;font-variant-numeric:tabular-nums;line-height:1.3;margin:3px 0}
+#gg-countdown-report small{margin:0;font-size:13px}
+#gg-programs{margin:20px 0 6px;border-top:1px solid #98a89e66;padding-top:14px}
+#gg-programs summary{font-weight:650;cursor:pointer;font-size:17px}
+#gg-programs p{margin-bottom:12px}
+#gg-programs .gg-hint{font-size:13px;margin:8px 0;line-height:1.5}
+#gg-programs select#gg-draftAction{margin-bottom:10px}
+#gg-access{margin-top:18px;padding:12px 16px;border-radius:12px;background:#eaf5ed;color:#153e33;overflow-wrap:anywhere}
+#gg-access .gg-caption{font-size:13px;color:#38634f}
+#gg-access strong{display:block;font-size:17px;font-weight:650;margin:1px 0}
+#gg-access p{margin:2px 0 0}
+#gg-access #gg-access-warning{background:#fff1db;color:#733410;border-left:3px solid #b55e19;margin:10px 0 2px;padding:8px 11px}
+#gg-message{min-height:1.5em;font-size:14px;overflow-wrap:anywhere}
+#gg-message.issue{background:#ffeed6;color:#7e3514;border-radius:10px;padding:12px;margin-top:14px}
+#gg-project{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px 18px;border-top:1px solid #98a89e66;margin-top:22px;padding-top:14px;font-size:13px}
+#gg-project a{color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+#gg-project a:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+#gg-author{display:inline-block;background:#eaf5ed;color:#164c3b;border-radius:8px;font-weight:600;overflow-wrap:anywhere}
+#gg-author a,#gg-author span{display:block;padding:6px 11px}
+#gg-author a:not(:hover):not(:focus-visible){text-decoration:none}
+#gg-support,#gg-support div{display:flex;gap:0 14px;flex-wrap:wrap;align-items:center}
+#gg-support a{padding:6px 0}
+@media(max-width:430px){#gg-durations{grid-template-columns:1fr;gap:0}#gg .gg-top{padding:16px}}
+</style>
+<section id="gg">
+  <div class="gg-top">
+    <div>Galcon Garden · GL7001A</div>
+    <h2 id="gg-timer">Garden settings</h2>
+    <p id="gg-range"><strong>Real timers require Bluetooth LE.</strong> Keep the Linux Homebridge server or compatible HOOBS box within direct range of the timer. Your phone and Wi-Fi cannot relay this link.</p>
+    <p id="gg-intro">Loading settings. If this message stays here, close without saving and reopen Plugin Config.</p>
+  </div>
+  <fieldset id="gg-fields" disabled>
+    <section id="gg-host-check" hidden>
+      <strong>Bluetooth on this server</strong>
+      <p id="gg-host-help">Check access for the settings editor. This does not scan, connect to a timer or test range.</p>
+      <button type="button" id="gg-check-host" aria-describedby="gg-host-help">Check this server</button>
+      <p role="status" id="gg-host-report"></p>
+      <div id="gg-identify" hidden>
+        <label for="gg-identifier">Timer Bluetooth name</label>
+        <input class="form-control" id="gg-identifier" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-describedby="gg-link-help" placeholder="GL7001A--XXXXXXX">
+        <small id="gg-link-help">Enter your timer’s full Bluetooth name, including both dashes. If you can’t identify it, use the guided terminal setup. Never enter a password or pairing code.</small>
+        <p id="gg-link-method">The server scans for 12 seconds and requests status from the exact match. BlueZ may retain nearby device details. Allow up to 90 seconds. Watering and the program stay unchanged.</p>
+        <button type="button" id="gg-link-timer" disabled aria-describedby="gg-link-method">Find and check idle</button>
+      </div>
+    </section>
+    <div id="gg-link-feedback" hidden>
+      <p id="gg-link-note" tabindex="-1" role="status" aria-atomic="true"></p>
+      <button type="button" id="gg-link-clear" hidden>Discard this link</button>
+    </div>
+    <label id="gg-paste">Private status result
+      <textarea class="form-control" id="gg-result" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="none" maxlength="620"></textarea>
+      <small>Keep this on the local bridge. Never enter a password or Home pairing code here.</small>
+    </label>
+    <label>Valve name<input class="form-control" id="gg-name" type="text" maxlength="48" autocomplete="off"></label>
+    <label class="gg-tick"><input id="gg-enabled" type="checkbox" autocomplete="off">Refresh status over Bluetooth</label>
+    <small id="gg-status-first">Save status only first. Verify this valve in Home from the bridge’s final location before enabling manual watering.</small>
+    <details id="gg-placement" class="gg-check" hidden>
+      <summary>Check timer response</summary>
+      <p id="gg-idle-help">With the timer idle, close Galcon BT and Home. The Linux server tries to connect once. If the timer’s profile matches, it requests status and checks for idle. This briefly uses Bluetooth. It cannot start water or change a program.</p>
+      <button type="button" id="gg-time-idle" aria-describedby="gg-idle-help">Time one idle check</button>
+      <p role="status" aria-atomic="true" id="gg-idle-report"></p>
+    </details>
+    <details id="gg-stored" class="gg-check" hidden>
+      <summary>Program on the timer</summary>
+      <p id="gg-stored-help">Check for a Weekly or Cyclic pattern. Garden requests status once over Bluetooth and reads the program twice if idle. Your timer settings and draft stay unchanged.</p>
+      <button type="button" id="gg-read-program" aria-describedby="gg-stored-help">Read stored program</button>
+      <div role="status" aria-atomic="true" id="gg-stored-report">
+        <p id="gg-stored-note"></p>
+        <div id="gg-stored-card" hidden>
+          <strong id="gg-stored-kind"></strong>
+          <dl>
+            <div><dt id="gg-stored-repeat"></dt><dd id="gg-stored-days"></dd></div>
+            <div><dt id="gg-stored-slot"></dt><dd id="gg-stored-time"></dd></div>
+            <div><dt>Duration</dt><dd id="gg-stored-length"></dd></div>
+            <div id="gg-stored-delay-row" hidden><dt>Stored start delay</dt><dd id="gg-stored-delay"></dd></div>
+          </dl>
+          <div id="gg-stored-rain" hidden>
+            <b id="gg-stored-when"></b>
+            <span id="gg-stored-rain-result"></span>
+            <span>This check cannot pause watering.</span>
+          </div>
+          <small>Two readings agreed. The timer can return old settings. Check the active program and next irrigation in Galcon BT.</small>
+        </div>
+      </div>
+      <div id="gg-stored-copy" hidden>
+        <button type="button" id="gg-review-copy" aria-controls="gg-copy-review" aria-expanded="false">Review as draft</button>
+        <div id="gg-copy-review" hidden>
+          <strong id="gg-copy-heading" tabindex="-1"></strong>
+          <p id="gg-copy-calendar"></p>
+          <small id="gg-copy-effect">This replaces both preview tabs, clears the forecast and turns rain advice off. Your saved draft and timer stay unchanged.</small>
+          <button type="button" id="gg-copy-draft" aria-describedby="gg-copy-heading gg-copy-calendar gg-copy-effect">Replace preview</button>
+          <button type="button" id="gg-copy-cancel">Cancel</button>
+        </div>
+      </div>
+      <p id="gg-copy-result" role="status" tabindex="-1"></p>
+    </details>
+    <details id="gg-snapshot" class="gg-check" hidden>
+      <summary>Time left on a run</summary>
+      <p id="gg-countdown-help">During a run you can supervise, read the timer once by Bluetooth. This briefly uses the connection and can delay the phone app. It cannot start or stop watering.</p>
+      <button type="button" id="gg-read-countdown" aria-describedby="gg-countdown-help">Read time left once</button>
+      <div id="gg-countdown-report" role="status" aria-atomic="true" hidden>
+        <small id="gg-countdown-label" hidden>Time reported at the check · Snapshot only</small>
+        <strong id="gg-countdown-value"></strong>
+        <span id="gg-countdown-note"></span>
+      </div>
+    </details>
+    <div id="gg-manual" hidden>
+      <label class="gg-tick"><input id="gg-control" type="checkbox" autocomplete="off">Allow manual watering</label>
+      <small>Home can start timed runs and stop them early. Keep regular schedules in Galcon BT.</small>
+      <div id="gg-durations" hidden>
+        <label>Maximum per run<select id="gg-cap" class="form-select"></select></label>
+        <label>Default duration<select id="gg-length" class="form-select"></select></label>
+        <label class="gg-tick" id="gg-long-note" hidden><input type="checkbox" id="gg-long-ack" autocomplete="off">I understand that durations over five minutes are experimental. I can supervise a test and stop water locally.</label>
+      </div>
+      <label class="gg-tick" id="gg-consent" hidden><input type="checkbox" id="gg-ack" autocomplete="off">I checked the intended timer and understand that Home can start real water flow.</label>
+    </div>
+    <details id="gg-programs">
+      <summary>Programs &amp; rain · Preview</summary>
+      <p>Preview a schedule and check rain advice. Homebridge can keep one draft. No program or weather decision here operates the timer.</p>
+      <div id="gg-planner"></div>
+      <p class="gg-hint" role="status" id="gg-draftInfo"></p>
+      <label>When applying to Homebridge
+        <select id="gg-draftAction" autocomplete="off">
+          <option value="keep">Keep existing settings for drafts</option>
+          <option value="store">Store this draft with the plugin</option>
+          <option value="clear">Remove the stored draft</option>
+        </select>
+      </label>
+      <small>Store saves only the selected program and rain rules. It does not activate a schedule, collect your location or change the manual controls.</small>
+    </details>
+    <div role="status" aria-atomic="true" id="gg-access" hidden>
+      <div class="gg-caption">Apple Home after Save and restart</div>
+      <strong id="gg-access-mode"></strong>
+      <p id="gg-access-detail"></p>
+      <p id="gg-access-warning" hidden>Check that the water is off first. Saving does not stop a run or change the timer’s schedule.</p>
+    </div>
+    <button type="button" id="gg-apply" disabled>Apply to Homebridge</button>
+  </fieldset>
+  <p role="status" id="gg-message">This editor never opens a valve. Applying changes stages them for review in Homebridge.</p>
+  <div id="gg-project" role="group" aria-label="Author and optional support">
+    __GARDEN_PROJECT__
+  </div>
+</section>
+__DRAFT_PANEL__
+<script src="editor.js"></script>

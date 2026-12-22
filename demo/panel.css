@@ -1,0 +1,19 @@
+:host{display:block;min-width:0;color-scheme:light;--ink:#103e32;--muted:#506861;--mint:#e9f6ed;--lime:#d4f789;--edge:#dbe5df;--g:#16644a}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.planner{color:var(--ink);background:#fff;padding:0 12px 12px;border:1px solid var(--edge);border-radius:14px;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select{font:inherit;color:inherit;max-width:100%;min-width:0}
+button,select,input[type=checkbox],label:has(input[type=checkbox]){cursor:pointer}
+button{border:0;background:transparent;border-radius:12px;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #448adb;outline-offset:3px}
+svg{display:block}
+p{margin:0}
+.field{display:block;margin:16px 0 7px;font-weight:620;font-size:14px}
+.sub,small{display:block;font-size:13px;color:var(--muted);font-weight:400}
+.check{display:flex;align-items:flex-start;gap:9px;cursor:pointer}
+input[type=checkbox]{accent-color:var(--g);width:17px;height:17px;flex:none}
+select{border:1px solid var(--edge);border-radius:9px;background:#fff;padding:8px;font-size:13px}
+#planSummary{display:block;margin:14px 0 0;padding:16px;background:#0f493d;border-radius:12px}
+.planner .windows{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:450px){.planner{padding:0 7px 8px}.planner .days{gap:3px}.days button{font-size:12px}.planner .windows{gap:4px}.planner .window{padding:6px}.planner .planBox{padding:10px 7px}.planner .planRow{font-size:12px;gap:4px}.planner .planRow small{font-size:11px;padding:2px 5px}.planner .timing.split{display:block}.planner #recalculate{font-size:11px}.planner .planLabel{font-size:12px}.planner .rules{display:block}}
+@media(max-width:340px){.planner .countDemo{display:grid;grid-template-columns:1fr 1fr}.planner .countDemo div{grid-column:1/-1}.planner .planLabel svg{display:none}}

@@ -1,0 +1,177 @@
+'use strict'
+const { Valve, durationSettings, MAX_MANUAL_SECONDS } = require('./valve')
+const ID = 'homebridge-galcon-garden'
+const ALIAS = 'GalconGarden'
+
+function bind(api, accessory, io, preferences, clock, log) {
+  const { duration, maximumDuration } = preferences
+  const { Characteristic: C, Service, HAPStatus: H, HapStatusError } = api.hap
+  const service = accessory.getService(Service.Valve) || accessory.addService(Service.Valve, accessory.displayName)
+  const ch = key => service.getCharacteristic(C[key])
+  ch('ValveType').updateValue(C.ValveType.IRRIGATION)
+  // Home renders this optional field as Enable Zone. Only new Garden
+  // starts are gated. Never use this setting to stop or edit a timer.
+  const hadZone = service.testCharacteristic(C.IsConfigured)
+  const zone = ch('IsConfigured')
+  const initial = accessory.context.gardenZoneEnabled
+  let enabled = initial===undefined ? (!hadZone || zone.value===1) : initial===true
+  zone.updateValue(Number(enabled))
+  const active = ch('Active'), used = ch('InUse'), left = ch('RemainingDuration'), fault = ch('StatusFault')
+  // HAP defaults RemainingDuration to 3600. A manual run started in the app
+  // can also exceed the local Start limit. Preserve its full remaining time.
+  left.setProps({ minValue: 0, maxValue: MAX_MANUAL_SECONDS, minStep: 1 })
+  let previousMode
+  function changed(sample) {
+    if (io.homeSession && sample?.mode !== previousMode) {
+      previousMode=sample?.mode
+      log.info?.(sample ? (sample.active ? 'Timer reports watering.' : 'Timer reports idle. Bluetooth connected.')
+        : 'Waiting for a fresh reading from the timer.')
+    }
+    fault.updateValue(sample ? C.StatusFault.NO_FAULT : C.StatusFault.GENERAL_FAULT)
+    if (!sample) return
+    used.updateValue(Number(sample.active))
+    active.updateValue(Number(sample.active))
+    left.updateValue(sample.seconds)
+  }
+  const valve = new Valve(io, duration, changed, clock, io.limit, maximumDuration)
+  if (typeof io.warm==='function') io.onReady = () => {
+    if (!valve.closed && !valve.pending && !valve.stopWaiting && !valve.snapshot()) {
+      valve.read().catch(()=>{})
+    }
+  }
+  changed(null)
+  if (io.homeSession) io.warm().catch(()=>{
+    if (!valve.closed) log.warn('Bluetooth startup failed. Open Garden details to request a fresh reading.')
+  })
+  const wrap = action => async value => {
+    try { return await action(value) }
+    catch (error) {
+      const status = error.message === 'busy' ? H.RESOURCE_BUSY :
+        error.message === 'invalid' ? H.INVALID_VALUE_IN_REQUEST : H.SERVICE_COMMUNICATION_FAILURE
+      if (typeof HapStatusError === 'function') throw new HapStatusError(status)
+      throw status
+    }
+  }
+  zone.onGet(() => Number(enabled)).onSet(wrap(async value => {
+    if (value!==0 && value!==1) throw new Error('invalid')
+    if (valve.closed) throw new Error('Disabled')
+    if (value===Number(enabled)) return
+    if (valve.stopWaiting || valve.pending?.kind==='start' || valve.pending?.kind==='stop' ||
+        valve.latest?.active) throw new Error('busy')
+    const prior=enabled
+    enabled=value===1
+    accessory.context.gardenZoneEnabled=enabled
+    zone.updateValue(value)
+    try { api.updatePlatformAccessories([accessory]) }
+    catch {
+      // If persistence is unavailable, do not grant a new permission.
+      enabled=prior && enabled
+      accessory.context.gardenZoneEnabled=enabled
+      zone.updateValue(Number(enabled))
+      throw new Error('Disabled')
+    }
+  }))
+  const on = wrap(async () => Number((await valve.readForHome()).active))
+  active.onGet(on).onSet(wrap(async value => {
+    if (io.binding?.control === false || (value===1 && !enabled)) throw new Error('Disabled')
+    try { await valve.setActive(value) }
+    catch(error) {
+      if (value===1 && error.unsent) {
+        log.warn('The timer reported idle too late for this tap. Start was not sent.')
+        setImmediate(()=>{
+          const current=valve.snapshot()
+          if (!valve.closed && !valve.pending && !valve.stopWaiting && current?.mode==='idle') changed(current)
+        })
+      } else if (error.message==='busy') {
+        log.warn('The timer is busy. Check its current state before controlling it.')
+      } else {
+        log.warn('Control result unknown. Check actual water flow. Do not repeat Start.')
+      }
+      throw error
+    }
+  }))
+  used.onGet(on)
+  left.onGet(wrap(async () => (await valve.readForHome()).seconds))
+  fault.onGet(async () => {
+    // Home reads these characteristics together, in any order. A fresh
+    // result that is still arriving is not evidence of a fault.
+    await new Promise(resolve=>setImmediate(resolve))
+    try { await (valve.stopWaiting || valve.pending?.result) }
+    catch { return C.StatusFault.GENERAL_FAULT }
+    return valve.snapshot() || valve.displayIdle() ? C.StatusFault.NO_FAULT : C.StatusFault.GENERAL_FAULT
+  })
+  // HAP 0.11 validates its existing zero immediately when the minimum changes.
+  ch('SetDuration').updateValue(60).setProps({ minValue: 60, minStep: 60, maxValue: maximumDuration })
+    .updateValue(valve.duration)
+    .onGet(() => valve.duration).onSet(wrap(value => { valve.setDuration(value) }))
+  return valve
+}
+
+function register(api, connect, clock) {
+  class GardenPlatform {
+    constructor(log, config) {
+      this.cached = []
+      api.on('shutdown', () => this.valve?.close())
+      api.once('didFinishLaunching', () => {
+        // Keep the cached identity even when the owner disables the plugin.
+        // Never let a stale cached switch simulate success while disabled.
+        const { Characteristic: C, Service: S, HAPStatus, HapStatusError } = api.hap
+        const unavailable = async () => {
+          const code = HAPStatus.SERVICE_COMMUNICATION_FAILURE
+          if (typeof HapStatusError === 'function') throw new HapStatusError(code)
+          throw code
+        }
+        try {
+          for (const cached of this.cached) {
+            const svc = cached.getService(S.Valve)
+            if (!svc) continue
+            if (svc.testCharacteristic(C.IsConfigured)) {
+              svc.getCharacteristic(C.IsConfigured).onGet(unavailable).onSet(unavailable)
+            }
+            for (const key of ['Active', 'InUse', 'RemainingDuration', 'SetDuration']) {
+              const c = svc.getCharacteristic(C[key]).onGet(unavailable)
+              if (key === 'Active' || key === 'SetDuration') c.onSet(unavailable)
+            }
+            svc.getCharacteristic(C.StatusFault).updateValue(C.StatusFault.GENERAL_FAULT)
+              .onGet(async () => C.StatusFault.GENERAL_FAULT)
+          }
+          if (!config || typeof config.name !== 'string' || !config.name.trim()) return
+          if (config.name.length>48 || /[\x00-\x1f\x7f]/.test(config.name)) throw Error('Name')
+          const preferences = durationSettings(config)
+          if (typeof connect !== 'function') {
+            log.warn('Galcon preview is inactive. A verified hardware adapter is required.')
+            return
+          }
+          const io = connect(config)
+          if (io === null) return
+          if (!io || !io.identity || typeof io.sample !== 'function' || typeof io.request !== 'function') {
+            throw new Error('Controller unavailable')
+          }
+          const key = api.hap.uuid.generate(ID + ':' + io.identity)
+          if (this.cached.length > 1 || this.cached.some(a => a.UUID !== key)) throw new Error('Different timer')
+          const accessory = this.cached[0] || new api.platformAccessory(config.name, key, api.hap.Categories.SPRINKLER)
+          const Service = S
+          accessory.getService(Service.AccessoryInformation)
+            .setCharacteristic(C.Manufacturer, 'Galcon')
+            .setCharacteristic(C.Model, 'GL7001A')
+            .setCharacteristic(C.SerialNumber, key.slice(0, 8))
+          const cachedService=accessory.getService(S.Valve)
+          const limitsChanged=!cachedService || !cachedService.testCharacteristic(C.IsConfigured) ||
+            !cachedService.testCharacteristic(C.SetDuration) ||
+            !cachedService.testCharacteristic(C.RemainingDuration) ||
+            cachedService.getCharacteristic(C.SetDuration).props.maxValue!==preferences.maximumDuration ||
+            cachedService.getCharacteristic(C.RemainingDuration).props.maxValue!==MAX_MANUAL_SECONDS
+          this.valve = bind(api, accessory, io, preferences, clock, log)
+          if (!this.cached.length) api.registerPlatformAccessories(ID, ALIAS, [accessory])
+          else if (limitsChanged) api.updatePlatformAccessories([accessory])
+        } catch {
+          this.valve?.close()
+          log.error('Galcon initialization failed. Check the adapter, timer identity and duration.')
+        }
+      })
+    }
+    configureAccessory(accessory) { this.cached.push(accessory) }
+  }
+  api.registerPlatform(ID, ALIAS, GardenPlatform)
+}
+module.exports = { register }

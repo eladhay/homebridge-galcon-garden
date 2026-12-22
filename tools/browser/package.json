@@ -1,0 +1,8 @@
+{
+  "name": "garden-offline-browser-tests",
+  "private": true,
+  "version": "1.0.0",
+  "devDependencies": {
+    "playwright-core": "1.66.1"
+  }
+}

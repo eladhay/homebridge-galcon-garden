@@ -1,0 +1,294 @@
+'use strict'
+
+// Only an adapter with confirmed telemetry may implement sample(). Neither the
+// presence of an advertisement nor seven zero bytes is a valid sample.
+class ValveError extends Error {}
+const MAX_MANUAL_SECONDS = 3 * 3600
+const DEFAULT_LIMIT = 300
+function boundedDuration(value) {
+  if (!Number.isInteger(value) || value < 60 || value % 60 !== 0 || value > MAX_MANUAL_SECONDS) throw new ValveError('invalid')
+  return value
+}
+
+function durationSettings({ duration = 60, maximumDuration = DEFAULT_LIMIT } = {}) {
+  boundedDuration(maximumDuration)
+  boundedDuration(duration)
+  if (duration > maximumDuration) throw new ValveError('invalid')
+  return { duration, maximumDuration }
+}
+
+class Valve {
+  constructor(io, duration, onChange, clock = () => performance.now(), limit = 6000, maximumDuration = DEFAULT_LIMIT) {
+    this.io = io
+    this.clock = clock
+    this.limit = limit
+    this.onChange = onChange
+    this.sequence = -1
+    this.maximumDuration = boundedDuration(maximumDuration)
+    this.setDuration(duration)
+  }
+  setDuration(value) {
+    if ((this.pending && this.pending.kind!=='read') || this.stopWaiting) throw new ValveError('busy')
+    if (boundedDuration(value)>this.maximumDuration) throw new ValveError('invalid')
+    this.duration = value
+  }
+  snapshot() {
+    const x = this.latest
+    if (!x || this.closed) return null
+    const age = this.clock() - x.at
+    if (!(age >= 0 && age < 3000)) return null
+    const seconds = x.active ? x.seconds - Math.floor(age / 1000) : 0
+    if (x.active && seconds <= 0) return null
+    return { active: x.active, seconds, mode: x.mode }
+  }
+  checkProgress(x) {
+    if (x.mode !== 'manual') {
+      this.deadline = undefined
+      this.suspect = undefined
+      return
+    }
+    // Compare against one deadline, so frequent identical samples cannot
+    // indefinitely reset the time origin. Tolerate quantized device seconds.
+    const end = x.at + 1000 * x.seconds
+    const previous = this.suspect
+    if (previous) {
+      if (x.at - previous.at < 3000) throw new ValveError('unknown')
+      if (x.seconds >= previous.seconds || Math.abs(end - previous.end) > 2500) {
+        this.suspect = { at:x.at, seconds:x.seconds, end }
+        throw new ValveError('unknown')
+      }
+      this.deadline = end
+      this.suspect = undefined
+    } else if (this.deadline === undefined) {
+      this.deadline = end
+    } else if (Math.abs(end - this.deadline) > 2500) {
+      this.suspect = { at:x.at, seconds:x.seconds, end }
+      throw new ValveError('unknown')
+    }
+  }
+  async observe(signal) {
+    const started = this.clock()
+    const x = await this.io.sample(signal)
+    if (signal.aborted || this.closed || !x || x.verified !== true ||
+        !Number.isSafeInteger(x.sequence) || x.sequence <= this.sequence ||
+        !Number.isFinite(x.at) || x.at < started || x.at > this.clock() ||
+        !Number.isInteger(x.seconds) || x.seconds < 0 || x.seconds > MAX_MANUAL_SECONDS ||
+        typeof x.active !== 'boolean' || x.active !== (x.seconds > 0) ||
+        (x.active ? !['manual','program'].includes(x.mode) : x.mode !== 'idle')) {
+      throw new ValveError('unknown')
+    }
+    this.sequence = x.sequence
+    this.checkProgress(x)
+    this.latest = { active: x.active, seconds: x.seconds, mode: x.mode, at: x.at }
+    const now = this.snapshot()
+    if (!now) throw new ValveError('unknown')
+    return now
+  }
+  monitor(value) {
+    clearTimeout(this.watcher)
+    this.watcher = undefined
+    if (!value || !value.active || value.mode !== 'manual') {
+      this.watchUntil = undefined
+      // Hold only an existing link, for one bounded Home visit. A new
+      // connection is the only way to advance this deadline.
+      const end=this.io.holdUntil
+      if (this.io.homeSession && value?.mode==='idle' && !this.closed && this.io.ready &&
+          this.clock()+9500<end) {
+        this.watcher=setTimeout(()=>{
+          this.watcher=undefined
+          if (this.pending || this.stopWaiting || this.closed || !this.io.ready ||
+              this.io.holdUntil!==end || this.clock()>=end) return
+          this.read().catch(()=>{})
+        },9500)
+        this.watcher.unref()
+      }
+      return
+    }
+    if (this.io.followManual !== true || this.watchUntil === undefined || this.closed) return
+    if (this.clock() > this.watchUntil) {
+      this.watchUntil = undefined
+      this.latest = undefined
+      this.onChange(null)
+      return
+    }
+    // Issue refreshes only while our confirmed run is active. Never assume
+    // expiration means a stopped valve. Do not write valve commands from a timer.
+    // Avoid sampling in the same tick that the controller reaches zero.
+    const next = value.seconds <= 10 ? Math.max(3100, value.seconds*1000+1300) : 7000
+    this.watcher = setTimeout(() => {
+      this.watcher = undefined
+      if (this.pending || this.stopWaiting || this.closed) return
+      this.read().catch(() => {})
+    }, next)
+    this.watcher.unref()
+  }
+  reconcileEnd() {
+    // One independent status-only observation after an uncertain final read.
+    // The interrupted operation stays failed. Another failure stays unknown.
+    this.watcher = setTimeout(() => {
+      this.watcher = undefined
+      if (this.pending || this.stopWaiting || this.closed || this.latest) return
+      this.read().catch(() => {})
+    }, 1900)
+    this.watcher.unref()
+  }
+  run(kind, task) {
+    if (this.closed) return Promise.reject(new ValveError('unknown'))
+    if (this.stopWaiting && kind !== 'stop') return Promise.reject(new ValveError('busy'))
+    if (this.pending) return kind === 'read' && this.pending.kind === kind
+      ? this.pending.result : Promise.reject(new ValveError('busy'))
+    const controller = new AbortController()
+    const op = { kind, controller, began:this.clock(), canJoin:kind==='read' && this.io.ready===true }
+    this.pending = op
+    let timeout
+    const stop = new Promise((_, reject) => {
+      controller.signal.addEventListener('abort', () => reject(new ValveError('unknown')), { once: true })
+      timeout = setTimeout(() => controller.abort(), this.limit)
+    })
+    const work = Promise.resolve().then(() => {
+      if (controller.signal.aborted) throw new ValveError('unknown')
+      return task(controller.signal)
+    })
+    op.result = Promise.race([work, stop]).then(value => {
+      if (this.closed || controller.signal.aborted) throw new ValveError('unknown')
+      this.onChange(value)
+      this.monitor(value)
+      return value
+    }).catch(err => {
+      op.canJoin=false
+      // A fresh idle reply may arrive too late to start safely. Report the
+      // real observation but reject the tap. Never treat a lost ack this way.
+      const idle=err instanceof ValveError && err.unsent && this.snapshot()
+      if (idle && idle.mode==='idle' && !controller.signal.aborted && !this.closed) {
+        this.onChange(idle)
+        this.monitor(idle)
+        throw err
+      }
+      const until = this.watchUntil
+      const ending = op.kind === 'read' && !this.closed && this.io.followManual === true &&
+        this.latest?.mode === 'manual' && this.latest.seconds <= 12 && until !== undefined &&
+        this.clock() <= until && !this.stopWaiting && !controller.signal.aborted &&
+        ['link-transient','unknown-state','status-format','unknown'].includes(err?.message)
+      this.latest = undefined
+      this.monitor(null)
+      if (!this.closed) this.onChange(null)
+      if (ending) this.reconcileEnd()
+      throw err instanceof ValveError ? err : new ValveError('unknown')
+    }).finally(() => {
+      clearTimeout(timeout)
+      if (this.pending === op) this.pending = null
+    })
+    return op.result
+  }
+  displayIdle() {
+    const x=this.latest
+    if (this.closed || this.pending || this.stopWaiting || !this.io.homeSession ||
+        x?.mode!=='idle' || x.active || x.seconds!==0) return null
+    const age=this.clock()-x.at
+    if (!(age>=0 && age<15000)) return null
+    return {active:false,seconds:0,mode:'idle'}
+  }
+  readForHome() {
+    const idle=this.displayIdle()
+    if (!idle) return this.read()
+    // Home may show recent idle during reconnection. Control always
+    // calls observe() afresh and never consults this display cache.
+    if (!this.io.ready) {
+      const previous=this.latest
+      this.io.warm().catch(()=>{
+        if (!this.closed && !this.pending && !this.stopWaiting && this.latest===previous) {
+          this.latest=undefined
+          this.monitor(null)
+          this.onChange(null)
+        }
+      })
+    }
+    return Promise.resolve(idle)
+  }
+  read() {
+    if (this.closed) return Promise.reject(new ValveError('unknown'))
+    // A refresh arriving during control waits for the verified readback.
+    // A rejected or uncertain transition must never look like a success.
+    if (this.stopWaiting) return this.stopWaiting
+    if (this.pending) return this.pending.result
+    const now = this.snapshot()
+    if (now) return Promise.resolve(now)
+    return this.run('read', async signal => {
+      const op=this.pending
+      let sample
+      try { sample=await this.observe(signal) } finally { op.canJoin=false }
+      if (op.kind!=='start') return sample
+      if (op.cancelStart || signal.aborted || this.closed || this.io.ready!==true ||
+          this.clock()-op.began>1800 || sample.mode!=='idle') throw new ValveError('busy')
+      // Always observe again after the explicit tap. The original deadline
+      // still applies. The pre-tap sample cannot authorize a Start.
+      return this.#control(1,signal,op.began)
+    })
+  }
+  setActive(value) {
+    if (![0,1].includes(value)) return Promise.reject(new ValveError('invalid'))
+    if (this.closed) return Promise.reject(new ValveError('unknown'))
+    if (!value && this.stopWaiting) return this.stopWaiting
+    if (value && this.io.homeSession && !this.io.ready && !this.pending && !this.stopWaiting) {
+      // The only work permitted after a cold tap is a status refresh.
+      this.io.warm().catch(()=>{})
+      return Promise.reject(new ValveError('busy'))
+    }
+    if (value && this.pending?.kind==='read' && this.pending.canJoin &&
+        this.io.ready===true && this.io.localCountdown===true && !this.stopWaiting &&
+        this.clock()-this.pending.began<=1800) {
+      this.pending.kind='start'
+      return this.pending.result
+    }
+    if (!value && this.pending) {
+      const op = this.pending
+      if (op.kind === 'stop') return op.result
+      // A stop overtaking a start cancels the start before dispatch. If the
+      // adapter is already busy, wait for it and sample again. Coalesce taps.
+      if (op.kind === 'start') op.cancelStart = true
+      const resume = () => {
+        if (this.closed || op.controller.signal.aborted) throw new ValveError('unknown')
+        return this.#transition(0)
+      }
+      const queued = op.result.then(resume,resume).finally(() => {
+        if (this.stopWaiting === queued) this.stopWaiting = null
+      })
+      this.stopWaiting = queued
+      return queued
+    }
+    return this.#transition(value)
+  }
+  #transition(value) {
+    return this.run(value ? 'start' : 'stop', signal => this.#control(value,signal,this.pending.began))
+  }
+  async #control(value,signal,startAt) {
+    const before = await this.observe(signal)
+    if (value && this.duration>this.maximumDuration) throw new ValveError('invalid')
+    if (value && this.pending?.cancelStart) throw new ValveError('busy')
+    if (before.mode === 'program') throw new ValveError('busy')
+    if (before.active === Boolean(value)) return before
+    if (signal.aborted || this.closed || (value && this.io.localCountdown !== true)) throw new ValveError('unknown')
+    if (value && this.clock()-startAt > this.limit-3800 && this.limit>3800) {
+      throw Object.assign(new ValveError('busy'),{unsent:true})
+    }
+    const request = Object.freeze(value ? { action: 'start', seconds: boundedDuration(this.duration) } : { action: 'stop' })
+    this.latest = undefined
+    // One attempt only. A missing acknowledgement can never justify another start.
+    await this.io.request(request, signal)
+    if (signal.aborted || this.closed) throw new ValveError('unknown')
+    const after = await this.observe(signal)
+    if (after.active !== Boolean(value) || (value && (after.mode !== 'manual' || after.seconds > request.seconds))) {
+      throw new ValveError('unknown')
+    }
+    if (value) this.watchUntil = this.clock()+1000*request.seconds+5500
+    return after
+  }
+  close() {
+    this.closed = true
+    this.monitor(null)
+    this.pending?.controller.abort()
+    this.io.close?.()
+    this.latest = undefined
+  }
+}
+module.exports = { Valve, ValveError, MAX_MANUAL_SECONDS, durationSettings }

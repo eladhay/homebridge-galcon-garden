@@ -1,0 +1,237 @@
+"""Offline checks for every source path and the actual standard package."""
+import gzip
+import io
+import json
+import os
+from pathlib import Path
+import re
+import sys
+import subprocess
+import tarfile
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+import zlib
+from struct import pack
+
+sys.path.insert(0, str(Path(__file__).absolute().parent))
+import distribution_privacy as audit
+
+
+def secret():
+    return b'Authorization: Bearer ' + b'b'*24
+
+
+def package(entries):
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode='w') as tar:
+        for name, data in entries:
+            info = tarfile.TarInfo('package/' + name)
+            if data is None:
+                info.type = tarfile.SYMTYPE
+                info.linkname = 'README.md'
+                data = b''
+            info.size = len(data)
+            tar.addfile(info, io.BytesIO(data))
+    return gzip.compress(buf.getvalue(), mtime=0)
+
+
+class DistributionPrivacy(unittest.TestCase):
+    def test_source_tree(self):
+        count = audit.check_tree()
+        print(f'Checked {count} source files.')
+
+    def test_checkout_modes(self):
+        row = b'100644 ' + b'0'*40 + b' 0\t'
+        self.assertEqual(list(audit.index_names(row + b'new/file.py\0')), ['new/file.py'])
+        for mode in (b'120000', b'160000', b'100600'):
+            with self.assertRaises(audit.Finding):
+                list(audit.index_names(mode + row[6:] + b'x.md\0'))
+        for name in ('../file.md', './file.md', '/file.md', '.env', 'config.json',
+                     'logs/test.' + 'pcap', 'new/token.key', 'test/new.raw', 'new/name\n.txt',
+                     'tools/paired/node_modules/new.js', 'hidden/node_modules/new.js',
+                     'private/photo.png', 'pilot/' + 'test.py', 'tools/' + 'pack-program.cjs'):
+            with self.assertRaises(audit.Finding):
+                audit.check_path(name)
+
+    def test_tracked_and_new_paths(self):
+        # No repository setup or Git writes. Model the two NUL-delimited lists.
+        def git(args, **kwargs):
+            self.assertIn('ls-files', args)
+            if '--stage' in args:
+                self.assertIn('--cached', args)
+                self.assertNotIn('--exclude-standard', args)
+                result = b'100644 ' + b'0'*40 + b' 0\ttools/paired/node_modules/new.js\0'
+            else:
+                self.assertIn('--others', args)
+                self.assertIn('--exclude-standard', args)
+                result = b'untracked.md\0'
+            return subprocess.CompletedProcess(args, 0, stdout=result)
+
+        with patch.object(os.path, 'lexists', return_value=True), patch.object(subprocess, 'run', git):
+            names = list(audit.source_names(audit.ROOT))
+        self.assertEqual(names, ['tools/paired/node_modules/new.js', 'untracked.md'])
+        with self.assertRaises(audit.Finding):
+            audit.check_path(names[0])
+
+    def test_new_export_paths_and_links(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            (root / 'package.json').write_text('{}')
+            new = root / 'new' / 'another' / 'file.md'
+            new.parent.mkdir(parents=True)
+            new.write_text('Test')
+            dep = root / 'tools' / 'browser' / 'node_modules'
+            dep.mkdir(parents=True)
+            (dep / 'ignored.js').write_bytes(secret())
+            self.assertEqual(audit.check_tree(root), 2)
+            new.write_bytes(secret())
+            with self.assertRaises(audit.Finding) as result:
+                audit.check_tree(root)
+            self.assertNotIn('file.md', str(result.exception))
+            self.assertNotIn(str(root), str(result.exception))
+            new.unlink()
+            new.symlink_to(root / 'package.json')
+            with self.assertRaises(audit.Finding):
+                audit.check_tree(root)
+            new.unlink()
+            os.link(root / 'package.json', new)
+            with self.assertRaises(audit.Finding):
+                audit.check_tree(root)
+            new.unlink()
+            new.symlink_to(dep, target_is_directory=True)
+            with self.assertRaises(audit.Finding):
+                audit.check_tree(root)
+
+    def test_actual_archive_data(self):
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            data = json.dumps(dict(name='homebridge-galcon-garden', version='1.0.0',
+                                   private=True, files=['README.md'])).encode()
+            entries = [('package.json', data), ('README.md', b'Example')]
+            for name, content in entries:
+                (root / name).write_bytes(content)
+            good = package(entries)
+            self.assertEqual(audit.check_archive(good, root), 2)
+            for bad in (good+good, good+b'x', good[:-1], good[:3]+b'\x08'+good[4:],
+                        package(entries[:1]), package(entries+entries),
+                        package(entries+[('extra.md', secret())]),
+                        package(entries[:1]+[('../README.md', b'Example')]),
+                        package(entries[:1]+[('README.md', None)]),
+                        package(entries[:1]+[('README.md', b'Changed')])):
+                with self.assertRaises((audit.Finding, tarfile.TarError, zlib.error)):
+                    audit.check_archive(bad, root)
+            # Even an exact copy of a newly introduced unsafe source must fail.
+            (root / 'README.md').write_bytes(secret())
+            with self.assertRaisesRegex(audit.Finding, 'credential'):
+                audit.check_archive(package(entries[:1]+[('README.md', secret())]), root)
+
+    def test_examples_and_credentials(self):
+        self.assertIsNone(audit.text_issue(b'https://example.org/users/guide pin: null 86400000'))
+        for sample in (b'/' + b'home/example/file', b'C:\\' + b'Users\\example\\file',
+                       b'file:///' + b'Users/example', b'/' + b'var/lib/example/config.json',
+                       b'persist' + b'/accessory.json', b'timer.' + b'service',
+                       b'X-HM%3A%2F%2F' + b'A'*13, b'X-HM://' + b'B'*13,
+                       b'"pin": ' + b'"12345678"', b'123-' + b'45-678',
+                       b'"password":"' + b'a'*12 + b'"', secret(),
+                       b'https://user:' + b'example@' + b'example.org',
+                       b'-----BEGIN ' + b'PRIVATE KEY-----', b'192.' + b'168.17.3',
+                       b'example' + b'@example.org', b'GL7001A--' + b'TEST000',
+                       b':'.join([b'ED']*6), b'zero\0bytes',
+                       b'Our' + b' daily program at ' + b'08:' + b'25'):
+            self.assertIsNotNone(audit.text_issue(sample))
+
+    def test_project_routes(self):
+        slug = 'eladhay/' + 'homebridge-galcon-garden'
+        url = 'https://github.com/' + slug
+        for path in ('', '.git', '#readme', '/issues', '/security/policy', '/security/advisories/new'):
+            self.assertIsNone(audit.text_issue((url + path).encode()))
+        fake = 'c' * 40
+        for path in ('-source/issues', '/commit/' + fake, '/tree/' + fake, '/blob/' + fake + '/file',
+                     '/compare/a...b', '/actions/runs/123', '/archive/' + fake + '.zip', '%2Fcommit%2F' + fake):
+            self.assertEqual(audit.text_issue((url + path).encode()), 'historical repository link')
+        for path in ('api.github.com/repos/' + slug + '/git/commits/' + fake,
+                     'api.github.com/repos/' + slug + '/contents/docs/index.md?ref=' + fake,
+                     'api.github.com/repos/' + slug + '/contents?ref=' + fake,
+                     'codeload.github.com/' + slug + '/zip/' + fake,
+                     'codeload.github.com/' + slug + '/tar.gz/' + fake,
+                     'raw.githubusercontent.com/' + slug + '/' + fake + '/file'):
+            self.assertEqual(audit.text_issue(path.encode()), 'historical repository link')
+        meta = json.loads(audit.read_file(audit.ROOT, Path('package.json')))
+        self.assertEqual(meta['repository']['url'], 'git+' + url + '.git')
+        self.assertEqual(meta['homepage'], url + '#readme')
+        self.assertEqual(meta['bugs']['url'], url + '/issues')
+
+    def test_workflow(self):
+        text = audit.read_file(audit.ROOT, Path('.github/workflows/verify.yml')).decode()
+        actions = re.findall(r'(?m)^\s*-?\s*uses:\s*(\S+)', text)
+        self.assertEqual([action.split('@')[0] for action in actions],
+                         ['actions/checkout', 'actions/setup-node'])
+        for action in actions:
+            self.assertRegex(action, r'@[0-9a-f]{40}$')
+        for expected in ('contents: read', 'persist-credentials: false', 'fetch-depth: 1',
+                         'package-manager-cache: false', 'runs-on: ubuntu-24.04',
+                         '.github/quiet-ci.sh {0}', 'test/test_distribution_privacy.py',
+                         'test/linux-linked.py --container', 'test/bluez-bus.py', 'test/upgrade.cjs --paired'):
+            self.assertIn(expected, text)
+        for forbidden in ('pull_request_target', 'self-hosted', 'secrets.', 'write-all',
+                          'linux-program', 'linux-worker', 'tools/browser/weekly.cjs'):
+            self.assertNotIn(forbidden, text)
+        for line in text.splitlines():
+            if re.search(r'\bnpm (?:install|ci|pack)\b', line):
+                self.assertIn('--ignore-scripts', line)
+
+    def test_ci_output_and_exit_status(self):
+        # Stand in for the runner's generated script with synthetic output.
+        with TemporaryDirectory() as tmp:
+            script = Path(tmp) / 'step.sh'
+            env = {'RUNNER_TEMP': tmp, 'PATH': os.environ['PATH'], 'GITHUB_ENV': 'example'}
+            for command, expected in (
+                ('echo private-output; echo ::warning::sample >&2; exit 27', 27),
+                ('false | cat; echo unexpected', 1),
+                ('test "$HOMEBRIDGE_ROOT" = "$RUNNER_TEMP/host/node_modules/homebridge"; '
+                 'test -z "${GITHUB_ENV:-}"', 0),
+            ):
+                script.write_text(command)
+                result = subprocess.run(
+                    ['bash', '--noprofile', '--norc', '.github/quiet-ci.sh', str(script)],
+                    cwd=audit.ROOT, env=env, stdin=subprocess.DEVNULL,
+                    timeout=5, capture_output=True)
+                self.assertEqual((result.returncode, result.stdout, result.stderr), (expected, b'', b''))
+
+    def test_metadata_and_trailing_data(self):
+        def chunk(kind, body):
+            return pack('>I', len(body)) + kind + body + pack('>I', zlib.crc32(kind + body))
+        head = audit.PNG + chunk(b'IHDR', pack('>IIBBBBB', 1, 1, 8, 0, 0, 0, 0))
+        tail = chunk(b'IDAT', zlib.compress(b'\0\0')) + chunk(b'IEND', b'')
+        safe = audit.rendering_exif((1, 1))
+        self.assertIsNone(audit.png_issue(head + chunk(b'eXIf', safe) + tail))
+        for kind in (b'tEXt', b'zTXt', b'iTXt', b'tIME', b'iCCP'):
+            self.assertIsNotNone(audit.png_issue(head + chunk(kind, b'example') + tail))
+        for changed in (safe+b'x', safe.replace(b'\xa0\x01', b'\x88\x25'), audit.rendering_exif((2, 1))):
+            self.assertIsNotNone(audit.png_issue(head + chunk(b'eXIf', changed) + tail))
+        self.assertIsNotNone(audit.png_issue(head + tail + b'x'))
+        self.assertIsNotNone(audit.png_issue(head + tail[:-1]))
+
+
+class PrivacyResult(unittest.TextTestResult):
+    def _exc_info_to_string(self, err, test):
+        # Tracebacks and assertion diffs can contain a private path or payload.
+        if isinstance(err[1], audit.Finding):
+            return str(err[1])
+        return 'Input or check failed. Details withheld.'
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[1] == '--archive':
+        try:
+            path = Path(sys.argv[2]).absolute()
+            data = audit.read_file(path.parent, Path(path.name), audit.ARCHIVE_LIMIT)
+            count = audit.check_archive(data)
+        except audit.Finding as error:
+            raise SystemExit(str(error)) from None
+        except Exception:
+            raise SystemExit('Invalid standard archive. Details withheld.') from None
+        print(f'Checked {count} standard archive files.')
+    else:
+        unittest.main(testRunner=unittest.TextTestRunner(resultclass=PrivacyResult))

@@ -1,0 +1,114 @@
+name: Verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      realtime:
+        description: Run the five-minute simulated countdown on Node 24
+        type: boolean
+        default: false
+      extended:
+        description: Run the three-hour simulation on Node 24 (about 180 runner minutes, replaces the short test)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# Checkout and setup are pinned actions. Hide raw output from repository
+# commands, preserving individual step names and exit status for diagnosis.
+defaults:
+  run:
+    shell: bash --noprofile --norc .github/quiet-ci.sh {0}
+
+concurrency:
+  group: verify-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: true
+
+jobs:
+  plugin:
+    name: Node ${{ matrix.node }} · Homebridge ${{ matrix.homebridge }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.extended && matrix.node == 24 && 205 || 15 }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
+        homebridge: ['2.5.1']
+        include:
+          # Exercise the 2.6.0 file store and the restricted Node 26 client.
+          - node: 22
+            homebridge: '2.6.0'
+          - node: 26
+            homebridge: '2.6.0'
+          # Exercise the legacy API within its declared Node engine range.
+          - node: 20
+            homebridge: '1.8.4'
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 1
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - name: Check the source tree and privacy safeguards
+        run: python3 -ISB test/test_distribution_privacy.py
+      - name: Prepare isolated Homebridge API
+        run: |
+          python3 --version
+          npm install --prefix "$RUNNER_TEMP/host" --engine-strict --ignore-scripts --no-audit --no-fund --no-save "homebridge@${{ matrix.homebridge }}"
+      - name: Run simulations, install the packed plugin offline and verify bundles
+        run: node test/verify.cjs
+      - name: Check five Homebridge boots including unavailable Bluetooth and recovery
+        run: node test/packed.cjs --check-boot
+      - name: Check BlueZ selection on a private test bus without a radio
+        if: matrix.node == 24
+        run: /usr/bin/python3 -IB test/bluez-bus.py
+      - name: Prepare the disposable HomeKit controller
+        run: npm ci --prefix tools/paired --omit=optional --ignore-scripts --no-fund --no-audit
+      - name: Preserve a configured valve across five Homebridge launches on Linux without Bluetooth
+        if: matrix.node == 24
+        timeout-minutes: 6
+        run: python3 -ISB test/linux-linked.py --container
+      - name: Rehearse paired offline upgrade and rollback with the preview.4 fixture
+        run: node test/upgrade.cjs --paired
+      - name: Check paired HomeKit reads over loopback with simulated valve replies
+        run: node tools/paired/check.cjs
+      - name: Install the pinned Chrome test driver without downloading a browser
+        if: matrix.node == 24
+        run: npm ci --prefix tools/browser --ignore-scripts --no-fund --no-audit
+      - name: Test the offline Plugin Config walkthrough in Chrome
+        if: matrix.node == 24
+        run: node tools/check-config-preview.cjs
+      - name: Verify rain consent and timing in Chrome with the network blocked
+        if: matrix.node == 24
+        run: node tools/check-rain-page.cjs
+      - name: Test offline discovery, dashboard saves and the editor with pinned UI X
+        if: matrix.node == 24
+        run: |
+          cd "$RUNNER_TEMP"
+          npm pack homebridge-config-ui-x@5.30.2 --ignore-scripts --silent
+          mkdir garden-ui
+          tar -xzf homebridge-config-ui-x-5.30.2.tgz -C garden-ui --strip-components=1 \
+            package/dist/modules/plugins/plugins.service.js package/dist/core/regex.constants.js \
+            package/dist/modules/config-editor/config-editor.service.js package/dist/core/fs/json-file-store.service.js \
+            package/dist/modules/custom-plugins/plugins-settings-ui/plugins-settings-ui.service.js \
+            --wildcards --wildcards-match-slash 'package/public/*'
+          cd "$GITHUB_WORKSPACE"
+          node test/packed.cjs --check-ui "$RUNNER_TEMP/garden-ui" --check-dashboard
+          node tools/check-config-preview.cjs "$RUNNER_TEMP/garden-ui/public/assets/plugin-ui-utils/ui.js"
+      - name: Install by name, upgrade and roll back using a temporary loopback registry
+        if: matrix.node == 24
+        run: node test/upgrade.cjs --registry "$RUNNER_TEMP/garden-ui"
+      - name: Run simulated countdown in real time
+        if: github.event_name == 'workflow_dispatch' && inputs.realtime && !inputs.extended && matrix.node == 24
+        run: node test/realtime.cjs
+      - name: Run simulated countdowns through three hours
+        if: github.event_name == 'workflow_dispatch' && inputs.extended && matrix.node == 24
+        timeout-minutes: 190
+        run: node test/realtime.cjs --extended

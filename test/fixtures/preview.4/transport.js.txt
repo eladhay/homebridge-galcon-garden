@@ -1,0 +1,186 @@
+'use strict'
+const { durationSettings, MAX_MANUAL_SECONDS } = require('./valve')
+const { spawn } = require('node:child_process')
+const { createHash } = require('node:crypto')
+const fs = require('node:fs')
+const { join } = require('node:path')
+
+function normalize(config) {
+  if (typeof config.address !== 'string' || !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(config.address) ||
+      !['public','random'].includes(config.addressType) || /^(00:){5}00$|^(ff:){5}ff$/i.test(config.address)) {
+    throw new Error('Invalid binding')
+  }
+  const address = config.address.toUpperCase()
+  if (config.addressType === 'random' && (parseInt(address.slice(0,2),16)&192)!==192) throw new Error('Rotating binding')
+  return {address, addressType:config.addressType, control:config.enableControl === true}
+}
+
+// The HOOBS package stays private. Pass only the pinned worker on fd 3 after
+// checking its contents. Verify the exact bytes again after dropping privileges.
+const workerPath=join(__dirname,'transport.py')
+const workerSize=10710
+const workerHash='36e4ed2dc4eccaeda65d63b67a804a2682aa7da65fa33d12c2c453f19a7110fc'
+const loader=`import os, hashlib
+if os.geteuid()==0: raise SystemExit(1)
+with open(3,'rb') as worker:
+    source=worker.read(${workerSize+1})
+if hashlib.sha256(source).hexdigest()!='${workerHash}': raise SystemExit(1)
+exec(compile(source,'transport.py','exec'),{'__name__':'__main__'})
+`
+function workerSpec(root) {
+  if(!root) return ['/usr/bin/python3',['-ISBu',workerPath]]
+  return ['/usr/bin/setpriv',['--reuid=nobody','--regid=nogroup','--clear-groups',
+    '--no-new-privs','--inh-caps=-all','--ambient-caps=-all','--bounding-set=-all',
+    '--','/usr/bin/python3','-ISBu','-c',loader]]
+}
+function launchWorker(start) {
+  const root=process.platform==='linux' && process.getuid()===0
+  const [program,args]=workerSpec(root)
+  const options={cwd:'/',env:{ PATH:'/usr/bin:/bin', LC_ALL:'C' },stdio:['pipe','pipe','pipe'],shell:false}
+  if(!root) return start(program,args,options)
+  const flags=fs.constants
+  const fd=fs.openSync(workerPath,flags.O_RDONLY|flags.O_NOFOLLOW|flags.O_NONBLOCK)
+  try {
+    const file=fs.fstatSync(fd)
+    if(!file.isFile() || file.uid!==0 || file.mode&0o022 || file.size!==workerSize) throw Error('Unsafe worker')
+    // A positional read leaves the inherited descriptor at the start of the file.
+    const bytes=Buffer.alloc(workerSize)
+    if(fs.readSync(fd,bytes,0,workerSize,0)!==workerSize ||
+       createHash('sha256').update(bytes).digest('hex')!==workerHash) throw Error('Unverified worker')
+    options.stdio.push(fd)
+    return start(program,args,options)
+  } finally { fs.closeSync(fd) }
+}
+class Adapter {
+  constructor(config, start = spawn) {
+    this.binding = normalize(config)
+    this.maximumDuration = durationSettings(config).maximumDuration
+    this.start = start
+    this.identity = createHash('sha256').update(this.binding.addressType + '-' + this.binding.address).digest('hex')
+    this.localCountdown = this.binding.control
+    this.followManual = this.binding.control
+    this.sequence = 0
+    this.limit = 8500
+    this.homeSession = process.env.GALCON_GARDEN_HOME === '1'
+    this.closed = false
+  }
+  detach(error = new Error('Link unavailable'), child = this.child) {
+    if (!child || child !== this.child) return
+    this.child = undefined
+    this.ready = false
+    clearTimeout(this.idle)
+    const wait = this.wait
+    this.wait = undefined
+    wait?.fail(error)
+    child.stdin.end()
+    if (child.exitCode == null && child.signalCode == null) child.kill('SIGTERM')
+  }
+  exchange(signal, obj, timeout) {
+    const child = this.child
+    if (this.closed || !child || this.wait || signal.aborted) return Promise.reject(new Error('Link unavailable'))
+    clearTimeout(this.idle)
+    return new Promise((resolve, reject) => {
+      const cancel = () => this.detach(new Error('Bluetooth timeout'),child)
+      const timer = setTimeout(cancel,timeout)
+      const clean = () => { clearTimeout(timer); signal.removeEventListener('abort',cancel) }
+      this.wait = {
+        done: result => { clean(); resolve(result) },
+        fail: error => { clean(); reject(error) }
+      }
+      signal.addEventListener('abort',cancel,{once:true})
+      child.stdin.write(JSON.stringify(obj)+'\n', e => { if (e) cancel() })
+    })
+  }
+  async prepare(signal) {
+    if (this.closed || signal.aborted) throw new Error('Closed')
+    if (this.ready && this.child) return
+    if (this.child) throw new Error('Busy')
+    this.ready = false
+    const c = this.child = launchWorker(this.start)
+    const fail = () => this.detach(new Error('Bluetooth worker stopped'),c)
+    c.once('error',fail)
+    c.once('close',fail)
+    c.stdin.on('error',fail)
+    c.stdout.on('error',fail)
+    c.stderr.on('error',fail)
+    c.stderr.on('data',fail)
+    let pending = ''
+    c.stdout.setEncoding('utf8')
+    c.stdout.on('data',buf => {
+      if (c !== this.child) return
+      pending += buf
+      if (pending.length > 500) return fail()
+      if (!pending.includes('\n')) return
+      if (pending.indexOf('\n') !== pending.length-1 || !this.wait) return fail()
+      let result
+      try { result=JSON.parse(pending) } catch {return fail()}
+      pending=''
+      if (!result || result.error) {
+        const reason=['connect-timeout','link-transient','att-denied','service-mismatch',
+          'characteristic-mismatch','unknown-state','account','capabilities','stale',
+          'status-format','busy','ack','start-unconfirmed','stop-unconfirmed'].includes(result?.error)
+          ? result.error : 'transport'
+        return this.detach(new Error(reason),c)
+      }
+      const p = this.wait
+      this.wait=undefined
+      this.idle=setTimeout(()=>this.release(c),18000)
+      this.idle.unref()
+      p.done(result)
+    })
+    if ((await this.exchange(signal,{...this.binding,maximumDuration:this.maximumDuration},31000)).ready!==true) { fail(); throw Error('Wrong profile') }
+    this.ready = true
+    if (this.homeSession) this.holdUntil=performance.now()+120000
+  }
+  release(c) {
+    if (c!==this.child || this.wait) return
+    clearTimeout(this.idle)
+    this.ready=false
+    this.child=undefined
+    c.stdin.end('{"action":"close"}\n')
+  }
+  warm() {
+    if (!this.opening) {
+      // Finish discovery even if the caller times out. The callback can only
+      // refresh status. Nothing in this promise can enqueue a watering request.
+      this.opening=this.prepare(new AbortController().signal).then(()=>{
+        if (!this.closed) setImmediate(()=>this.onReady?.())
+      }).finally(()=>{this.opening=undefined})
+    }
+    return this.opening
+  }
+  async sample(signal) {
+    if (this.closed || signal.aborted) throw Error('Closed')
+    if (!this.ready || !this.child) {
+      const began=performance.now()
+      await this.warm()
+      // If opening took nearly the whole Home request, its own timeout
+      // would tear down the new socket while sampling. Let onReady issue
+      // a separate status-only read once the expired caller is gone.
+      if (this.homeSession && performance.now()-began>this.limit-2200) throw Error('Late profile')
+    }
+    if (this.closed || signal.aborted) throw Error('Expired')
+    const x=await this.exchange(signal,{action:'sample'},5300)
+    if (!['manual','idle'].includes(x.mode) || !Number.isInteger(x.seconds) ||
+       (x.mode==='idle') !== (x.seconds===0) || x.seconds<0 || x.seconds>MAX_MANUAL_SECONDS) {
+      this.detach()
+      throw new Error('Unverified')
+    }
+    return {verified:true,at:performance.now(),active:x.mode==='manual',seconds:x.seconds,mode:x.mode,sequence:++this.sequence}
+  }
+  async request(op,signal) {
+    if (!this.binding.control || !this.child || !this.ready) throw Error('Unavailable')
+    if (op.action==='start') {
+      if (!Number.isInteger(op.seconds) || op.seconds<60 || op.seconds%60 || op.seconds>this.maximumDuration) throw Error('Invalid')
+    } else if (op.action!=='stop') throw Error('Invalid')
+    const rep=await this.exchange(signal,op,4300)
+    if (rep.ack!==true) throw Error('Not confirmed')
+  }
+  close() {
+    this.closed=true
+    this.onReady=undefined
+    if (this.child && this.ready && !this.wait) this.release(this.child)
+    else this.detach()
+  }
+}
+module.exports={Adapter,normalize,workerSpec}

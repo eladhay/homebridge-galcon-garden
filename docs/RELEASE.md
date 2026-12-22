@@ -1,0 +1,47 @@
+# Compatibility and evidence
+
+This source preview targets one Galcon GL7001A per Linux bridge. The package is private and `UNLICENSED`. It has no public npm release or HOOBS catalog listing. The project is independent of Galcon, Homebridge and HOOBS.
+
+## What has been checked
+
+| Area | Evidence | Remaining limit |
+| --- | --- | --- |
+| Bluetooth and valve | Hardware checks on a GL7001A included idle readings, supervised short manual watering, local expiry and early Stop. | These observations cover one controller and earlier builds. They cannot establish the behavior of every firmware, host or duration. |
+| Programs | A reader returned a Weekly estimate on hardware. Separate comparisons supported interpretation of selected weekdays, start settings and some Cyclic day intervals. | Repeated values can be stale. The current editor’s full workflow still needs independent hardware verification. The preview does not write schedules. |
+| Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. | These tests substitute a simulated worker. They do not verify a host’s radio or water flow. |
+| Dashboard | Offline browser checks exercise the editor with sample settings, saved drafts and simulated forecasts. | A host may display a simpler form. The native HOOBS configuration screen remains unverified. |
+| Weather | Synthetic forecasts exercise hourly thresholds, missing data, expired forecasts and multiple starts inside a proposed pause. | A prediction cannot establish actual rain, a controller suspension or independent resumption of watering. |
+
+For supported software ranges, see the [package engines](../package.json). A compatible dashboard can impose additional requirements. Use the [Linux setup guide](INSTALL.md) for the radio and account checks.
+
+## Apple Home availability
+
+**No Response remains an open issue.** A timer can report idle to the bridge while a paired client still shows a warning. Conversely, Home can show a cached **Off** while the bridge reconnects. Opening details can result in another read.
+
+Check each stage separately.
+
+1. **First reply.** Did a valid reading arrive within the plugin’s 8,750 ms Home display budget? Setup and diagnostic checks can wait longer.
+2. **Field validity.** A status result can leave the type of run or remaining time uncertain. Neither a failed read nor an expired estimate establishes idle.
+3. **Delivery.** An update offered by the bridge does not prove that a subscribed controller received it. Even receipt by a test client cannot establish what the paired phone displayed.
+4. **Display.** Check the overview on [two cold Home visits](INSTALL.md#check-the-home-tile-after-an-update). Close Home on all clients for at least three minutes before each visit. Compare the valve details after the second visit. Keep the existing pairing.
+5. **Permission.** Display recovery never grants manual access. A new start still requires permission, an enabled zone and successful checks.
+
+Keep manual watering disabled during an unreliable new setup. Avoid starting water, changing pairings or weakening freshness checks to investigate display behavior.
+
+## Manual watering limits
+
+A valve in Home represents the timer’s reported state. Garden has no flow sensor. Status-only mode blocks both commands. A manually enabled valve can also stop a recognized manual run early. A scheduled or ambiguous run must be checked on the timer.
+
+The restart default is one minute, with a five-minute initial maximum. Settings accept whole minutes up to 180 minutes. Runs over five minutes are experimental. A control shown in Home or a successful simulation cannot validate a long physical run.
+
+If a reply is late or absent, the timer may already have acted. **Do not repeat an uncertain Start.** Check the valve immediately. If water continues after Stop, use the local shutoff. Disabling a zone, closing Home or restarting the bridge cannot end the run.
+
+## Review without a timer
+
+Try the [browser samples](../README.md#try-the-editor-offline), [compare two drafts](PROGRAM.md#compare-two-plans) and [inspect fictional rain](WEATHER.md#try-sample-weather). The sample pages use no live valve. Requesting real weather is a separate choice that shares an approximate area and network address.
+
+For repeatable checks see [development](../DEVELOPMENT.md). Report routine issues with [minimal public details](../CONTRIBUTING.md#report-a-problem). Keep security concerns [private](../SECURITY.md#report-a-concern-privately).
+
+## Distribution
+
+Source visibility and npm publication are separate decisions. The preview retains the [third-party notice](../homebridge-ui/vendor/LICENSE) and [forecast attribution](WEATHER.md#forecast-credit-and-permitted-use). Review the relevant terms before redistribution. For an existing installation, use the [update and rollback checks](INSTALL.md#troubleshooting-and-rollback).

@@ -1,0 +1,264 @@
+"""Synthetic BlueZ events. Nothing opens a real bus or a radio."""
+from contextlib import redirect_stdout
+from io import StringIO
+from pathlib import Path
+import sys
+import unittest
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'setup'))
+import bluez_select as b
+
+NAME = 'GL7001A--' + 'D'*7
+ADDR = ':'.join(['D2']*6)
+PERIPHERAL = b.ADAPTER + '/dev_' + ADDR.replace(':', '_')
+OTHER = PERIPHERAL[:-2] + 'A1'
+
+
+def row(**changes):
+    data = dict(Adapter=b.ADAPTER, Name=NAME, Address=ADDR, AddressType='public',
+                UUIDs=[b.SERVICE], RSSI=-81, Paired=False, Blocked=False, Connected=False)
+    data.update(changes)
+    return data
+
+
+def initial(**adapter):
+    info = {'Powered': True, 'Discovering': False}
+    info.update(adapter)
+    return {b.ADAPTER: {b.ADAPTER_IF: info}}
+
+
+class Fake:
+    def __init__(self, events=None, cached=None):
+        self.events = list(events or [])
+        self.calls = []
+        self.cached = initial() if cached is None else cached
+        self.now = 0
+        self.failure = ''
+        self.closed = False
+
+    def call(self, op):
+        self.calls.append(op)
+        if self.failure == op:
+            raise ValueError('denied')
+        if op == 'GetManagedObjects':
+            return self.cached
+
+    def listen(self, receive):
+        self.callback = receive
+
+    def poll(self, remaining):
+        self.now += min(remaining, .05)
+        if self.events:
+            self.callback(*self.events.pop(0))
+
+    def verify_owner(self):
+        self.calls.append('verify')
+        if self.failure == 'verify':
+            raise ValueError('owner')
+
+    def read(self, stopped=lambda: False):
+        with patch.object(b.time, 'monotonic', lambda: self.now), patch.object(b.time, 'time', return_value=5000):
+            return b.observe(self, stopped, .25)
+
+
+def added(data=None, path=PERIPHERAL):
+    return 'InterfacesAdded', path, {b.DEVICE: row() if data is None else data}
+
+
+def change(properties, invalid=(), path=PERIPHERAL):
+    return 'PropertiesChanged', path, (b.DEVICE, properties, invalid)
+
+
+class Bluez(unittest.TestCase):
+    def test_only_fresh_exact_identity_can_reach_existing_selector(self):
+        handle = Fake([added(), change({'RSSI': -48})])
+        observations = handle.read()
+        self.assertEqual(handle.calls, ['GetManagedObjects', 'SetDiscoveryFilter', 'StartDiscovery',
+                                       'StopDiscovery', 'verify'])
+        self.assertEqual(observations, [(NAME, (bytes.fromhex('D2'*6), 'public'), True, 5000)])
+        with patch.object(b.time, 'time', return_value=5006):
+            output = b.raw.proposed(b.raw.choices(observations), NAME)
+        self.assertEqual(output, dict(name=NAME, address=ADDR, addressType='public', seenAt=5000))
+
+    def test_only_full_service_and_radio_reports_qualify(self):
+        eligible = Fake([added(row(AddressType='random', UUIDs=[b.SERVICE.upper()]))]).read()
+        self.assertEqual(eligible[0][1][1], 'random')
+        for edits in [dict(Name='GL7001A', Alias=NAME),dict(Name=NAME+'\n'),dict(Address='wrong'),
+                      dict(Adapter='/org/bluez/hci1'),dict(UUIDs=[]),dict(UUIDs=[b.SERVICE+'0']),
+                      dict(UUIDs=b.SERVICE),dict(Connected=True),dict(Blocked=True),dict(Paired=True),
+                      dict(Bonded=True),dict(RSSI=True),dict(RSSI=127),dict(AddressType='unknown')]:
+            with self.subTest(fields=list(edits)):
+                self.assertFalse(b.raw.choices(Fake([added(row(**edits))]).read()))
+        for key in ['Address','Name','Connected','Blocked','Paired','AddressType','UUIDs','RSSI','Adapter']:
+            data = row()
+            del data[key]
+            self.assertFalse(b.raw.choices(Fake([added(data),change(row())]).read()))
+        self.assertFalse(b.raw.choices(Fake([added(path=OTHER)]).read()))
+        for address in [bytes(6), b'\xff'*6, b'\x01'*6, bytes([192])+bytes(5)]:
+            text = address.hex(':').upper()
+            path = b.ADAPTER+'/dev_'+text.replace(':','_')
+            self.assertFalse(b.raw.choices(Fake([added(row(Address=text, AddressType='random'),path)]).read()))
+
+    def test_no_cached_match_or_rssi_only_refresh(self):
+        cached = initial()
+        cached[PERIPHERAL] = {b.DEVICE:row()}
+        for events in [[change({'RSSI':-30})], [added()], [change(row())],
+                       [('InterfacesRemoved', PERIPHERAL, [b.DEVICE]),added()]]:
+            self.assertFalse(b.raw.choices(Fake(events, cached).read()))
+
+    def test_different_address_with_same_name_blocks_selection(self):
+        other=added(row(Address=ADDR[:-2]+'A1'),OTHER)
+        with self.assertRaisesRegex(ValueError,'ambiguous'):
+            b.raw.choices(Fake([added(),other]).read())
+        cached=initial()
+        cached[PERIPHERAL]={b.DEVICE:row()}
+        self.assertFalse(b.raw.choices(Fake([other],cached).read()))
+
+    def test_loss_or_change_discards_the_selected_candidate(self):
+        for followup in [change({'Paired':True}), change({'Blocked':True}), change({'Connected':True}),
+                         change({'Name':'another'}), change({'AddressType':'random'}),
+                         change({'UUIDs':[]}), change({},['Address']),
+                         ('InterfacesRemoved', PERIPHERAL, [b.DEVICE])]:
+            self.assertFalse(b.raw.choices(Fake([added(),followup]).read()))
+
+    def test_unsupported_or_busy_adapter_never_starts_discovery(self):
+        multiple=initial()
+        multiple['/org/bluez/hci1']={b.ADAPTER_IF:{'Powered':True,'Discovering':False}}
+        for cached in [{},multiple,initial(Powered=False),initial(Discovering=True)]:
+            f=Fake(cached=cached)
+            with self.assertRaises(ValueError): f.read()
+            self.assertEqual(f.calls,['GetManagedObjects'])
+
+    def test_only_our_confirmed_scan_is_stopped(self):
+        for op in ['SetDiscoveryFilter','StartDiscovery','StopDiscovery','verify']:
+            f=Fake([added()])
+            f.failure=op
+            with self.assertRaises(ValueError): f.read()
+            self.assertEqual(f.calls.count('StopDiscovery'),int(op in ['StopDiscovery','verify']))
+        f=Fake([added()])
+        with self.assertRaisesRegex(ValueError,'cancelled'):
+            f.read(lambda: f.now>.01)
+        self.assertEqual(f.calls.count('StopDiscovery'),1)
+
+    def test_late_report_is_never_eligible(self):
+        f=Fake([added()])
+        def late(_):
+            f.now=.25
+            f.callback(*added())
+        f.poll=late
+        self.assertFalse(f.read())
+        self.assertEqual(f.calls.count('StopDiscovery'),1)
+
+    def test_match_while_start_is_pending_counts_only_on_success(self):
+        for failure in ('','StartDiscovery'):
+            f=Fake()
+            f.failure=failure
+            call=f.call
+            def early(op):
+                if op=='StartDiscovery' and hasattr(f,'callback'):
+                    f.callback(*added())
+                return call(op)
+            f.call=early
+            if failure:
+                with self.assertRaisesRegex(ValueError,'denied'):f.read()
+                self.assertNotIn('StopDiscovery',f.calls)
+            else:
+                self.assertIn(NAME,b.raw.choices(f.read()))
+
+    def test_a_queued_record_predating_the_search_cannot_become_eligible(self):
+        f=Fake([added()])
+        listen=f.listen
+        def early(receive):
+            listen(receive)
+            receive(*added())
+        f.listen=early
+        self.assertFalse(b.raw.choices(f.read()))
+
+    def test_glib_dispatches_pending_events_before_discovery_can_select_a_timer(self):
+        # Exercise the actual subscription and dispatch layer. One report
+        # is waiting in the event loop after the bus confirms the owner.
+        conn,context,gio=Mock(),Mock(),Mock()
+        conn.is_closed.return_value=False
+        queue=[]
+        def subscribe(sender,interface,event,path,arg,flags,callback,unused):
+            if event=='InterfacesAdded':
+                params=Mock()
+                params.unpack.return_value=added()[1:]
+                queue.append(lambda:callback(conn,sender,path,interface,event,params))
+            return 1
+        conn.signal_subscribe.side_effect=subscribe
+        context.pending.side_effect=lambda:bool(queue)
+        def iterate(_):
+            if not queue:return False
+            queue.pop(0)()
+            return True
+        context.iteration.side_effect=iterate
+        with patch.object(b.Bluez,'get_owner',return_value=':1.2'):
+            client=b.Bluez(conn,context,gio,Mock())
+            client.call=lambda op:initial() if op=='GetManagedObjects' else None
+            result=b.observe(client,lambda:False,.05)
+        self.assertEqual(queue,[])
+        self.assertFalse(b.raw.choices(result))
+
+    def test_unresponsive_bus_is_cancelled_and_finished_calls_retire_the_watchdog(self):
+        gio=Mock()
+        token=gio.Cancellable.new.return_value
+        import threading
+        stopped=threading.Event()
+        token.cancel.side_effect=stopped.set
+        with b.bus_deadline(gio, .01) as active:
+            self.assertIs(active,token)
+            self.assertTrue(stopped.wait(2))
+        token.cancel.assert_called_once()
+        with b.bus_deadline(gio, .02):
+            pass
+        stopped.clear()
+        self.assertFalse(stopped.wait(.04))
+
+    def test_cancel_during_inventory_skips_the_filter(self):
+        f=Fake()
+        with self.assertRaisesRegex(ValueError,'cancelled'):
+            f.read(lambda: bool(f.calls))
+        self.assertEqual(f.calls, ['GetManagedObjects'])
+
+    def test_cli_needs_private_terminal_unprivileged_access_and_real_confirmation(self):
+        for private,regular,result,answer in [(False,True,'selection-needed','FIND'),
+                                               (True,False,'selection-needed','FIND'),
+                                               (True,True,'worker-unavailable','FIND'),
+                                               (True,True,'check-discovery','FIND'),
+                                               (True,True,'selection-needed','no')]:
+            with patch.object(sys,'argv',['tool','--find']),patch.object(sys,'platform','linux'), \
+                    patch.object(sys.stdin,'isatty',return_value=private), \
+                    patch.object(b.check_host,'regular_account',return_value=regular), \
+                    patch.object(b.check_host,'check',return_value={'result':result}), \
+                    patch.object(b,'discover_bus',side_effect=AssertionError), \
+                    patch('builtins.input',return_value=answer),redirect_stdout(StringIO()) as output:
+                with patch.object(output,'isatty',return_value=private):
+                    with self.assertRaises(ValueError):b.main()
+            self.assertNotIn(ADDR,output.getvalue())
+
+    def test_no_implicit_discovery(self):
+        with patch.object(b,'discover_bus',side_effect=AssertionError),patch.object(sys,'argv',['tool']):
+            with redirect_stdout(StringIO()) as output: b.main()
+            self.assertIn('No discovery started',output.getvalue())
+
+    def test_private_prompt_passes_only_the_chosen_identity_to_status(self):
+        import json
+        with patch.object(sys,'argv',['tool','--find']),patch.object(sys,'platform','linux'), \
+             patch.object(sys.stdin,'isatty',return_value=True), \
+             patch.object(b.check_host,'regular_account',return_value=True), \
+             patch.object(b.check_host,'check',return_value={'result':'selection-needed'}), \
+             patch.object(b,'discover_bus',return_value=Fake([added()]).read()) as search, \
+             patch.object(b.time,'time',return_value=5012), \
+             patch('builtins.input',side_effect=['FIND',NAME]),redirect_stdout(StringIO()) as output:
+            with patch.object(output,'isatty',return_value=True):
+                b.main()
+        self.assertEqual(search.call_count,1)
+        self.assertEqual(search.call_args[0][0],b.BUS)
+        self.assertEqual(json.loads(output.getvalue().splitlines()[-1]),
+                         dict(address=ADDR,addressType='public',seenAt=5000,name=NAME))
+
+
+if __name__=='__main__':
+    unittest.main()

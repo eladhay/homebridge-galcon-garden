@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.open-meteo.com; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Rain check · Galcon Garden</title>
+<style>__RAIN_STYLE__</style>
+</head>
+<body>
+<main>
+  <header><span><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 23V13M13 14C4 15 3 8 3 5c7 0 10 3 10 9Zm0 3c10 1 10-8 10-10-6 0-10 3-10 10Z"/></svg>Galcon Garden</span><span class="badge">Advice only</span></header>
+  <section class="hero">
+    <div><h1>Rain check</h1>
+    <p>See how much rain could reach the garden after each planned start. You decide whether to change watering in Galcon BT.</p></div>
+    <svg width="190" height="122" viewBox="0 0 190 122" aria-hidden="true">
+      <circle cx="119" cy="44" r="33" fill="#f9d675"/>
+      <path fill="#ecf7f0" d="M35 83C5 83 5 41 36 41 43 2 100 6 108 44 145 39 146 83 119 83Z"/>
+      <path fill="#a8d4ce" d="M88 83c-17 0-16-25 2-25 7-28 44-27 49 0 30-4 30 25 13 25Z"/>
+      <g stroke="#76c8cc" stroke-linecap="round" stroke-width="5"><path d="m51 92-6 11m31-11-11 21m37-21-7 13m32-13-9 17"/></g>
+    </svg>
+  </section>
+  <div class="grid">
+    <section class="panel" id="prefs">
+      <div class="flex"><h2>Watering plan</h2><button class="link" id="open">Open draft</button></div>
+      <input type="file" hidden id="file" accept=".json,application/json">
+      <p id="plan"></p><p class="small" id="zone"></p>
+      <label class="consent"><input id="rule" type="checkbox" autocomplete="off">Use rain advice for this plan</label>
+      <div class="criteria"><label>Hourly chance<select id="chance"><option>40</option><option selected>60</option><option>80</option><option>90</option></select></label>
+      <label>Total rain<select id="amount"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></label></div>
+      <p class="small" id="logic"></p>
+      <hr>
+      <h2>Check local weather</h2>
+      <label for="area">City latitude, longitude</label>
+      <input id="area" type="text" maxlength="44" placeholder="e.g. 52.52, 13.41" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="privacy rounded">
+      <p class="small" id="privacy">Use a nearby town. Open-Meteo receives the rounded coordinates and your network address. The plan stays in this tab.</p>
+      <p id="rounded" aria-live="polite"></p>
+      <div class="flex delay">
+        <label for="lead">Minutes before start</label>
+        <select id="lead" autocomplete="off" aria-describedby="when"></select>
+      </div>
+      <label class="consent"><input id="consent" type="checkbox" autocomplete="off" disabled>Share the rounded area once</label>
+      <div id="actions">
+        <button class="primary" id="now" disabled>Check now</button>
+        <button class="secondary" id="later" aria-describedby="when" disabled>Check 30 min before start</button>
+      </div>
+      <button id="cancel" class="secondary wide" hidden>Cancel check</button>
+      <p class="small" id="when"></p>
+    </section>
+    <section class="panel" id="results">
+      <div class="flex"><h2>Next three starts</h2><span class="badge" id="source">Sample weather</span></div>
+      <p role="status" id="status" aria-live="polite"></p>
+      <ol id="starts"></ol>
+      <div id="attribution" hidden>
+        <footer>Weather data by <a href="https://open-meteo.com/" rel="noreferrer" target="_blank">Open-Meteo</a> · <a href="https://creativecommons.org/licenses/by/4.0/" rel="noreferrer" target="_blank">CC BY 4.0</a><br>Garden calculates the advice by filtering and adding up the hourly rain.</footer>
+      </div>
+      <div id="chart" hidden>
+        <div class="flex">
+          <label for="chartStart">Rain by start</label>
+          <select id="chartStart" aria-describedby="graphText"></select>
+        </div>
+        <div class="plot" id="plot" aria-hidden="true"></div>
+        <p class="small" id="graphText" role="status"></p>
+        <details id="breakdown">
+          <summary>Show all 12 hours</summary>
+          <table>
+            <caption id="hoursCaption"></caption>
+            <thead><tr><th scope="col">Hour starting</th><th scope="col">Rain (mm)</th><th scope="col">Chance</th><th scope="col">Counts</th></tr></thead>
+            <tbody id="rainHours"></tbody>
+          </table>
+        </details>
+      </div>
+      <div class="actions" id="export" hidden>
+        <button class="secondary" id="download">Save forecast</button>
+        <button class="link" id="clear">Clear forecast</button>
+        <p class="small">Open this JSON in Plugin Config under Skip for rain. The file omits coordinates, the plan and your thresholds.</p>
+      </div>
+      <details id="pauseCheck"></details>
+      <details><summary>How to use this page</summary>
+        <p>Choose <b>Open draft</b> to load a Weekly or Cyclic draft saved from the Garden editor. Changes here last only in this tab.</p>
+        <p>Check the zone and thresholds. Enter a city centre and review the rounded area. Choose how early to check before approving a delayed request, or approve and choose <b>Check now</b>. Changing the time cancels a pending check.</p>
+        <p>A delayed check needs this tab open and the computer awake. It expires one minute after the selected time.</p>
+        <p>Sample weather is fictional. A real result older than two hours needs a new check. This page has no connection to your timer or bridge.</p>
+      </details>
+    </section>
+  </div>
+</main>
+<script>
+'use strict'
+__RAIN_SOURCE__
+</script>
+</body>
+</html>

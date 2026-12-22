@@ -1,0 +1,77 @@
+# Developing Galcon Garden
+
+This source preview contains the Homebridge valve, the settings editor, read-only program comparisons and offline examples. The timer controls physical watering. The plugin can request a timed manual start or an early stop only after the operator has linked a timer and separately enabled control. A schedule draft or a rain decision cannot make either request.
+
+## Start with a disposable environment
+
+Use an isolated checkout on a development machine. Keep personal configuration, pairing stores, captures, Bluetooth devices and access to a home network out of the test environment. Run the tools as an ordinary user. Never point a test at a production Homebridge storage directory.
+
+Use Node 24 with Homebridge 2.5.1 to follow the browser and Linux jobs. Have Git, npm and Python 3.9 or newer available. The first install needs the npm registry. Keep the temporary Homebridge tree outside the checkout. Use a local temporary directory outside synced folders. A file metadata change during a read can cause the editor to reject the settings even if their contents are unchanged. These commands assume a POSIX shell.
+
+```sh
+scratch="$(mktemp -d)"
+npm install --prefix "$scratch/host" --engine-strict --no-save --ignore-scripts --no-fund --no-audit homebridge@2.5.1
+export HOMEBRIDGE_ROOT="$scratch/host/node_modules/homebridge"
+python3 -ISB test/test_distribution_privacy.py
+node test/verify.cjs
+node test/packed.cjs --check-boot
+```
+
+The privacy test checks source paths and contents. In a Git checkout, the index provides tracked names and modes. The scanner reads working files, including untracked files that Git does not ignore. A partially staged file can contain different bytes in the index. Check a clean clone of the exact revision before sharing. It cannot decide whether an otherwise ordinary example describes a real place or routine. Review the entire proposed change and the images yourself.
+
+The verification suite uses simulated radios and disposable files. It runs the JavaScript and Python tests, checks how a cached valve reopens, installs the packed plugin offline and compares the generated pages with their sources. The boot check starts isolated Homebridge instances. A successful run does not establish real reception, controller delivery or water flow.
+
+## Paired upgrade and rollback
+
+```sh
+npm ci --prefix tools/paired --omit=optional --ignore-scripts --no-audit --no-fund
+node test/upgrade.cjs
+node test/upgrade.cjs --paired
+node tools/paired/check.cjs
+```
+
+The upgrade and Linux checks use a reduced, checksummed preview.4 fixture. They work in a single-commit checkout. The fixture contains five unchanged runtime sources and a minimal manifest. It deliberately omits the previous UI and documentation. The paired check keeps its own disposable HomeKit pairing through upgrades and rollback. It verifies that an intentional simulated Start has a fresh preflight and an independent readback. An automatic command at startup is a failure.
+
+## Editor and weather
+
+```sh
+python3 -ISB demo/build.py
+npm ci --prefix tools/browser --ignore-scripts --no-audit --no-fund
+node tools/check-config-preview.cjs
+node tools/check-rain-page.cjs
+```
+
+Build the four HTML files after changing the templates, editor or shared planning logic. Rerun the verification suite and inspect any generated differences. The walkthrough uses sample settings, a simulated clock and blocked external requests. Chrome is required for the Linux walkthrough. On macOS the standalone pages can use WebKit.
+
+The Verify workflow prepares the reviewed Homebridge UI X test files in a temporary directory. With that directory in `UI_ROOT`, the additional dashboard and local registry checks run as follows.
+
+```sh
+node test/packed.cjs --check-ui "$UI_ROOT" --check-dashboard
+node tools/check-config-preview.cjs "$UI_ROOT/public/assets/plugin-ui-utils/ui.js"
+node test/upgrade.cjs --registry "$UI_ROOT"
+```
+
+Keep the vendor notice with the UI library. Review any upstream library update separately and compare it to the corresponding browser helper. Use synthetic plans and forecast input across multiple time zones. Test missing data, an offset change, stale forecasts, changes to the selected period and loss of consent. The [weather guide](docs/WEATHER.md) describes what leaves the browser when a person explicitly asks for live data.
+
+## Linux and optional timing checks
+
+The Linux workflow exercises selection on an isolated D-Bus and a linked valve on loopback. The linked check requires the paired dependencies, a supported Linux build of Homebridge and a Docker engine. The container has no external network or Bluetooth device. Never connect it to a live bridge.
+
+```sh
+/usr/bin/python3 -IB test/bluez-bus.py
+python3 -ISB test/linux-linked.py --container
+```
+
+The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` commands simulate countdowns in wall time. They can take five minutes and about three hours respectively. Neither is evidence of a physical watering duration.
+
+## Before sharing source
+
+1. Confirm that the checkout has only approved source, documentation, synthetic fixtures and reviewed images. Inspect all history that the destination would expose, including author metadata and CI logs. Use a clean clone for the final check.
+2. Rebuild the pages and rerun the workflow checks. Record any unavailable jobs separately. Verify the actual archive independently with the commands below.
+3. Check [release limits](docs/RELEASE.md), the [installation guide](docs/INSTALL.md) and the [private security reporting process](SECURITY.md). Keep reports free of identifying data. See [contribution guidance](CONTRIBUTING.md).
+4. Keep the manifest private and preserve the current license and third-party notices. Publishing a registry package is a separate decision.
+
+```sh
+npm pack --offline --ignore-scripts --pack-destination "$scratch"
+python3 -ISB test/test_distribution_privacy.py --archive "$scratch/homebridge-galcon-garden-0.3.0-preview.5.tgz"
+```

@@ -1,0 +1,41 @@
+# Security and privacy
+
+## Report a concern privately
+
+Use GitHub’s private vulnerability reporting for suspected vulnerabilities, unintended valve control or exposure of private data. **Check that the private form is available before sharing anything.** Open the [repository security page](https://github.com/eladhay/homebridge-galcon-garden/security) and look for **Report a vulnerability**. If offered, use the [private report form](https://github.com/eladhay/homebridge-galcon-garden/security/advisories/new). Availability depends on repository settings. See [GitHub’s reporting instructions](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately).
+
+If the form is unavailable, keep the details private. Use an existing trusted maintainer contact if you have one. Otherwise, if you are comfortable making a public request, choose **Request a private contact** in Issues and submit the generic request unchanged. Your username and that request will be public. If neither option is available, wait for a private channel. Never disclose the concern in a public issue, pull request, comment or CI run.
+
+In the private report give the affected revision, impact, safe reproduction using synthetic data if available and any recovery steps. Never start real water to reproduce a fault.
+
+The discovery and status JSON both contain the timer’s Bluetooth address. An expired selection still reveals it. For [Bluetooth access problems](CONTRIBUTING.md#report-a-problem), share only the host check’s `result` value. Keep both JSON objects, pairing codes, QR codes, timer names, locations and account details private. Leave out logs, screenshots of real settings, device captures, configuration, backups, drafts and forecast files.
+
+## If control may be unsafe
+
+1. Check the actual valve immediately. Use the local shutoff if needed. Never repeat an uncertain Start. Closing an app or disconnecting the bridge cannot stop water.
+2. With water confirmed off, disable affected automations and manual watering. Review who has access to Apple Home and bridge settings. **Enable Zone** alone cannot stop a run or pause a native program.
+3. Follow the [recovery guide](docs/INSTALL.md#troubleshooting-and-rollback). Recheck the intended timer in status-only mode before restoring control.
+
+## Private schedule access
+
+Anyone with Plugin Config access can [read a stored program](docs/CONFIG.md#read-the-stored-program) on a linked, enabled timer, including while manual control is enabled. This can reveal household routines. The manual-access view allows a single session refresh to check for idle before two program reads. It issues no copy or change authorization. It can occupy Bluetooth briefly. Use it between runs.
+
+This package does not include a timer program writer. Status-only access can still reveal schedules. Restrict access to Plugin Config, local accounts and backups. Keep actual watering times, exact event dates and locations out of reports.
+
+## Access and data
+
+The optional [countdown snapshot](docs/CONFIG.md#read-time-left-once) uses one status refresh on a saved status-only link. A settings user can learn whether a countdown was reported and how much time it showed. This can reveal household activity. The editor discards the snapshot on closing the section. It does not save the observation with settings, send it to Home or use it for a control decision. Protect access to the dashboard and keep real readings out of screenshots.
+
+[Check this server](docs/CONFIG.md#check-this-server) is available before linking. Its settings request accepts only an empty object. An ordinary Linux account can query local controller support, power and LE availability, then try opening an unconnected socket. The reply contains a fixed outcome and excludes adapter addresses and raw kernel data. This action never scans, selects a timer or changes permissions.
+
+**[Find and check idle](docs/CONFIG.md#link-in-plugin-config)** sends the complete Bluetooth name through the private dashboard to the editor host. Anyone with access to an unlinked installation can request this check. BlueZ may retain nearby device details locally. The plugin returns only the selected status-only configuration to that session after matching the name, profile and idle state. Treat the dashboard, its request log, backups and configuration as private. The name and radio profile help identify the intended timer. They do not authenticate ownership. Close without saving if the identity is uncertain.
+
+[Check timer response](docs/CONFIG.md#check-timer-response) is a separate, explicit action for a saved status-only timer. Anyone with access to Plugin Config can request it. It occupies Bluetooth briefly and sends one session refresh after checking the profile. The only successful result is an idle confirmation with elapsed milliseconds. No program, watering command, pairing or persistent permission change is involved. The result does not authorize Start or Stop.
+
+People with access to the plugin’s settings in UI X can request a [Weekly estimate](docs/CONFIG.md#read-weekly-from-the-timer) or [Cyclic day count](docs/CONFIG.md#check-a-cyclic-day-interval). Keep the dashboard private. Its settings service verifies the saved status-only binding and passes only that address and type to the reader on a local pipe. Opening settings never triggers a read. Each action can occupy Bluetooth briefly and returns an estimate that can reveal household routines. The default buttons use cached status with no Bluetooth writes. The separate [Request status first](docs/CONFIG.md#request-status-first) buttons allow a single session write after checking the profile. None of these actions pairs, starts watering or edits the program. Close the window after review and keep the result private.
+
+- **Valve control.** People and automations with control of the Home accessory can start real water when enabled. Use one bridge and one independently identified timer. Bluetooth identifiers, matching services and pasted setup results cannot authenticate a peer.
+- **Bluetooth.** Status checks send an active session refresh. Keep discovery separate from the running plugin. The Python worker requires an unprivileged account with no effective or permitted capabilities. Follow the [local access checks](docs/INSTALL.md#if-bluetooth-access-is-blocked) if Linux refuses discovery. Do not elevate the bridge or system Python to bypass that refusal.
+- **Optional BlueZ discovery.** The [one-time scan](docs/INSTALL.md#optional-bluez-discovery) uses the running system Bluetooth service, which may retain local device names and addresses. Cached entries and signal changes alone cannot establish a fresh selection. Never remove known devices to force a match. Complete the same private status verification within 90 seconds of the first fresh observation.
+- **Local data.** Protect the bridge configuration, discovery results, pairing store and backups. A saved draft can reveal watering times and a time zone. Terminal scrollback and downloaded drafts can retain information after setup.
+- **Weather.** Garden’s Homebridge service makes no weather requests. With your approval, [Check weather here](docs/CONFIG.md#check-weather-here) in Homebridge UI X sends one request from an isolated browser frame. Open-Meteo sees the coordinates rounded to one decimal place and your IP address. The request excludes cookies, the referrer, your schedule and timer details. Garden saves neither the area nor the forecast in settings. The separate Rain check page and command-line tool also [share rounded coordinates](docs/WEATHER.md#what-leaves-your-device) when you request weather.

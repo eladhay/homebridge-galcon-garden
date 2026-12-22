@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>Galcon Garden · Try Plugin Config</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light;--ink:#103e32;--hint:#506861;--edge:#d7e5dd}
+body{margin:0;color:var(--ink);background:#f1f5f1;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit;background:white}
+header,footer{background:#fff;border-bottom:1px solid var(--edge)}
+header{padding:23px max(18px,calc((100vw - 672px)/2)) 20px}
+aside{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+aside b{font-size:21px;letter-spacing:-.6px}
+aside span{font-size:12px;font-weight:700;padding:3px 10px;background:#daf2a2;border-radius:18px}
+header p{color:var(--hint);margin:6px 0 14px}
+nav{display:flex;flex-wrap:wrap;gap:7px}
+nav button,footer button{padding:8px 13px;font-size:14px;background:white;border:1px solid #b3cabd;border-radius:9px;font-weight:600;cursor:pointer}
+nav button:enabled:hover{background:#f1f7f0}
+button:focus-visible{outline:3px solid #488dcc;outline-offset:2px}
+main{max-width:672px;margin:20px auto 24px;padding:12px 24px;background:white;border-radius:21px;border:1px solid var(--edge)}
+footer{position:sticky;bottom:0;border-top:1px solid var(--edge);z-index:5;box-shadow:0 -3px 15px #103e3209}
+footer div{padding:12px 0;margin:auto;width:min(calc(100% - 36px),672px);display:flex;align-items:center;gap:15px;justify-content:space-between}
+footer span{font-size:13px}
+footer button{flex:none;background:#176349;color:white;padding:10px 19px;border-color:transparent}
+button:disabled{cursor:default;opacity:.56}
+[hidden]{display:none!important}
+@media(max-width:690px){main{margin:12px 6px;padding:0 12px}header{padding:16px}nav button{padding:7px 9px;font-size:13px}}
+</style>
+</head>
+<body>
+<header>
+<aside><b>Plugin Config</b><span>Offline preview</span></aside>
+<p>Try the real editor with a sample timer. No Bluetooth or bridge connection. Reloading this page clears your changes. Use only sample timer details.</p>
+<nav aria-label="Preview options">
+<button id="linked">Reset to linked timer</button>
+<button id="first">Try first setup</button>
+<button id="paste" hidden>Fill sample result</button>
+<button id="cancel">Discard edits</button>
+</nav>
+</header>
+<main id="host"></main>
+<footer><div><span id="note" role="status"></span><button id="save" disabled>Save in preview</button></div></footer>
+<template id="sample-display"><textarea id="sample-result" class="form-control" readonly>Offline sample · Timer •••• A321 · Status only</textarea></template>
+<template id="source">__BUNDLED_EDITOR__</template>
+<script>
+;(()=>{
+  const $=id=>document.getElementById(id)
+  const sample={platform:'GalconGarden',name:'Garden',address:'02:00:00:00:A3:21',
+    addressType:'public',enabled:true,enableControl:false,maximumDuration:300,duration:60}
+  const clone=value=>JSON.parse(JSON.stringify(value))
+  let saved=[sample], proposal, generation=0
+  function open(message){
+    const root=$('host'), serial=++generation
+    const old=root.querySelector('#gg-planner')?.shadowRoot
+    if(old?.getElementById('examplePlay')?.textContent==='End demo')old.getElementById('examplePlay').click()
+    proposal=null
+    $('save').disabled=true
+    $('note').textContent=message
+    $('paste').hidden=!!saved[0]?.address
+    window.homebridge=Object.freeze({
+      async getPluginConfig(){return clone(saved)},
+      async updatePluginConfig(blocks){
+        if(serial!==generation||blocks.length!==1)throw Error('Discarded')
+        const item=blocks[0]
+        if(item.address!==undefined && (item.address!==sample.address||item.addressType!==sample.addressType))throw Error('Sample only')
+        proposal=clone([{...saved[0],...item}])
+        return clone(proposal)
+      },
+      disableSaveButton(){if(serial===generation)$('save').disabled=true},
+      enableSaveButton(){
+        if(serial!==generation||!proposal)return
+        $('save').disabled=false
+        $('note').textContent='Applied to the sample. Save here to reopen the editor with these changes.'
+      }
+    })
+    const fragment=$('source').content.cloneNode(true)
+    fragment.querySelector('#gg-paste').dataset.practice='true'
+    // Only static scripts embedded by the local build are executed.
+    const scripts=Array.from(fragment.querySelectorAll('script'))
+    for(const script of scripts)script.remove()
+    root.replaceChildren(fragment)
+    for(const script of scripts){
+      const active=document.createElement('script')
+      active.textContent=script.textContent
+      root.append(active)
+    }
+    $('gg-result').readOnly=true
+    if(!saved[0]?.address)$('gg-result').placeholder='Use Fill sample result above. No personal data needed.'
+    window.scrollTo(0,0)
+  }
+  $('first').onclick=()=>{saved=[];open('First setup. Fill the sample result to link a timer for status.')}
+  $('linked').onclick=()=>{saved=[sample];open('Sample timer linked. Explore the controls or Programs & rain.')}
+  $('paste').onclick=()=>{
+    if(saved[0]?.address||proposal)return
+    const field=$('gg-result')
+    // Exercise the same parser as Homebridge without displaying a reusable binding.
+    if(!field.hidden){
+      field.replaceWith($('sample-display').content.cloneNode(true))
+      field.hidden=true
+      field.inert=true
+      $('gg-fields').append(field)
+    }
+    field.value=JSON.stringify(sample)
+    field.dispatchEvent(new Event('input',{bubbles:true}))
+    $('note').textContent='Apply to Homebridge stages the sample. Save in preview finishes this step.'
+  }
+  $('cancel').onclick=()=>open('Edits discarded. Only saved samples remain in this tab.')
+  $('save').onclick=()=>{
+    if(!proposal||$('save').disabled)return
+    saved=proposal
+    open('Saved in this tab only. No real settings or devices changed.')
+  }
+  open('Sample timer linked. Try Programs & rain or a manual limit.')
+})()
+</script>
+</body>
+</html>

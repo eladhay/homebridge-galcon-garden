@@ -1,0 +1,437 @@
+'use strict'
+
+// This module is used only by the UI X settings child. It never receives
+// a path, command, complete timer record or scan result from the browser.
+const fs = require('node:fs')
+const {randomBytes} = require('node:crypto')
+const {join, isAbsolute} = require('node:path')
+const {spawn} = require('node:child_process')
+const {initial,validName} = require('./public/editor.js')
+const {link,linkLifetime}=require('./link')
+
+const helper = join(__dirname,'..','setup','editor_weekly.py')
+const plugin = 'homebridge-galcon-garden'
+const aliases = ['GalconGarden',plugin+'.GalconGarden']
+const requireMatch = ok => { if (!ok) throw Error('Unavailable') }
+const unavailable = () => ({state:'unavailable'})
+const readerBusy = Symbol('readerBusy')
+const noLink = Symbol('no-link')
+const programLifetime=5*60*1000
+
+// JSON.parse silently picks the final occurrence of a repeated field. After
+// syntax validation, walk only strings and object delimiters, including escaped
+// keys. Decline ambiguous documents even when the last block looks usable.
+function parseFile(bytes) {
+  const text = new TextDecoder('utf-8',{fatal:true}).decode(bytes)
+  const doc = JSON.parse(text)
+  const stack=[]
+  for(const [token,key] of text.matchAll(/("(?:[^"\\]|\\.)*")\s*:?|[{}]/g)){
+    if(token==='{')stack.push(new Set())
+    else if(token==='}')stack.pop()
+    else if(token.endsWith(':')){
+      const name=JSON.parse(key)
+      const fields=stack.at(-1)
+      requireMatch(!fields.has(name))
+      fields.add(name)
+    }
+  }
+  return doc
+}
+
+const revision=stat=>[stat.dev,stat.ino,stat.ctimeNs,stat.size].join('/')
+function openingRevision(file){
+  // Remember only metadata before UI X signals ready. No config contents
+  // are read until an explicit timer action. A missing file cannot vouch
+  // for a configuration that appears later in this editor visit.
+  try{
+    if(isAbsolute(file)){
+      const stat=fs.lstatSync(file,{bigint:true})
+      if(stat.isFile())return revision(stat)
+    }
+  }catch{}
+}
+function savedGarden(file,select) {
+  requireMatch(isAbsolute(file))
+  const {O_RDONLY,O_NONBLOCK,O_NOFOLLOW}=fs.constants
+  const fd=fs.openSync(file,O_RDONLY|O_NONBLOCK|O_NOFOLLOW)
+  try {
+    const s=fs.fstatSync(fd,{bigint:true})
+    requireMatch(s.isFile() && s.size>0n && s.size<=4194304n && !(s.mode&0o022n) &&
+      s.uid===BigInt(process.getuid()))
+    const bytes=Buffer.alloc(Number(s.size))
+    requireMatch(fs.readSync(fd,bytes,0,bytes.length,0)===bytes.length)
+    const doc=parseFile(bytes)
+    requireMatch(doc && Object.getPrototypeOf(doc)===Object.prototype)
+    requireMatch(!Object.hasOwn(doc,'plugins') ||
+      (Array.isArray(doc.plugins) && doc.plugins.includes(plugin)))
+    const platforms=Object.hasOwn(doc,'platforms')?doc.platforms:[]
+    requireMatch(Array.isArray(platforms) && (!Object.hasOwn(doc,'disabledPlugins') ||
+      (Array.isArray(doc.disabledPlugins) && !doc.disabledPlugins.includes(plugin))))
+    const binding=select(platforms.filter(block=>aliases.includes(block?.platform)))
+    // Recheck the path after parsing and again after the helper has exited.
+    const end=fs.lstatSync(file,{bigint:true})
+    requireMatch(revision(end)===revision(s))
+    return {binding,revision:revision(s)}
+  } finally { fs.closeSync(fd) }
+}
+function snapshot(file,request,confirmation) {
+  requireMatch(request && !Array.isArray(request) && typeof request==='object' &&
+    Object.getPrototypeOf(request)===Object.prototype &&
+    Reflect.ownKeys(request).length===(confirmation?3:2) && Object.hasOwn(request,'address') && Object.hasOwn(request,'addressType') &&
+    (!confirmation || (Object.hasOwn(request,'confirm') && request.confirm===confirmation)))
+  return savedGarden(file,blocks=>{
+    requireMatch(blocks.length===1)
+    const record=blocks[0]
+    // Only the view-only route accepts a link with manual control.
+    // All existing operations (including import and writes) require status only.
+    const control=confirmation==='view-program'
+    requireMatch(validName(record.name) && record.enabled===true && record.enableControl===control && !record.disabled &&
+      !record._bridge?.disabled && !Object.hasOwn(record,'accessory'))
+    const {known}=initial([{...record,platform:'GalconGarden'}])
+    requireMatch(known.address===request.address && known.addressType===request.addressType)
+    return known
+  })
+}
+function firstSetup(file,opening){
+  const saved=savedGarden(file,blocks=>{
+    if(!blocks.length)return
+    const [draft]=blocks
+    requireMatch(blocks.length===1 && validName(draft.name) && draft.enabled===false &&
+      draft.enableControl===false && !['accessory','address','addressType'].some(k=>Object.hasOwn(draft,k)) &&
+      (!Object.hasOwn(draft,'disabled')||draft.disabled===false) &&
+      (!Object.hasOwn(draft,'_bridge')||(draft._bridge && Object.getPrototypeOf(draft._bridge)===Object.prototype &&
+        (!Object.hasOwn(draft._bridge,'disabled')||draft._bridge.disabled===false))) &&
+      (!Object.hasOwn(draft,'programDraft')||(typeof draft.programDraft==='string' &&
+        draft.programDraft.length>0 && draft.programDraft.length<=2048)))
+    requireMatch(!initial([{...draft,platform:'GalconGarden'}]).known)
+  })
+  requireMatch(saved.revision===opening)
+}
+
+function validateOutput(bytes) {
+  const line=bytes.toString('utf8')
+  const match=/^Garden Weekly estimate \| ([A-Za-z ]{3,27}) \| Start [1-4] \| (?:[01]\d|2[0-3]):[0-5]\d \| (?:[1-9]|[1-5]\d) min\n$/.exec(line)
+  requireMatch(match)
+  const week=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']
+  let prev=-1
+  for(const day of match[1].split(' ')){
+    const position=week.indexOf(day)
+    requireMatch(position>prev)
+    prev=position
+  }
+  return line.slice(0,-1)
+}
+
+const intervals=[3,4,6]
+function cycleValue(value) {
+  if(intervals.includes(value))return {days:value}
+  requireMatch(Object.getPrototypeOf(value)===Object.prototype &&
+    Reflect.ownKeys(value).length===4 && ['days','delay','at','minutes'].every(key=>Object.hasOwn(value,key)))
+  const {days,delay,at,minutes}=value
+  requireMatch(intervals.includes(days) && (delay===1 || (delay===0 && days===3)) &&
+    typeof at==='string' && /^(?:0[1-9]|1\d|2[0-3]):00$/.test(at) &&
+    Number.isInteger(minutes) && minutes>=1 && minutes<=59)
+  return {days,delay,at,minutes}
+}
+function validateCycleDetails(bytes) {
+  const match=/^Garden Cyclic estimate \| ([346]) days \| Delay ([01]) \| (\d\d:00) \| ([1-9]|[1-5]\d) min\n$/.exec(bytes.toString('utf8'))
+  if(match)return cycleValue({days:Number(match[1]),delay:Number(match[2]),at:match[3],minutes:Number(match[4])})
+}
+function validateInterval(bytes) {
+  // An older helper can report just the interval. Never fill missing fields.
+  return validateCycleDetails(bytes) ??
+    intervals.find(days=>bytes.equals(Buffer.from('Garden Cyclic estimate | '+days+' days\n'))) ?? null
+}
+function validateProgram(bytes) {
+  // One helper call, one complete record. An interval alone is insufficient.
+  return validateCycleDetails(bytes) ?? validateOutput(bytes)
+}
+function countdownValue(value) {
+  requireMatch(Object.getPrototypeOf(value)===Object.prototype && Reflect.ownKeys(value).length===2 &&
+    Object.hasOwn(value,'kind') && Object.hasOwn(value,'seconds'))
+  const {kind,seconds}=value
+  requireMatch((kind==='manual' || kind==='unclassified') && Number.isInteger(seconds) && seconds>=1 && seconds<=10800)
+  return {kind,seconds}
+}
+function validateCountdown(bytes) {
+  const match=/^Garden countdown \| ([a-z]+) \| ([1-9]\d{0,4})\n$/.exec(bytes.toString('utf8'))
+  requireMatch(match)
+  return countdownValue({kind:match[1],seconds:Number(match[2])})
+}
+const hostCodes=['platform','account','inspect-unavailable','one-adapter-needed','radio-unavailable',
+  'worker-unavailable','selection-needed','check-discovery']
+function validateHost(bytes) {
+  return hostCodes.find(code=>bytes.equals(Buffer.from(code+'\n'))) ?? null
+}
+
+// The route fixes both the operation and the only permitted reply. Never
+// infer an operation from a reply or try a different one on failure.
+const commands=new Map([
+  ['weekly',[helper,'--estimate',validateOutput]],
+  ['cycle-days',[helper,'--cycle-days',validateInterval]],
+  ['weekly-status',[helper,'--weekly-status',validateOutput,'weekly-status']],
+  ['cycle-days-status',[helper,'--cycle-days-status',validateInterval,'cycle-days-status']],
+  ['program-status',[helper,'--program-status',validateProgram,'program-status']],
+  ['time-idle',[helper,'--time-idle',bytes=>bytes.equals(Buffer.from('Garden idle verified\n'))?true:null,'idle-only']],
+  ['countdown',[helper,'--countdown',validateCountdown,'countdown-only']],
+  ['check-host',[join(__dirname,'..','setup','check_host.py'),'--editor-access',validateHost]]
+])
+function inspect(binding,signal,start=spawn,kind='weekly') {
+  const local=kind==='check-host'
+  if(!commands.has(kind) || (local ? binding!==undefined : !binding))return Promise.resolve(null)
+  const [script,flag,decode]=commands.get(kind)
+  return new Promise(resolve=>{
+    const child=start('/usr/bin/python3',['-ISB',script,flag],{
+      cwd:'/', env:{PATH:'/usr/bin:/bin', LC_ALL:'C'},shell:false,
+      stdio:['pipe','pipe','pipe']
+    })
+    let output=Buffer.alloc(0), failed=false
+    function cancel(){
+      if(failed)return
+      failed=true
+      if(child.exitCode===null && child.signalCode===null)try{child.kill('SIGKILL')}catch{}
+    }
+    child.on('error',cancel)
+    for(const pipe of [child.stdin,child.stdout,child.stderr])pipe?.on('error',cancel)
+    child.stderr?.on('data',cancel)
+    child.stdout?.on('data',chunk=>{
+      if(!failed && output.length+chunk.length<=128)output=Buffer.concat([output,chunk])
+      else cancel()
+    })
+    child.once('close',(code,killed)=>{
+      signal.removeEventListener('abort',cancel)
+      if(!failed && !signal.aborted && killed===null){
+        if(kind!=='check-host' && code===75 && output.length===0)return resolve(readerBusy)
+        if(kind==='time-idle' && code===76 && output.length===0)return resolve(noLink)
+        if(code===0)try{return resolve(decode(output))}catch{}
+      }
+      resolve(null)
+    })
+    signal.addEventListener('abort',cancel,{once:true})
+    if(signal.aborted||!child.stdin||!child.stdout||!child.stderr)return cancel()
+    try{
+      if(local)child.stdin.end()
+      else child.stdin.end(JSON.stringify(binding)+'\n')
+    }catch{cancel()}
+  })
+}
+
+function supported(){
+  return process.platform==='linux' && process.getuid()!==0 && process.geteuid()===process.getuid()
+}
+
+// All actions share the same modal lock and abort controller. The program
+// helper also excludes concurrent timer readers in other settings windows.
+function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
+  probe=(binding,signal,kind)=>inspect(binding,signal,start,kind)}={}) {
+  const opening=openingRevision(file)
+  let active,review,program,pendingProgram,linked,closed=false
+  // A second attempt can arrive before the first helper closes. Never
+  // let the older reply restore permission to copy after that happens.
+  function retireProgram(){
+    program=pendingProgram=linked=undefined
+  }
+  async function linkTimer(request){
+    review=undefined
+    retireProgram()
+    if(closed||!allowed())return {state:'unsupported'}
+    if(active)return {state:'busy'}
+    const pending=active=new AbortController()
+    const ticket=linked={}
+    const cancelled=new Promise(resolve=>pending.signal.addEventListener('abort',
+      ()=>resolve(closed?unavailable():{state:'expired'}),{once:true}))
+    const timer=setTimeout(()=>pending.abort(),linkLifetime)
+    async function run(){
+      try{
+        const result=await link(request,{start,probe,allowed,makeLinkAdapter,signal:pending.signal,
+          current:()=>{
+            requireMatch(linked===ticket && active===pending && !closed && !pending.signal.aborted)
+            firstSetup(file,opening)
+          }})
+        if(closed||pending.signal.aborted)return unavailable()
+        if(result.state==='verified'){
+          if(linked!==ticket)return {state:'configuration'}
+          const linkId=randomBytes(16).toString('hex')
+          linked={wall:Date.now(),tick:performance.now(),linkId,config:Object.freeze({...result.config})}
+          return {...result,linkId}
+        }
+        return result
+      }catch{return unavailable()}
+      finally{
+        clearTimeout(timer)
+        if(linked===ticket)linked=undefined
+        active=undefined
+      }
+    }
+    // A cancelled scan still owns the radio until the helper has closed.
+    return Promise.race([run(),cancelled])
+  }
+  function confirmLink(request){
+    const ticket=linked
+    linked=undefined
+    try{
+      requireMatch(ticket?.linkId && !active && !closed && allowed() && request &&
+        Object.getPrototypeOf(request)===Object.prototype && Reflect.ownKeys(request).length===1)
+      const id=Object.getOwnPropertyDescriptor(request,'linkId')
+      requireMatch(id?.enumerable && id.value===ticket.linkId)
+      firstSetup(file,opening)
+      const wall=Date.now()-ticket.wall,elapsed=performance.now()-ticket.tick
+      requireMatch(wall>=0 && elapsed>=0 && Math.max(wall,elapsed)<programLifetime)
+      return {state:'current',config:{...ticket.config}}
+    }catch{return {state:'configuration'}}
+  }
+  function confirmProgram(request){
+    const sample=program
+    retireProgram()
+    try {
+      requireMatch(sample && !active && !closed && allowed())
+      requireMatch(['address','addressType','confirm'].every(key=>{
+        const field=Object.getOwnPropertyDescriptor(request,key)
+        return field?.enumerable && Object.hasOwn(field,'value')
+      }))
+      const current=snapshot(file,request,'copy-draft')
+      requireMatch(current.revision===opening && current.revision===sample.revision &&
+        current.binding.address===sample.binding.address && current.binding.addressType===sample.binding.addressType)
+      // Include the lookup and the final file check. Neither clock may
+      // go backwards from the reading or reach the five-minute limit.
+      const wall=Date.now(),mono=performance.now()
+      requireMatch(wall>=sample.finishedWall && mono>=sample.finished &&
+        wall-sample.wall<programLifetime && mono-sample.began<programLifetime)
+      return sample.result
+    } catch {return {state:'configuration'}}
+  }
+  // UI X can return a modal snapshot long after the saved timer has
+  // changed. Keep one successful read in this child. Only the random
+  // reference goes to the editor, never the config revision or binding.
+  function confirmWeekly(request){
+    linked=undefined
+    if(pendingProgram)retireProgram()
+    try {
+      requireMatch(!closed && allowed() && !active && review && request &&
+        Object.getPrototypeOf(request)===Object.prototype && Reflect.ownKeys(request).length===1 &&
+        Object.hasOwn(request,'reviewId') && request.reviewId===review.id)
+      const {binding,revision}=review
+      review=undefined
+      requireMatch(snapshot(file,binding).revision===revision)
+      return {state:'current'}
+    } catch {return {state:'configuration'}}
+  }
+  async function read(request,operation){
+    // Both program views use the same idle-first, bridge-priority helper.
+    // A control-enabled link never receives a ticket to copy.
+    const viewing=operation==='view-program'
+    const kind=viewing?'program-status':operation
+    retireProgram()
+    if(closed || !allowed())return {state:'unsupported'}
+    if(kind==='weekly'||kind==='weekly-status')review=undefined
+    const local=kind==='check-host'
+    const confirmation=viewing?operation:commands.get(kind)[3]
+    const timeout=Math.min(limit,local?9000:50000)
+    const began=performance.now(),wall=Date.now()
+    const remaining=()=>{
+      const elapsed=Date.now()-wall
+      return elapsed<0?0:timeout-Math.max(performance.now()-began,elapsed)
+    }
+    let saved
+    try {
+      // The local check is available before linking. It receives no timer
+      // binding and never opens the Homebridge configuration.
+      if(local)requireMatch(request && typeof request==='object' &&
+        Object.getPrototypeOf(request)===Object.prototype && Reflect.ownKeys(request).length===0)
+      else {
+        saved=snapshot(file,request,confirmation)
+        // The cached modal can outlive an edit to just the saved draft.
+        requireMatch(saved.revision===opening)
+      }
+    }catch{return {state:'configuration'}}
+    // A busy helper cannot vouch for another request's saved binding.
+    if(active)return {state:'busy'}
+    const budget=remaining()
+    const timedOut=()=>local?unavailable():{state:'expired'}
+    if(budget<=0)return timedOut()
+    const pending=active=new AbortController()
+    if(operation==='program-status')pendingProgram=pending
+    function stored(result){
+      if(pendingProgram===pending){
+        // Keep only the sanitized flat fields, independent of both the
+        // helper's value and the object handed back to the editor.
+        program=Object.freeze({result:Object.freeze({...result}),binding:Object.freeze({...saved.binding}),
+          revision:saved.revision,began,wall,finished:performance.now(),finishedWall:Date.now()})
+      }
+      return result
+    }
+    // A kill request does not mean the child has closed. Reply on abort,
+    // but let only the completed probe release this reader for another call.
+    const cancelled=new Promise(resolve=>{
+      pending.signal.addEventListener('abort',()=>resolve(null),{once:true})
+    })
+    const timer=setTimeout(()=>pending.abort(),budget)
+    async function run(){
+      try{return await probe(saved?.binding,pending.signal,kind)}
+      catch{return null}
+      finally{active=null}
+    }
+    try {
+      const value=await Promise.race([run(),cancelled])
+      if(closed)return unavailable()
+      const expired=pending.signal.aborted || remaining()<=0
+      // Failed checks and timeouts can coincide with an access change.
+      // Report it even when there is no reading to deliver to the editor.
+      if(!local)try{
+        requireMatch(snapshot(file,request,confirmation).revision===saved.revision)
+      }catch{return {state:'configuration'}}
+      const left=remaining()
+      if(expired || !(left>0 && left<=timeout))return timedOut()
+      if(!value)return unavailable()
+      if(local)return hostCodes.includes(value)?{state:'host',result:value}:unavailable()
+      if(value===readerBusy)return {state:'busy'}
+      // Opening failed before the status request. There is no sample to settle or time.
+      if(value===noLink)return kind==='time-idle'?{state:'no-link'}:unavailable()
+      if(confirmation){
+        // Allow for status settling, plus the gap between program samples.
+        // A wall-clock jump alone cannot attest to either delay.
+        const elapsed=timeout-left
+        const minimum=kind==='countdown'||kind==='time-idle'?1200:2600
+        if(!(elapsed>=minimum && performance.now()-began>=minimum))return unavailable()
+        if(kind==='countdown')return {state:'countdown',...countdownValue(value)}
+        // Time the entire idle check, including both config checks and shutdown.
+        if(kind==='time-idle')return value===true?{state:'idle',elapsedMs:Math.ceil(elapsed)}:unavailable()
+      }
+      if(kind==='cycle-days'||kind==='cycle-days-status')return {state:'interval',...cycleValue(value)}
+      if(kind==='program-status' && typeof value==='object')
+        return stored({state:'program',pattern:'cyclic',...cycleValue(value)})
+      if(typeof value!=='string' || value.length>128)return unavailable()
+      const line=validateOutput(Buffer.from(value+'\n'))
+      if(kind==='program-status')return stored({state:'program',pattern:'weekly',line})
+      review={id:randomBytes(16).toString('hex'),binding:saved.binding,revision:saved.revision}
+      return {state:'estimate',line,reviewId:review.id}
+    }catch{return unavailable()}
+    finally {
+      if(pendingProgram===pending)pendingProgram=undefined
+      clearTimeout(timer)
+    }
+  }
+  return {
+    close(){closed=true;review=undefined;retireProgram();active?.abort()},
+    linkTimer,confirmLink,
+    confirmWeekly,confirmProgram,retireProgram,
+    read:request=>read(request,'weekly'),
+    cycleDays:request=>read(request,'cycle-days'),
+    weeklyStatus:request=>read(request,'weekly-status'),
+    cycleDaysStatus:request=>read(request,'cycle-days-status'),
+    programStatus(request){
+      // Viewing a stored program retires the last import review even if access has changed.
+      review=undefined
+      return read(request,'program-status')
+    },
+    viewProgram(request){
+      review=undefined
+      return read(request,'view-program')
+    },
+    timeIdle:request=>read(request,'time-idle'),
+    countdown:request=>read(request,'countdown'),
+    checkHost:request=>read(request,'check-host')
+  }
+}
+
+module.exports={reader,inspect,parseFile}

@@ -1,0 +1,184 @@
+# Set up Galcon Garden on Linux
+
+For a real GL7001A, the Linux Homebridge server or compatible HOOBS box needs its own Bluetooth LE adapter within direct range of the timer.
+
+Start with the [offline editor](../README.md#try-the-editor-offline) if you want to explore the controls. The steps below can contact a real GL7001A. **Keep the water off during setup.**
+
+Already linked? Keep the existing bridge, configuration and pairing. Skip discovery and go to [Plugin Config](CONFIG.md#open-the-editor). Never run two bridge instances against one timer.
+
+## Prepare the bridge
+
+1. Use a Linux Homebridge host with a single powered Bluetooth LE adapter at `hci0` and access to Linux LE L2CAP sockets. Check inside the guest if you use a container or VM.
+2. Check `/usr/bin/python3` is Python 3.8 or later. Use a Node.js version supported by the [plugin](../package.json), Homebridge and your dashboard. Their version ranges can differ. The runtime has no npm dependencies.
+3. Run the setup checks as an ordinary user without extra capabilities. Keep Homebridge and its configuration private. Ensure Apple Home and the bridge can reach each other over the local network and discover services with Bonjour.
+4. Back up the working package, settings, pairing store and accessory cache. Check that you can restore them. Choose a time away from scheduled runs, disable competing automations and disconnect Galcon BT and other clients from the timer.
+
+For an existing managed service that runs as root, the worker drops privileges through `/usr/bin/setpriv` to `nobody:nogroup`. It requires a regular, root-owned `transport.py` with no group or other write access. Keep the matching `transport.js` alongside it. Never elevate the setup tools to solve a radio problem.
+
+### Check the bridge location
+
+Place the Linux host in a sheltered spot with stable power, a network connection and a direct Bluetooth path to the timer. Metal cabinets and walls can interfere. A phone, Wi-Fi and an Apple home hub cannot relay this link. A successful adapter check alone says nothing about range. Verify idle from the intended spot.
+
+### Install the private package for UI X
+
+The package is a private preview. There is no public registry installation. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
+
+From the root of a reviewed source copy, the following commands build and install a local archive under your home directory. Use the account that runs the test processes. If a command fails, stop and inspect the error.
+
+~~~sh
+GARDEN_PREFIX=$(mktemp -d "$HOME/garden-test.XXXXXXXX") &&
+GARDEN_FILE=$(npm pack --offline --ignore-scripts --silent --pack-destination "$GARDEN_PREFIX") &&
+npm install --offline --ignore-scripts --engine-strict --no-save --no-audit --no-fund --no-update-notifier \
+  --prefix "$GARDEN_PREFIX" "$GARDEN_PREFIX/$GARDEN_FILE" &&
+GARDEN_PLUGINS="$GARDEN_PREFIX/node_modules" &&
+printf '%s\n' "$GARDEN_PLUGINS" &&
+cd "$GARDEN_PLUGINS/homebridge-galcon-garden"
+~~~
+
+1. Give both test launchers the printed `node_modules` directory as their plugin path (`-P`) and the same private test storage directory (`-U`). The UI scans **inside** the plugin path.
+2. Enable `--strict-plugin-resolution` on Homebridge and set `UIX_STRICT_PLUGIN_RESOLUTION=1` for standalone UI X. Start both test processes using their normal launchers.
+3. Open **Plugins → Galcon Garden → Plugin Actions → Plugin Config**. A new installation should show **Plan a draft or link a timer**. Follow the [editor instructions](CONFIG.md#link-in-plugin-config) for a new link, or use [guided setup](#guided-setup) below.
+
+For a source-only test without the dashboard, use [configuration file setup](#homebridge-configuration-file). Avoid installing a second copy into a managed host.
+
+## Check local access
+
+In the full editor, choose [Check this server](CONFIG.md#check-this-server). If Homebridge runs as another account, check that environment separately. The editor’s permissions may differ from the bridge’s.
+
+### Local check only
+
+From the plugin directory, run the following command. It reads local adapter information and tests socket access without scanning, connecting to a timer or changing radio settings.
+
+~~~sh
+/usr/bin/python3 -ISB setup/check_host.py --check-host --json
+~~~
+
+Read `result` even if the exit code is zero. Omit `--json` for a plain-language summary.
+
+| Result | Next step |
+| --- | --- |
+| `check-discovery` | The status socket opened and Linux lists service discovery. Use [direct discovery](#direct-discovery) or guided setup. |
+| `selection-needed` | The status socket opened but direct discovery was unavailable. Check the [optional BlueZ route](#optional-bluez-discovery). |
+| `one-adapter-needed` | Check that exactly one adapter is present at `hci0`. |
+| `radio-unavailable` | Check that the adapter supports LE and that both LE and the radio are on. |
+| `worker-unavailable` | If `regularAccount` is false, use an ordinary account. Otherwise [check socket access](#if-bluetooth-access-is-blocked). |
+| `inspect-unavailable` | Check Linux Bluetooth support and local permissions before looking for the timer. |
+| `platform` | Use Linux with Python 3.8 or later. |
+
+### If Bluetooth access is blocked
+
+Stop new setup. Ask the host administrator whether the ordinary account can inspect `hci0` and open an LE L2CAP socket. Share only the result label. BlueZ discovery still requires working status access. Preserve existing bindings, pairings, permissions and services.
+
+## Verify the idle timer
+
+Use **one** setup route. Discovery alone cannot show that a connection works. A radio advertisement cannot establish that the water is off. Compare the complete Bluetooth name with an independent record. Never select by signal strength.
+
+### Guided setup
+
+From the plugin directory in a private interactive Linux terminal, run this command once for a new timer.
+
+~~~sh
+node setup/status.cjs --link
+~~~
+
+1. Check the host result and any BlueZ prerequisites. Cancel with Control+C if unsure.
+2. Type `FIND` within 30 seconds to authorize a 12-second search. Enter your timer’s full identifier within 60 seconds of the list appearing. Stop if the match is uncertain.
+3. Verify the identifier again. Type `STATUS`, a space and that exact identifier as prompted. The helper checks the profile, requests status and disconnects. It cannot pair, water or change the program.
+4. Wait for **Idle verified**. Copy only the single configuration object after that message into [Private status result](CONFIG.md#link-with-a-terminal-result). Keep manual watering disabled. This step saves nothing.
+
+A single 90-second limit covers the whole guided session, including typing and the Bluetooth reply. A timeout discards the unfinished selection. Start a fresh check only after confirming the timer is idle and available.
+
+### Direct discovery
+
+For a separate two-step check with `check-discovery`, run this command, then [confirm the timer](#confirm-the-timer).
+
+~~~sh
+/usr/bin/python3 -ISB setup/find_timer.py --find
+~~~
+
+### Optional BlueZ discovery
+
+For `selection-needed` only, this alternative requires BlueZ already running and system Python with PyGObject and Gio. The command omits `-S` so Python can find those bindings. Use only an idle, disconnected timer that is unpaired and unblocked in BlueZ. Skip setup if these conditions are missing.
+
+~~~sh
+/usr/bin/python3 -IB setup/bluez_select.py --find
+~~~
+
+BlueZ can keep nearby device details. The helper requires a fresh record with a matching service, name and stable address. A changed signal level on a cached device is insufficient. Continue to [confirm the timer](#confirm-the-timer).
+
+### Confirm the timer
+
+With either separate discovery helper, type `FIND` when prompted, match the complete identifier independently and enter it within 60 seconds of the list appearing. If there is no unique fresh match, stop. Then run the verification command.
+
+~~~sh
+node setup/status.cjs --verify
+~~~
+
+Paste the single-line discovery record unchanged and confirm `STATUS` followed by a space and the exact identifier. The selection expires 90 seconds after observation. Copying it does not reset the clock. Use only the configuration following **Idle verified**.
+
+### When setup cannot confirm idle
+
+| Message | Next step |
+| --- | --- |
+| **Time expired** or **Selection expired** | Wait for the shell prompt. Start over only when ready to verify the identifier. |
+| **Bluetooth connection failed** | Close competing apps and check placement. The attempt established no valve state. |
+| **Bluetooth profile did not match** | Stop and confirm the device model and firmware. |
+| **Garden could not interpret the status** | Check water flow and inspect the timer directly. Keep manual access off. |
+| **No settings saved** | Review permissions and the confirmation step. Never substitute a discovery record for verified settings. |
+
+### Read the idle check time
+
+The terminal helper measures startup, connection, profile checks and idle response, excluding discovery and typing. Home display reads have an 8,750 ms budget. A setup check can succeed later. If it reaches that budget, leave manual control off and try a better location. A faster result still needs a [Home check](#check-the-home-tile-after-an-update).
+
+## Save one platform
+
+### Basic settings form
+
+If your host exposes only the schema, use these fields for a new status-only link after **Idle verified**. Keep the verified address and address type together. Cancel if a required field is missing.
+
+| Setting | Field | Initial value |
+| --- | --- | --- |
+| **Valve name** | `name` | `Garden` |
+| **Provisioned Bluetooth address** | `address` | Copy exactly from the verified result |
+| **Address type** | `addressType` | Copy the matching type from the same result |
+| **Connect to the verified timer for status** | `enabled` | `true` |
+| **Allow real manual watering** | `enableControl` | `false` |
+| **Default duration in seconds** | `duration` | `60` |
+| **Manual watering limit in seconds** | `maximumDuration` | `300` |
+
+Save with the water off. Follow the restart prompt and reopen the settings to confirm the selection.
+
+### Homebridge configuration file
+
+For an isolated test bridge, prepare a private `config.json` in separate storage with a unique identity, private pairing code and unused port. Restrict `plugins` to `["homebridge-galcon-garden"]`. Place the verified status-only object in `platforms`, replacing the [disabled example](../README.md#disabled-configuration) if present.
+
+From the source root, set `GARDEN_TEST_STORAGE` to the absolute path of that test storage directory. This command starts a live bridge in the foreground. It leaves the rest of the system’s services alone.
+
+~~~sh
+homebridge --strict-plugin-resolution -P "$PWD" -U "${GARDEN_TEST_STORAGE:?Set the private test storage path first}"
+~~~
+
+Keep the terminal and pairing code private. Leave the process running for verification.
+
+### If Plugin Config is missing or blank
+
+Check the plugin path and the storage path on both test processes. A host may provide only the basic form. Native HOOBS editor support is unverified. For an existing link, close without saving. Preserve the pairing and avoid discovery. For new setup, use a supported editor or the basic form above.
+
+## Check the Home tile after an update
+
+Use the existing pairing. Pair a new bridge once using its own private Home code. Keep the valve idle throughout these checks.
+
+1. Look for a current **Timer reports idle. Bluetooth connected.** message after startup and verify the water is off. An earlier message cannot establish the present state.
+2. Close Home on all clients for at least three minutes. Reopen the paired client and watch the overview for 45 seconds before opening the tile.
+3. Repeat after another three minutes away. Check the valve details after the second visit. Record any warning, including one that clears on its own.
+4. For a new setup, leave manual access disabled if either visit shows **No Response** or the readings disagree. Otherwise, consider a [supervised manual test](CONFIG.md#enable-manual-watering).
+
+## Troubleshooting and rollback
+
+**If a command times out, check the water immediately.** Never repeat an uncertain Start. Use the local shutoff if water continues after Stop. Disconnecting the bridge cannot close a valve.
+
+A fresh bridge reading and an unavailable Home tile can coexist. Check Bluetooth placement and the network separately. Keep the pairing and see [Apple Home limitations](RELEASE.md#apple-home-availability). Avoid starting water to diagnose reception.
+
+Before updating or rolling back, verify idle and actual shutoff. Stop only the test process. Restore the complete matched package, configuration, pairing and cache from the same backup. Mixing worker versions can prevent commands, including Stop. Recheck status before granting manual access.
+
+For [routine help](../CONTRIBUTING.md#report-a-problem), share the step, sanitized result label and software versions. Keep identifiers, schedule, location, raw logs, backups and Home codes private. Follow [private security reporting](../SECURITY.md#report-a-concern-privately) for sensitive concerns.

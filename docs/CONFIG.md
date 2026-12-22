@@ -1,0 +1,131 @@
+# Galcon Garden in Plugin Config
+
+Use the full Homebridge UI X editor to link one GL7001A, check its status and plan watering. The Linux Homebridge server or compatible HOOBS box needs Bluetooth LE within direct range of the timer.
+
+Opening the editor does not operate the valve. **Saving manual permission lets Home control real water after restart.** Plan and weather controls cannot rewrite a timer program.
+
+[Link a timer](#link-a-timer-for-status) · [Read a program](#read-the-stored-program) · [Plan a draft](#plan-a-weekly-or-cyclic-draft) · [Manual watering](#enable-manual-watering)
+
+## Practice offline
+
+Open `demo/Galcon-Plugin-Config.html` from the extracted source. Choose **Try first setup** → **Fill sample result** to practice a new link. Alternatively, use **Reset to linked timer** to try settings for an existing sample. **Save in preview** keeps changes only in that tab until reload. The [setup simulator](../README.md#try-the-editor-offline) also lets you practice Start and Stop without a radio.
+
+## Open the editor
+
+1. Open **Plugins → Galcon Garden → Plugin Actions → Plugin Config** in Homebridge UI X. Use one settings window. Check that the Linux host meets the [setup requirements](INSTALL.md#prepare-the-bridge).
+2. A new configuration shows **Plan a draft or link a timer**. For an existing link, check **Saved timer ending** against your private record. A suffix alone cannot verify identity.
+3. **Apply to Homebridge** stages an edit. Review it in the host, choose **Save**, follow any restart prompt and reopen the editor to confirm. If settings changed elsewhere, cancel and reopen before editing.
+
+If the page is [blank or missing](INSTALL.md#if-plugin-config-is-missing-or-blank), keep existing settings and pairing. A basic form or embedded view may omit file controls, live checks or external links. The source demo cannot connect to a real timer.
+
+## Link a timer for status
+
+Do this once for a **new** link. Use the bridge in its final location. Confirm actual shutoff and stay clear of scheduled runs. Disconnect Galcon BT and other clients. The Linux editor account needs local Bluetooth access and ownership of the private Homebridge configuration file.
+
+### Check this server
+
+Before pasting anything, choose **Check this server**. This tests local adapter and socket access for the editor account. It cannot discover the timer or measure range. If access fails, check the [result labels](INSTALL.md#local-check-only).
+
+![Sample setup after a local Bluetooth check, with an empty name field and manual access unavailable](images/link-timer.png)
+
+### Link in Plugin Config
+
+1. Leave **Private status result** empty. Independently verify the timer’s full Bluetooth name. Enter `GL7001A--` followed by its seven hexadecimal characters, including both dashes in the prefix. A nickname or address suffix is insufficient.
+2. Choose **Find and check idle** once. Allow 90 seconds. The server checks access, scans for 12 seconds, connects to a unique fresh match and requests status. BlueZ may retain nearby device details.
+3. Continue only after **Idle verified**. Check the displayed address ending. Choose **Discard this link** if uncertain. For a slow check, [review placement](INSTALL.md#read-the-idle-check-time) before considering control.
+4. Keep **Refresh status over Bluetooth** on and **Allow manual watering** off. Enter a short valve name and verify **Status only**. Apply within five minutes, then save and follow the host’s restart prompt.
+5. Reopen the editor to check the saved selection. [Verify Home twice](INSTALL.md#check-the-home-tile-after-an-update) before considering manual access.
+
+A missing match, busy timer or expired selection leaves the link unverified. Check the [setup hints](INSTALL.md#when-setup-cannot-confirm-idle). Do not reuse an expired selection.
+
+### Link with a terminal result
+
+As an alternative, complete [guided setup](INSTALL.md#guided-setup) in a private terminal. Paste only the JSON object following **Idle verified** into **Private status result**. Compare **New timer ending** with the final two address groups in that result. Check status-only settings and complete steps 4–5 above.
+
+The editor checks the format of a pasted result. It cannot verify which valve you meant. Never paste a discovery record, password, pairing code or another person’s settings. If you pasted the wrong result, clear it or cancel before saving.
+
+## Check timer response
+
+On a saved status-only link, keep the valve idle and close Home and Galcon BT. Choose **Check timer response → Time one idle check**. A confirmed idle result includes the elapsed server check time. This measures an entire check, including helper overhead. It cannot predict the next Home response or establish signal strength.
+
+Garden’s display budget is 8,750 ms. If the check reaches that limit, keep manual control disabled and review [bridge placement](INSTALL.md#check-the-bridge-location). A failed check leaves the state unknown. Never infer idle from a missing response.
+
+## Read the stored program
+
+A saved, enabled link can show a supported pattern even with manual access enabled. **Keep existing Stop access.** Use this check only when idle and nobody is about to run water. The reader briefly occupies Bluetooth. Closing a panel can hide a result while the check finishes.
+
+1. Disconnect other timer apps. Open **Program on the timer** and choose **Read stored program** once. Allow up to 55 seconds.
+2. Garden requests status once. If idle, it reads the program twice. Busy, unsupported or conflicting replies cannot confirm a pattern.
+3. Compare the [recognized fields](PROGRAM.md#what-the-reader-recognizes) with Galcon BT. The stored delay cannot establish the next actual watering date. Close the section to clear the snapshot.
+
+![Simulated Cyclic reading with an assumed first date and a separate confirmation before replacing the preview](images/stored-program.png)
+
+### Copy a reading to the planner
+
+This requires a saved **Status only** link. First choose the garden time zone in the planner. After a successful read, select **Review as draft**. Check the selected days, numbered start, duration or projected first date. Within five minutes of starting the read, choose **Replace preview** or cancel.
+
+Replacing the preview resets both planner tabs, copies only the selected program, clears the forecast and turns rain advice off. The saved draft and the timer stay unchanged. A conflicting reading can leave a warning even after closing the panel. Resolve it before relying on advice.
+
+### Compare a forecast with the stored program
+
+Match the draft to the timer’s active program, including the time zone and numbered start. Choose **Ready and idle**, enable **Skip for rain** and [request or open a forecast](WEATHER.md#check-a-real-forecast-once). While idle, select **Read stored program**. The comparison applies to the first estimated start and uses the forecast already in this window.
+
+![A fictional Weekly reading with a rain threshold met for one estimated start](images/program-rain.png)
+
+A mismatch, clock change, stale forecast or missing coverage can prevent a result. The comparison clears after at most five minutes, at the start time or when you leave or edit the plan. It cannot pause a timer.
+
+## Read time left once
+
+On a saved **Status only** link, use **Time left on a run → Read time left once** during an existing supervised run. Skip this check if you need the app to stop water. It can occupy Bluetooth for up to 55 seconds. Never start a run to diagnose a display problem.
+
+![A simulated fixed snapshot of time remaining with the type of run still unconfirmed](images/time-left.png)
+
+The snapshot stays fixed. It cannot confirm the source of a run or whether water flows. Keep the local shutoff accessible. Never revoke manual access during a run to expose this option.
+
+## Plan a weekly or cyclic draft
+
+Open **Programs & rain · Preview** and select the time zone. Choose [Weekly](PROGRAM.md#weekly) for selected weekdays or [Cyclic](PROGRAM.md#cyclic) for an interval. Compare the next three starts and check for overlaps or clock changes. Keep the timer’s existing program in place while you explore.
+
+### Read Weekly from the timer
+
+For an idle, saved status-only timer with one enabled Weekly start, choose **Import Weekly estimate → Read Weekly from timer**. Disconnect competing apps first. Compare the selected days, start position, clock time and minutes with Galcon BT. **Use as preview** is a separate choice. The initial check uses cached status.
+
+### Check a Cyclic day interval
+
+Only if the timer already uses **Cyclic** in **Days**, open the Cyclic draft on a saved status-only link. Enable **Repeat every** and **Start at**. Choose a supported interval in days. Open **Check day interval on timer**, confirm the unit and choose **Read day interval**. Compare the interval, delay, time and minutes. An identical stored delay can still project the wrong first day.
+
+### Request status first
+
+If the cached reading is inconclusive, confirm idle independently and open **Request status first** in the appropriate section. Choose **Refresh status and read Weekly** or **Refresh status and read days**. Allow up to 55 seconds. The helper can send one Bluetooth session request before comparing the two program reads. This refresh cannot establish the age of the stored program.
+
+### Check weather here
+
+The full installed dashboard can make [one approved area forecast request](WEATHER.md#in-homebridge-ui-x). For offline practice, choose **Ready and idle → Skip for rain → Mixed week** under the sample forecast. Review [pause coverage](WEATHER.md#check-pause-coverage) before treating one recommendation as relevant to another start.
+
+### Store or remove a draft
+
+| When applying to Homebridge | Effect after Save |
+| --- | --- |
+| **Store this draft with the plugin** | Save one selected plan, time zone and rain rules, replacing any earlier draft. |
+| **Do not store a draft** | Save other settings without adding a draft. |
+| **Keep the stored draft unchanged** | Keep the existing draft while saving other settings. |
+| **Remove the stored draft** | Remove the active configuration’s draft. Downloads and backups remain separate. |
+
+Resolve unsaved edits or pending file reads first. With a linked timer, use **Apply to Homebridge**. Without one, use **Apply draft only** or **Apply draft removal**. Save in the host and reopen to check. Treat draft and comparison files as private.
+
+## Enable manual watering
+
+**This permission allows real water to flow.** Begin with a verified status-only setup and [two reliable Home visits](INSTALL.md#check-the-home-tile-after-an-update). Stay beside the idle valve with a working local shutoff. Disable competing automations.
+
+1. Select **Allow manual watering**. For a first trial, leave **Maximum per run** at five minutes and **Default duration** at one minute. The maximum limits future starts. Restarting the bridge restores the saved default.
+2. Confirm the intended timer and permission after setting the times. Review the preview above **Apply to Homebridge**. Reconfirm whenever saving with manual access, including draft edits. Limits over five minutes need an additional experimental-use confirmation.
+3. Apply, save, restart as prompted and wait for fresh status. In Home, check **Enable Zone** separately. Select a one-minute **Default Run Time**, reopen it and verify the value before tapping **On** once.
+4. Verify actual flow and automatic shutoff. If testing early Stop, use **Off** on a separate supervised manual run. If a command times out, check the water immediately. **Never repeat an uncertain Start.** Use the local shutoff if flow continues.
+
+![Sample manual access settings before confirming the intended timer](images/manual-control.png)
+
+**Enable Zone** gates new manual starts. Switching it off does not end a run or suspend a program. With manual permission, Garden still accepts Stop for a recognized manual run while the zone is disabled. Some clients hide disabled controls.
+
+### Return to status only
+
+Verify the water has stopped first. Leave status refresh checked and clear **Allow manual watering**. Check **Status only**, apply, save and restart as prompted. Verify the saved setting. This removes both Start and Stop. No configuration change closes an open valve.

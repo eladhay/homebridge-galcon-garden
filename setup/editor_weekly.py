@@ -1,0 +1,259 @@
+"""One private UI request for a program estimate, idle check or countdown.
+
+The UI server checks the saved link and access mode before launching this
+helper. Only the stored program view also accepts a link with manual control.
+The three *-status estimates request status once before reading
+the program. Matching samples can still be stale. --time-idle and --countdown
+request status once and never read a program. Fail without output.
+"""
+import os
+from pathlib import Path
+import re
+import select
+import struct
+import sys
+import time
+
+
+# The two allowed address types have the same length. Matching the wire
+# format also rejects alternate encodings, duplicate keys and extra input.
+REQUEST = re.compile(rb'{"address":"((?:[0-9A-F]{2}:){5}[0-9A-F]{2})","addressType":"(public|random)"}\n')
+SIZE = len(b'{"address":"00:00:00:00:00:00","addressType":"public"}\n')
+SETTLE_SECONDS = 1.2  # Same interval as transport.Timer.sample.
+ESTIMATES = {
+    '--estimate': {},
+    '--cycle-days': dict(cycle_days=True),
+    '--weekly-status': dict(request_status=True),
+    '--cycle-days-status': dict(cycle_days=True, request_status=True),
+    '--program-status': dict(stored=True, request_status=True),
+}
+PROGRAM_REPORT = dict(verified=False, layout=True, step='program', reads=2, matches=4, chars=10)
+
+
+def ordinary_account():
+    # Linux lists real, effective, saved and filesystem IDs in this order.
+    # CapBnd limits future capabilities and does not itself grant any.
+    uid, gid = os.getuid(), os.getgid()
+    if not uid or not gid or 0 in os.getgroups():
+        return False
+    required = {b'Uid': [str(uid).encode()]*4, b'Gid': [str(gid).encode()]*4}
+    caps = {b'CapInh', b'CapPrm', b'CapEff', b'CapAmb'}
+    seen = set()
+    for row in Path('/proc/self/status').read_bytes().splitlines():
+        key, _, value = row.partition(b':')
+        if key in required:
+            if value.split() != required[key]:
+                return False
+        elif key in caps:
+            if not re.fullmatch(rb'0+', value.strip()):
+                return False
+        else:
+            continue
+        if key in seen:
+            return False
+        seen.add(key)
+    return seen == set(required) | caps
+
+
+def binding(weekly, data):
+    match = REQUEST.fullmatch(data)
+    weekly.require(match is not None)
+    address, kind = (field.decode('ascii') for field in match.groups())
+    octets = bytes.fromhex(address.replace(':', ''))
+    weekly.require(weekly.stable_address(octets, kind))
+    return octets[::-1] + bytes([1 if kind == 'public' else 2])
+
+
+def client_guard(weekly, fd):
+    client = select.poll()
+    client.register(fd, select.POLLOUT)
+
+    def check_client(link=None):
+        # A closed pipe may report both writable and an error.
+        weekly.require(client.poll(0) == [(fd, select.POLLOUT)])
+        if link is not None:
+            # Polling can yield. Keep worker priority and the original cutoff.
+            weekly.check_reader(link.reader, link.worker)
+            weekly.require(time.monotonic() < link.until)
+
+    check_client()
+    return check_client
+
+
+def estimate(weekly, data, fd, *, cycle_days=False, request_status=False, stored=False):
+    if stored:
+        weekly.require(request_status is True and cycle_days is False)
+    peer = binding(weekly, data)
+    refresh = weekly.refresh_once if request_status else None
+    if request_status:
+        weekly.require(callable(refresh))  # None would select the passive reader.
+        check_client = client_guard(weekly, fd)
+
+        class RequestedLink(weekly.ProgramLink):
+            def arm(self):
+                # Check after socket setup, immediately before the operation.
+                super().arm()
+                check_client(self)
+
+            def recv(self, size):
+                reply = super().recv(size)
+                check_client(self)
+                return reply
+
+    # The weekly module added the installed diagnostics directory.
+    if stored:
+        from read_status import read_stored_program
+    elif cycle_days:
+        from read_status import read_cycle_days
+    with weekly.channel(peer) as link:
+        if request_status:
+            link = RequestedLink(link.link, link.worker, link.reader)
+        if stored:
+            result = read_stored_program(link, day_bits=tuple(range(7)), before_status=refresh)
+        elif cycle_days:
+            result = read_cycle_days(link, before_status=refresh, details=True)
+        else:
+            result = weekly.read_weekly(link, day_bits=tuple(range(7)), before_status=refresh)
+    if request_status:
+        check_client()
+
+    # Keep arbitrary peer data out of stdout even if the reader changes.
+    weekly.require(type(result) is dict)
+    if stored:
+        cycle_days = 'cycle_settings' in result
+    fields = {'cycle_days', 'cycle_settings'} if cycle_days else {'program'}
+    weekly.require(result.keys() == PROGRAM_REPORT.keys() | fields and
+                   all(type(result[k]) is type(v) and result[k] == v for k, v in PROGRAM_REPORT.items()))
+    if cycle_days:
+        count = result['cycle_days']
+        settings = result['cycle_settings']
+        weekly.require(type(settings) is dict and settings.keys() == {'days', 'delay', 'at', 'minutes'})
+        delay, at, minutes = settings['delay'], settings['at'], settings['minutes']
+        weekly.require(type(count) is int and type(settings['days']) is int and count == settings['days']
+                       and type(delay) is int and (delay, count) in ((0, 3), (1, 3), (1, 4), (1, 6))
+                       and type(at) is str and re.fullmatch(r'(?:0[1-9]|1[0-9]|2[0-3]):00', at)
+                       and type(minutes) is int and 1 <= minutes <= 59)
+        return (f'Garden Cyclic estimate | {count} days | Delay {delay} | {at} | {minutes} min\n'
+                .encode('ascii'))
+    program = result['program']
+    weekly.require(type(program) is dict and program.keys() == {'mode', 'days', 'starts', 'minutes'})
+    days, starts, minutes = program['days'], program['starts'], program['minutes']
+    weekly.require(type(program['mode']) is str and program['mode'] == 'weekly' and
+                   type(minutes) is int and 1 <= minutes <= 59 and
+                   type(days) is list and days and days == sorted(set(days)) and
+                   all(type(day) is int and 0 <= day < 7 for day in days) and
+                   type(starts) is list and len(starts) == 4)
+    (row, at), = [(n, value) for n, value in enumerate(starts, 1) if value is not None]
+    weekly.require(type(at) is str and re.fullmatch(r'(?:[01][0-9]|2[0-3]):[0-5][0-9]', at))
+    names = ' '.join(weekly.WEEK[day] for day in days)
+    return f'Garden Weekly estimate | {names} | Start {row} | {at} | {minutes} min\n'.encode('ascii')
+
+
+def countdown_line(weekly, timer):
+    # The worker's decoder is for control decisions. Read the status bytes
+    # separately so the unclassified tag stays outside that decision path.
+    timer.put(timer.session, weekly.transport.REFRESH)
+    link = timer.link
+    link.settle(SETTLE_SECONDS)
+    raw = weekly.transport.att(link, struct.pack('<BH', 10, timer.status), link.cutoff)
+    weekly.require(type(raw) is bytes and len(raw) == 7)
+    state, tag, hours, minutes, seconds, _, tail = raw
+    weekly.require(state == 89 and tag in (0, 1) and tail == 0)
+    weekly.require(hours < 24 and minutes < 60 and seconds < 60)
+    remaining = hours*3600 + minutes*60 + seconds
+    weekly.require(1 <= remaining <= 10800)
+    weekly.transport.timely(link.cutoff)
+    # Neither tag proves flow or identifies a schedule.
+    label = 'manual' if tag == 1 else 'unclassified'
+    return f'Garden countdown | {label} | {remaining}\n'.encode('ascii')
+
+
+def status_check(weekly, data, fd, *, countdown):
+    peer = binding(weekly, data)
+    check_client = client_guard(weekly, fd)
+
+    class StatusLink(weekly.ProgramLink):
+        # The worker normally relies on its parent for the sample deadline.
+        # Keep that ceiling and a single cutoff for the refresh and its ACK.
+        sample_by = settled = None
+
+        def arm(self):
+            self.until = min(self.until, self.cutoff)
+            super().arm()
+            check_client(self)
+            now = time.monotonic()
+            weekly.require(now < self.until and (self.settled is None or now >= self.settled))
+
+        def recv(self, size):
+            reply = super().recv(size)
+            now = time.monotonic()
+            weekly.require(type(reply) is bytes and self.received_at <= now < self.until)
+            if self.sample_by is not None and self.settled is None:
+                # Timer.put validates the ACK before either settling wait.
+                self.settled = self.received_at + SETTLE_SECONDS
+                self.cutoff = min(self.sample_by, self.settled + 2.5)
+                check_client()
+            return reply
+
+    began = time.monotonic()
+    with weekly.channel(peer, report_connect_loss=not countdown) as channel:
+        connected = time.monotonic()
+        weekly.require(0 <= connected - began < 15)
+        link = StatusLink(channel.link, channel.worker, channel.reader)
+        link.cutoff = connected + 17
+        timer = weekly.transport.Timer(link, False)
+        ready = time.monotonic()
+        weekly.require(connected <= ready < link.cutoff)
+        link.sample_by = ready + 5.3
+        link.cutoff = ready + 2.2
+        if countdown:
+            line = countdown_line(weekly, timer)
+        else:
+            result = timer.sample()
+            weekly.require(result == {'mode': 'idle', 'seconds': 0} and type(result['seconds']) is int)
+            line = b'Garden idle verified\n'
+        received = link.received_at
+        weekly.require(link.settled <= received < link.cutoff)
+    check_client()
+    now = time.monotonic()
+    weekly.require(0 <= now - received < 3 and now < link.sample_by)
+    return line
+
+
+def main(args):
+    try:
+        flag, = args
+        if ((flag not in ESTIMATES and flag not in ('--time-idle', '--countdown')) or
+                sys.platform != 'linux' or sys.version_info < (3, 8) or
+                not sys.flags.isolated or not sys.flags.no_site or sys.stdin.isatty() or
+                sys.stdout.isatty() or not ordinary_account()):
+            return 1
+        data = sys.stdin.buffer.read(SIZE)
+        if len(data) != SIZE or sys.stdin.buffer.read(1) != b'':
+            return 1
+        if __name__ == '__main__':
+            sys.path.append(str(Path(__file__).resolve().parent))
+        import weekly
+        fd = sys.stdout.fileno()
+        try:
+            if flag in ESTIMATES:
+                line = estimate(weekly, data, fd, **ESTIMATES[flag])
+            else:
+                line = status_check(weekly, data, fd, countdown=flag == '--countdown')
+        except weekly.ReaderBusy:
+            return 75  # temporary conflict, no output or retry
+        except weekly.ConnectionAttemptLost:
+            return 76 if flag == '--time-idle' else 1
+        # One short pipe write after closing the channel. No buffered text
+        # or diagnostics to flush if the UI already closed its end.
+        if os.write(fd, line) != len(line):
+            return 1
+        return 0
+    except (Exception, KeyboardInterrupt):
+        # Errors can contain the peer address or transport details.
+        return 1
+
+
+if __name__ == '__main__':
+    sys.dont_write_bytecode = True
+    sys.exit(main(sys.argv[1:]))
