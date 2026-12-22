@@ -7,11 +7,11 @@ import unittest
 from unittest.mock import patch
 
 if __package__:
-    from .rain_following import compare_following
+    from .rain_following import compare_following, compare_near_expiry
     from .test_weekly_timing import log, receipt, row
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parent))
-    from rain_following import compare_following
+    from rain_following import compare_following, compare_near_expiry
     from test_weekly_timing import log, receipt, row
 
 
@@ -158,6 +158,83 @@ class FollowingRun(unittest.TestCase):
                      row(1, start=START, end=1000)):
             with self.assertRaises(ValueError):
                 check(raw=log(edit, start=START))
+
+
+class NearExpiry(unittest.TestCase):
+    def setUp(self):
+        scope = window()
+        self.end = scope['until']
+        self.observed = dict(scope=scope, heldFrom=self.end-60_000, heldThrough=self.end-59_950,
+                             unheldFrom=self.end, unheldThrough=scope['releasedBy'])
+
+    def compare(self, observations, *, raw=None, after=None):
+        raw = log(start=START) if raw is None else raw
+        return compare_near_expiry(observations, raw, receipt(raw), before=pair(),
+                                   after=pair() if after is None else after)
+
+    def test_near_expiry_is_separate_from_the_original_comparison(self):
+        saved = deepcopy(self.observed)
+        with patch('socket.socket', side_effect=AssertionError), \
+                patch('time.time', side_effect=AssertionError), \
+                patch('time.monotonic', side_effect=AssertionError):
+            result = self.compare(self.observed)
+        self.assertEqual(result.readings, 'held-then-unheld-near-expiry')
+        self.assertEqual(result.following, check())
+        self.assertEqual(saved, self.observed)
+        with self.assertRaises(ValueError):
+            check(self.observed)
+        with self.assertRaises(ValueError):
+            self.compare(saved['scope'])
+
+    def test_revalidate_each_bound_and_its_relation_to_the_release(self):
+        at = self.end
+        for edits in [dict(heldFrom=at-60_001), dict(heldFrom=at-59_949),
+                      dict(heldFrom=at-10, heldThrough=at), dict(unheldFrom=at-1),
+                      dict(unheldFrom=at+51), dict(unheldThrough=at+49),
+                      dict(heldThrough=at-58_500), dict(scope=None), dict(extra=True)]:
+            with self.subTest(edits=edits), self.assertRaises(ValueError):
+                self.compare(dict(self.observed, **edits))
+        for key in self.observed:
+            with self.assertRaises(ValueError):
+                self.compare({k: v for k, v in self.observed.items() if k != key})
+            if key != 'scope':
+                for bad in (True, 1.0*self.observed[key], None, 'unknown'):
+                    with self.assertRaises(ValueError):
+                        self.compare(dict(self.observed, **{key: bad}))
+        for start, end in [(0, 1499), (58_500, 59_999), (0, 1500), (59_950, 60_000),
+                           (72_000_000, 72_000_050)]:
+            scope = dict(window(), releasedBy=at+end)
+            item = dict(self.observed, scope=scope, unheldFrom=at+start, unheldThrough=at+end)
+            if end < 60_000 and end-start < 1500:
+                self.assertEqual(self.compare(item).following.points, 3)
+            else:
+                self.assertEqual(check(scope).result, 'timing-consistent')
+                with self.assertRaises(ValueError):
+                    self.compare(item)
+
+    def test_boundaries_cannot_replace_the_weekly_program_and_complete_trace(self):
+        for key, value in [('target', self.end), ('following', START*1000 + DAY),
+                           ('releasedBy', self.end + 49), ('until', self.end + 60000)]:
+            scope = dict(window(), **{key: value})
+            with self.assertRaises(ValueError):
+                self.compare(dict(self.observed, scope=scope))
+        with self.assertRaises(ValueError):
+            self.compare(self.observed, after=pair(FRAME[:-1] + bytes([1])))
+        with self.assertRaises(ValueError):
+            self.compare(self.observed, raw=log(dict(row(2, start=START), tag=[89, 1]), start=START))
+
+    def test_a_held_request_must_stay_on_one_side_of_the_run_end(self):
+        scope = window()
+        finish = scope['target'] + 900_000
+        # A preset can expire between minute marks.
+        scope.update(until=finish+1000, releasedBy=finish+1050)
+        sample = dict(scope=scope, heldFrom=finish-50, heldThrough=finish,
+                      unheldFrom=finish+1000, unheldThrough=finish+1050)
+        with self.assertRaises(ValueError):
+            self.compare(sample)
+        self.assertEqual(self.compare(dict(sample, heldThrough=finish-1)).following.points, 3)
+        later = dict(sample, heldFrom=finish, heldThrough=finish+50)
+        self.assertEqual(self.compare(later).following.points, 3)
 
 
 if __name__ == '__main__':

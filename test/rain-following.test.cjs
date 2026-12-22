@@ -41,11 +41,10 @@ async function trial(t,{program=weekly,until=target+hour,next=following}={}){
   const reservation=review.reserve(report,draft,[target],{...base,...now,status,next:target,following:next,
     window:{from,until,preservesProgram:true,suppressesStarts:true,resumesOffline:true,cancellable:true}})
   assert.equal(reservation.decision,'reserved')
-  function observe(at,lead=0){
-    now=stamp(at+50,lead)
-    const held=at<until
+  function observe(at,lead=0,{delay=50,held=at<until,change={},receiptLead=lead}={}){
+    now=stamp(at+delay,receiptLead)
     return review.observe({...base,...stamp(at,lead),status:{...status,rainHold:held},
-      until:held?until:null,next})
+      until:held?until:null,next,...change})
   }
   function release(lead){
     assert.deepEqual(observe(from+minute),{decision:'held',observed:0})
@@ -108,4 +107,140 @@ test('Cyclic, multiple starts and other durations have no comparison on the five
     const result=release()
     assert.equal(review.following(result,review.binding).decision,'blocked')
   }
+})
+
+// The stricter comparison needs one more held reading after the run has
+// already been sampled. The original point observations must stay usable.
+const expiry=target+hour
+async function sampled(t,{until=expiry,inside=target+minute,lead=0}={}){
+  const run=await trial(t,{until})
+  assert.deepEqual(run.observe(from+minute),{decision:'held',observed:0})
+  assert.deepEqual(run.observe(inside,lead),{decision:'held',observed:1})
+  return run
+}
+
+test('a separate handoff bounds both readings and checks the same following trace',async t=>{
+  const {review,observe}=await sampled(t)
+  // The faster monotonic reading leads by 300 ms, then the wall clock catches up.
+  assert.deepEqual(observe(expiry-minute,300),{decision:'held',observed:1})
+  const result=observe(expiry+300)
+  assert.deepEqual(result,{decision:'unheld',observed:1})
+  const pair=review.nearExpiry(result,review.binding)
+  assert.deepEqual(pair,{heldFrom:expiry-minute,heldThrough:expiry-minute+350,
+    unheldFrom:expiry,unheldThrough:expiry+350,
+    scope:{program:weekly,target,until:expiry,releasedBy:expiry+350,following}})
+  for(const item of [pair,pair.scope,pair.scope.program,pair.scope.program.plan.starts])
+    assert.ok(Object.isFrozen(item))
+  for(const take of [review.nearExpiry,review.following])
+    assert.deepEqual(take(result,review.binding),{decision:'blocked',reason:'release'})
+  const checked=execFileSync(process.env.PYTHON||'python3',['-ISB','-c',`
+import sys, json
+sys.path.insert(0, 'diagnostics')
+from rain_following import compare_near_expiry
+from test_rain_following import START, pair, log, receipt
+raw = log(start=START)
+result = compare_near_expiry(json.load(sys.stdin), raw, receipt(raw), before=pair(), after=pair())
+print(json.dumps([result.readings, result.following._asdict()]))
+`],{input:JSON.stringify(pair),cwd:join(__dirname,'..'),encoding:'utf8',timeout:10000})
+  assert.deepEqual(JSON.parse(checked),['held-then-unheld-near-expiry',
+    {result:'timing-consistent',points:3,end_spread:0,difference:0}])
+})
+
+test('the last held and first unheld requests must fit wholly in their respective minutes',async t=>{
+  for(const [heldAt,unheldAt,reason,priorLead=0,lateLead=0] of [
+    [null,1,'missing-held'],
+    [-minute-1,1,'held-window'],
+    [-minute+299,1000,'held-window',300], // earliest falls outside by 1 ms
+    [-minute,minute-50,'unheld-window'],
+    [-minute,minute-51,'unheld-window',0,1], // latest reaches the next minute
+    [-minute,20*hour,'unheld-window'],
+    [-minute+1450,2000,'uncertainty',1450], // each clock saw 50 ms, the bounds span 1500
+    [-minute,1000,'uncertainty',0,1450],
+  ]){
+    const {review,observe}=await sampled(t,{lead:priorLead})
+    if(heldAt!==null)assert.equal(observe(expiry+heldAt).decision,'held')
+    const result=observe(expiry+unheldAt,lateLead)
+    assert.equal(result.decision,'unheld')
+    assert.deepEqual(review.nearExpiry(result,review.binding),{decision:'blocked',reason})
+    assert.equal(review.following(result,review.binding).decision,'blocked')
+  }
+  const {review,observe}=await sampled(t)
+  assert.equal(observe(expiry-minute-1).decision,'held')
+  assert.equal(observe(expiry-51).decision,'held')
+  const pair=review.nearExpiry(observe(expiry+minute-51),review.binding)
+  assert.equal(pair.heldThrough,expiry-1)
+  assert.equal(pair.unheldThrough,expiry+minute-1)
+})
+
+test('a single in-run sample cannot double as the extra held reading',async t=>{
+  const until=target+15*minute
+  const {review,observe}=await sampled(t,{until,inside:until-500})
+  const result=observe(until)
+  assert.equal(result.decision,'unheld')
+  assert.deepEqual(review.nearExpiry(result,review.binding),{decision:'blocked',reason:'missing-held'})
+})
+
+test('loss, cancellation, changed evidence and ambiguous boundaries cannot be repaired by a later reading',async t=>{
+  for(const [offset,lead,options,reason] of [
+    [-50,0,{},'boundary'],[-51,1,{},'boundary'],
+    [-3000,0,{delay:1500},'stale'],[0,0,{delay:1500},'stale'],
+    [-3000,0,{held:false},'evidence'],[0,0,{held:true},'evidence'],
+    [-3000,0,{change:{binding:Symbol()}},'evidence'],
+    [0,0,{change:{next:following+minute}},'evidence'],
+    [0,0,{change:{program:{...weekly,minutes:14}}},'evidence']
+  ]){
+    const {review,observe}=await sampled(t)
+    assert.equal(observe(expiry-minute).decision,'held')
+    assert.deepEqual(observe(expiry+offset,lead,options),{decision:'blocked',reason})
+    const later=observe(expiry+5000)
+    assert.equal(later.decision,'blocked')
+    assert.equal(review.nearExpiry(later,review.binding).decision,'blocked')
+  }
+})
+
+test('only one comparison may consume the exact terminal result, even after a refused attempt',async t=>{
+  for(const condition of ['copy','binding','cancel','extra','ordinary']){
+    const {review,observe}=await sampled(t)
+    assert.equal(observe(expiry-5000).decision,'held')
+    const result=observe(expiry)
+    if(condition==='cancel')review.cancel()
+    if(condition==='extra')assert.equal(observe(expiry+500).decision,'blocked')
+    if(condition==='ordinary')assert.equal(review.following(result,review.binding).releasedBy,expiry+50)
+    const supplied=condition==='copy'?{...result}:result
+    const binding=condition==='binding'?Symbol():review.binding
+    assert.deepEqual(review.nearExpiry(supplied,binding),{decision:'blocked',reason:'release'})
+    assert.equal(review.nearExpiry(result,review.binding).decision,'blocked')
+    assert.equal(review.following(result,review.binding).decision,'blocked')
+  }
+  // An uncertain expiry still permits the original, explicitly weaker timing comparison.
+  const {review,observe}=await sampled(t)
+  const result=observe(expiry+20*hour)
+  assert.equal(review.following(result,review.binding).releasedBy,expiry+20*hour+50)
+})
+
+test('the last clock offset can move an earlier request across a boundary',async t=>{
+  for(const [heldAt,unheldAt,lead,receiptLead=lead,inside=target+minute] of [
+    [-500,1500,-1000], // final wall reading puts the held receipt past expiry
+    [-51,10,-1], // latest possible held receipt reaches expiry exactly
+    [-minute,10,1], // earliest possible held request precedes its minute
+    [-500,0,0,1], // final receipt puts its own request before expiry
+    [-5000,100,1,1,target], // sole in-run reading could predate the start
+    [-5000,100,-1,-1,target+15*minute-51] // or cross its end
+  ]){
+    const {review,observe}=await sampled(t,{inside})
+    assert.equal(observe(expiry+heldAt).decision,'held')
+    const result=observe(expiry+unheldAt,lead,{receiptLead})
+    assert.equal(result.decision,'unheld')
+    assert.equal(review.nearExpiry(result,review.binding).decision,'blocked')
+    assert.equal(review.following(result,review.binding).decision,'blocked')
+  }
+})
+
+test('clock uncertainty widens both requests even when both still fit',async t=>{
+  const {review,observe}=await sampled(t)
+  assert.equal(observe(expiry-500).decision,'held')
+  const result=observe(expiry+500,-100,{receiptLead:200})
+  const pair=review.nearExpiry(result,review.binding)
+  assert.deepEqual([pair.heldFrom,pair.heldThrough,pair.unheldFrom,pair.unheldThrough],
+    [expiry-700,expiry-350,expiry+200,expiry+850])
 })

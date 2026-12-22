@@ -18,6 +18,14 @@ For supported software ranges, see the [package engines](../package.json). A com
 
 **No Response remains an open issue.** A timer can report idle to the bridge while a paired client still shows a warning. Conversely, Home can show a cached **Off** while the bridge reconnects. Opening details can result in another read.
 
+### When a controller misses an update
+
+A controller can stop listening while HomeKit is waiting to send a batch of updates. If another listener stays connected, Garden can detect the gap on the original connection. When that reader returns, Garden checks for a fresh idle reading from the same Bluetooth worker. It can then send just the missed fields once. The opportunity expires after 15 seconds and uses the next scheduled reading. A newer read or a tap takes priority.
+
+In a test with the Homebridge library and a simulated timer, the first reply arrived after 9.4 seconds. The returning reader missed all three activity fields on the previous build. The updated build delivered all three on the next verified idle reading. The other reader received no duplicates. This test leaves the Mac display and visits that send no request unverified.
+
+### Check a real visit
+
 Check each stage separately.
 
 1. **First reply.** Did a valid reading arrive within the plugin’s 8,750 ms Home display budget? Setup and diagnostic checks can wait longer.

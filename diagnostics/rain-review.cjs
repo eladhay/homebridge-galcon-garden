@@ -38,7 +38,11 @@ function observePeriod(binding,{mode,zone,minutes,plan},summary,anchor,onRelease
   const {targets,until,following}=summary
   const program={mode,zone,minutes,plan}
   const duration=minutes*60000
-  let previous=anchor
+  // For the single-run study, remember the first and last elapsed marks
+  // in each period. A later clock shift can widen an earlier request.
+  const edges=[summary.from,targets[0],targets[0]+duration,until]
+  const periods=[]
+  let previous=anchor, extraHeld
   let before=false, observed=0
 
   return function compare(reading,receipt) {
@@ -63,9 +67,24 @@ function observePeriod(binding,{mode,zone,minutes,plan},summary,anchor,onRelease
       if ((began<start&&latest>=start)||(began<start+duration&&latest>=start+duration))
         return blocked('boundary')
     }
+    // Keep an additional observation only after every run has its sample.
+    // The final sample itself cannot also supply the stricter expiry check.
+    if (held && targets.length===1) {
+      const i=began<edges[1]?0:began<edges[2]?1:2
+      periods[i]??={start:tick}
+      periods[i].end=receipt.tick
+      if (observed===1) extraHeld={start:tick,end:receipt.tick}
+    }
     if (observed<targets.length && began>=targets[observed]) observed++
     const result=freeze({decision:held?'held':'unheld',observed})
-    if (!held) onRelease(result,latest)
+    if (!held) {
+      // Use both extremes through the final receipt, rounding outwards.
+      const from=t=>previous.earliest-Math.ceil(previous.tick-t)
+      const through=t=>latest-Math.floor(previous.tick-t)
+      const ambiguous=periods.some(({start,end},i)=>from(start)<edges[i] || through(end)>=edges[i+1])
+      const pair=extraHeld && {began:from(extraHeld.start),latest:through(extraHeld.end)}
+      onRelease({result,latest,began:from(tick),extraHeld:pair,ambiguous})
+    }
     return result
   }
 }
@@ -163,9 +182,7 @@ function prepareRainReview({root,key,clock,get,draft,latitude,longitude,from,hou
       const approval={enabled:true,binding,draft,from,until,...endpoint,targets:approvedStarts}
       const result=history.reserve({draft,approval,native,forecast})
       if (result.decision==='reserved' && state==='spending')
-        compare=observePeriod(binding,program,summary,last,(result,latest)=>{
-          release={result,latest}
-        })
+        compare=observePeriod(binding,program,summary,last,reading=>{release=reading})
       return result
     } finally { state='closed' }
   }
@@ -197,16 +214,31 @@ function prepareRainReview({root,key,clock,get,draft,latitude,longitude,from,hou
   // One in-memory handoff to rain_following.py. A reservation or a copy of
   // an 'unheld' result cannot reconstruct an expired review. The trusted
   // collector independently attributes the following trace to this binding.
-  function following(seen,source) {
+  function takeFollowing(seen,source,near) {
     const accepted=release
     release=undefined
     if (!accepted||seen!==accepted.result||source!==binding) return blocked('release')
     const {mode,zone,minutes,plan}=program
     if (mode!=='weekly'||minutes!==15||plan.starts.filter(t=>t!==null).length!==1||
         summary.targets.length!==1) return blocked('unsupported')
-    return snapshotEvidence({program:{mode,zone,minutes,plan},target:summary.targets[0],
-      until:summary.until,releasedBy:accepted.latest,following:summary.following})
+    const scope={program:{mode,zone,minutes,plan},target:summary.targets[0],
+      until:summary.until,releasedBy:accepted.latest,following:summary.following}
+    if (!near) return snapshotEvidence(scope)
+
+    // Study tolerances only. Include the clock uncertainty for each complete
+    // request. The ordinary handoff still accepts more widely spaced readings.
+    if (!accepted.extraHeld) return blocked('missing-held')
+    const {began:heldFrom,latest:heldThrough}=accepted.extraHeld
+    const {began:unheldFrom,latest:unheldThrough}=accepted
+    if (heldThrough-heldFrom>=1500 || unheldThrough-unheldFrom>=1500)
+      return blocked('uncertainty')
+    if (unheldFrom<scope.until || unheldThrough>=scope.until+60000) return blocked('unheld-window')
+    if (heldFrom<scope.until-60000 || heldThrough>=scope.until) return blocked('held-window')
+    if (accepted.ambiguous) return blocked('boundary')
+    return snapshotEvidence({scope,heldFrom,heldThrough,unheldFrom,unheldThrough})
   }
-  return freeze({binding,summary,request,reserve,observe,following,cancel})
+  const following=(seen,source)=>takeFollowing(seen,source,false)
+  const nearExpiry=(seen,source)=>takeFollowing(seen,source,true)
+  return freeze({binding,summary,request,reserve,observe,following,nearExpiry,cancel})
 }
 module.exports={prepareRainReview}

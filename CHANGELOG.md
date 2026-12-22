@@ -13,6 +13,11 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 - Optional rain advice with hourly totals, forecast age checks and a preview of affected starts.
 - A linked author badge and optional support links.
 
+### Recovery and verification
+
+- If a Home reader briefly stops listening while HomeKit sends a late reply, Garden can send the missed fields once on the next scheduled idle reading. This requires the same connection and a fresh response. It adds no Bluetooth requests.
+- Developer checks can now compare simulated hold readings on both sides of a proposed rain pause end. They reject readings that may cross the boundary when clocks disagree.
+
 ### Known limits
 
 Apple Home can remain unavailable after a successful Bluetooth reading. A timer report cannot verify physical flow. Program estimates may be stale, and drafts cannot change the timer’s schedule. Rain decisions are advisory.

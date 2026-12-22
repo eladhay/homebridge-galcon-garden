@@ -265,14 +265,14 @@ function bind(api, accessory, io, preferences, clock, log) {
   // value, keep a socket open or initiate radio work for a listener.
   const delayed=new Set()
   const MAX_RETURN_MS=15000
-  function deferIdle(key,visit,{connection,aid,iid}) {
+  function deferIdle(key,visit,{connection,aid,iid},at=valve.clock()) {
     if (!io.child || typeof io.child!=='object' || io.ready!==true || io.sampledWorker!==true ||
         !Number.isFinite(io.holdUntil) || !valve.watcher) return
     let row=[...delayed].find(entry=>entry.socket.deref()===connection)
     if (!row) {
       if (delayed.size>=4) return
       row={socket:new WeakRef(connection),worker:new WeakRef(io.child),
-        hold:io.holdUntil,at:valve.clock(),keys:new Map()}
+        hold:io.holdUntil,at,keys:new Map()}
       delayed.add(row)
     }
     row.keys.set(key,{id:visit.id,aid,iid})
@@ -378,7 +378,9 @@ function bind(api, accessory, io, preferences, clock, log) {
       // reader listening now, require an observed absence on both sides
       // of the usual 250 ms delay. A quick return can get the first event.
       const batchUntil=subscribed ? performance.now()+250 : 0
-      waiting.get(connection).set(key,{aid,iid,offer:offered.get(key),worker:io.child,batchUntil,stop:!!prior})
+      const initial=idle && subscribed && valve.watcher ?
+        {id:visit.id,at:valve.clock(),hold:io.holdUntil} : undefined
+      waiting.get(connection).set(key,{aid,iid,offer:offered.get(key),worker:io.child,batchUntil,stop:!!prior,initial})
       if (!retryCheck) {
         rounds=12
         retryCheck=setTimeout(checkListener,150).unref()
@@ -413,7 +415,15 @@ function bind(api, accessory, io, preferences, clock, log) {
             if (subscribed===false) {
               if (!batchUntil) continue
               if (performance.now()<batchUntil) entry.sawGap=true
-              else if (entry.sawGap) entry.batchUntil=0
+              else if (entry.sawGap) {
+                entry.batchUntil=0
+                // The reader was present at publication, then absent on both
+                // sides of the drain. Let it use the same scheduled refresh
+                // as a reader absent from the start, with the original clock.
+                const initial=entry.initial
+                if (initial && initial.hold===io.holdUntil && sample.mode==='idle')
+                  deferIdle(key,initial,{connection,aid,iid},initial.at)
+              }
               if (entry.sawGap) continue
             }
             if (subscribed===true && listening.has(key) && !batchUntil) {

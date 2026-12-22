@@ -9,16 +9,17 @@ operation or water flow. No result grants control or schedules anything.
 from datetime import datetime
 import json
 import re
+from typing import NamedTuple
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 if __package__:
     from .calendar_reader import weekly_estimate
-    from .program_window import compare_window
+    from .program_window import Evidence, compare_window
     from .schedule_evidence import _pair
     from .weekly_timing import analyze
 else:
     from calendar_reader import weekly_estimate
-    from program_window import compare_window
+    from program_window import Evidence, compare_window
     from schedule_evidence import _pair
     from weekly_timing import analyze
 
@@ -90,3 +91,38 @@ def compare_following(scope, raw, receipt, *, before, after):
     result = compare_window(start, 900, samples)
     _require(result.result == 'timing-consistent')
     return result
+
+
+class NearExpiry(NamedTuple):
+    readings: str
+    following: Evidence
+
+
+def compare_near_expiry(observed, raw, receipt, *, before, after):
+    """Check a trusted nearExpiry() handoff and the following Weekly trace.
+
+    The one-minute windows are study criteria. Only the two point observations
+    are described. They cannot determine when or why the hold ended.
+    """
+    fields = ('heldFrom', 'heldThrough', 'unheldFrom', 'unheldThrough')
+    if type(observed) is not dict or set(observed) != {'scope', *fields}:
+        raise ValueError('Missing near-expiry readings')
+    scope = observed['scope']
+    if (type(scope) is not dict or type(scope.get('until')) is not int
+            or type(scope.get('target')) is not int):
+        raise ValueError('Missing run or expiry')
+    until = scope['until']
+    if not all(type(observed[k]) is int for k in fields):
+        raise ValueError('Invalid observation times')
+    first, held, second, unheld = (observed[k] for k in fields)
+    if not (until - 60_000 <= first <= held < until <= second <= unheld < until + 60_000
+            and unheld == scope.get('releasedBy')):
+        raise ValueError('Readings outside the expiry window')
+    if held - first >= 1500 or unheld - second >= 1500:
+        raise ValueError('Uncertain observation times')
+    # A preset can end less than one minute after the 15-minute Weekly run.
+    # Reject a held reading across its end, just as the original review does.
+    if first < scope['target'] + 900_000 <= held:
+        raise ValueError('Held reading crossed the end of the run')
+    following = compare_following(scope, raw, receipt, before=before, after=after)
+    return NearExpiry('held-then-unheld-near-expiry', following)

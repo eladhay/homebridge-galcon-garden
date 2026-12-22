@@ -4054,7 +4054,8 @@ async function idleMonitorGap(mode) {
     x.io.child={}
     x.io.sampledWorker=true
     if(resident)await listen(1,all)
-    if(mode==='listening')await listen(0,pick)
+    const gap=mode.startsWith('batch-')
+    if(mode==='listening'||gap)await listen(0,pick)
     const first=get(0,pick)
     const other=two && get(2,all)
     await tick()
@@ -4066,13 +4067,19 @@ async function idleMonitorGap(mode) {
     if(other)assert.deepEqual((await other).map(c=>c.status),all.map(()=>failure))
     await tick();await tick()
     assert.equal(x.reads(),2)
-    const early=mode==='early'||mode==='short'
+    const early=mode==='early'||mode==='short'||mode==='batch-quick'
+    if(gap){
+      advance(x,mode==='batch-unseen'?226:190)
+      await listen(0,mode==='batch-one'?['InUse']:pick,false)
+    }
     advance(x,250)
     flush()
+    if(gap)assert.deepEqual(clients[0].sort(),mode==='batch-one'?events(['Active','RemainingDuration']):[])
     if(resident)assert.deepEqual(clients[1].sort(),events(all),mode)
     if(mode==='listening')assert.deepEqual(clients[0].sort(),events(pick))
     for(const c of clients)c.length=0
     if(two||early){
+      if(gap)advance(x,450)
       await listen(two?2:0,all)
       await tick()
       advance(x,800)
@@ -4088,7 +4095,7 @@ async function idleMonitorGap(mode) {
       clients[2].length=0
       await listen(2,all,false)
     }
-    if(mode==='new')assert.deepEqual((await get(0,pick)).map(c=>c.value),[0,0,0])
+    if(mode==='new'||mode==='batch-new')assert.deepEqual((await get(0,pick)).map(c=>c.value),[0,0,0])
     if(mode==='one-new')assert.equal((await get(0,['Active']))[0].value,0)
     advance(x,4000)
     if(!early && mode!=='listening' && mode!=='no join')await listen(0,mode==='subset'?['InUse']:pick)
@@ -4099,7 +4106,7 @@ async function idleMonitorGap(mode) {
     }
     if(mode==='revoked')reader.isAuthenticated=()=>false
     if(mode==='absent')reader.isAuthenticated=()=>true
-    if(mode==='replaced')x.io.child={}
+    if(mode==='replaced'||mode==='batch-replaced')x.io.child={}
     if(mode==='stop'||mode==='start'){
       x.io.binding={control:false}
       await assert.rejects(x.set(Number(mode==='start')))
@@ -4124,7 +4131,7 @@ async function idleMonitorGap(mode) {
     const overlap=mode==='overlap'||mode==='shared reply',ready=latch()
     x.io.sample=async signal=>{
       if(overlap)await ready.wait
-      const wait=mode==='late'?5500:mode==='edge'?5499:mode==='transit'?2250:700
+      const wait=(mode==='late'||mode==='batch-late')?5500:mode==='edge'?5499:mode==='transit'?2250:700
       x.advance(wait)
       if(mode==='lost')x.io.broken=true
       const next=await sample(signal)
@@ -4159,8 +4166,8 @@ async function idleMonitorGap(mode) {
       assert.deepEqual(clients,[[],[],[]],mode)
       return
     }
-    const expected=mode==='subset'?['InUse']:['one-new','overlap'].includes(mode)?all.slice(1):
-      ['mixed','alone','join','other','edge','one','send-error'].includes(mode)?pick:[]
+    const expected=['subset','batch-one'].includes(mode)?['InUse']:['one-new','overlap'].includes(mode)?all.slice(1):
+      ['mixed','alone','join','other','edge','one','send-error','batch-gap'].includes(mode)?pick:[]
     assert.deepEqual(offers.sort(),events(expected),mode)
     assert.deepEqual(clients.map(c=>c.sort()),[mode==='send-error'?[]:events(expected),[],[]],mode)
     assert.equal(x.writes.length,0,mode)
@@ -4177,7 +4184,8 @@ async function idleMonitorGap(mode) {
     }
   },{coldDisplayLimit:8750,matchedClock:true,timers:schedule})
 }
-for(const mode of ['join','mixed','alone','one','one-new','overlap','shared reply','hub-left','other','subset','edge','early','short','absent','revoked','drop','new',
+for(const mode of ['batch-gap','batch-one','batch-unseen','batch-quick','batch-new','batch-late','batch-replaced',
+  'join','mixed','alone','one','one-new','overlap','shared reply','hub-left','other','subset','edge','early','short','absent','revoked','drop','new',
   'listening','no join','busy','replaced','stop','start','late','transit','hold','no-source','manual','program','send-error','lost','shutdown','direct']){
   test('scheduled monitor after late idle · '+mode,()=>idleMonitorGap(mode))
 }

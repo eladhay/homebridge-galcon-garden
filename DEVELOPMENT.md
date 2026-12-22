@@ -53,6 +53,14 @@ node test/upgrade.cjs --registry "$UI_ROOT"
 
 Keep the vendor notice with the UI library. Review any upstream library update separately and compare it to the corresponding browser helper. Use synthetic plans and forecast input across multiple time zones. Test missing data, an offset change, stale forecasts, changes to the selected period and loss of consent. The [weather guide](docs/WEATHER.md) describes what leaves the browser when a person explicitly asks for live data.
 
+### Compare simulated readings around a proposed rain hold
+
+Run `node --test test/rain-following.test.cjs` and `python3 -ISB diagnostics/test_rain_following.py` from the source checkout. Both use fictional inputs. The plugin has no rain hold command.
+
+For a single affected 15-minute Weekly run, the study requires a held reading before and during the run. `review.nearExpiry(unheld, binding)` also requires a separate held request entirely within the last minute before the proposed end and an unheld request entirely within the first minute after it. The latter may begin at the proposed end. Both requests must take less than 1,500 ms including clock uncertainty. A later clock shift may invalidate an earlier reading. This check shares one handoff with the less restrictive `review.following`, even on refusal.
+
+`compare_near_expiry` checks the bounds and compares an independent five-reading trace at the first unaffected start, with two program reads on each side. Two samples can show a change in reported hold state. A cancellation could produce the same pattern. The comparison cannot prove continuous suppression, automatic expiry, autonomous resumption or water flow.
+
 ## Linux and optional timing checks
 
 The Linux workflow exercises selection on an isolated D-Bus and a linked valve on loopback. The linked check requires the paired dependencies, a supported Linux build of Homebridge and a Docker engine. The container has no external network or Bluetooth device. Never connect it to a live bridge.
