@@ -92,8 +92,8 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
         1224
     ],
     "docs/images/time-left.png": [
-        1344,
-        610
+        1232,
+        560
     ],
     "docs/images/weekly-compare.png": [
         1344,

@@ -24,6 +24,7 @@ async function open(){
       this.onRequest('/confirm-program',payload=>programs.confirmProgram(payload))
       this.onRequest('/time-idle',payload=>programs.timeIdle(payload))
       this.onRequest('/countdown',payload=>programs.countdown(payload))
+      this.onRequest('/view-countdown',payload=>programs.viewCountdown(payload))
       this.onRequest('/check-host',payload=>programs.checkHost(payload))
       this.onRequest('/link-timer',payload=>programs.linkTimer(payload))
       this.onRequest('/confirm-link',payload=>programs.confirmLink(payload))
@@ -35,7 +36,8 @@ async function open(){
       // A rejected request never reaches the reader's usual invalidation.
       if(typeof request.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(request.requestId))return this.retireProgram()
       if(!['/weekly','/confirm-weekly','/cycle-days','/weekly-status','/cycle-days-status',
-        '/program-status','/view-program','/confirm-program','/check-host','/link-timer','/confirm-link','/time-idle','/countdown'].includes(request.path)){
+        '/program-status','/view-program','/confirm-program','/check-host','/link-timer','/confirm-link',
+        '/time-idle','/countdown','/view-countdown'].includes(request.path)){
         this.retireProgram()
         return this.sendResponse(request,{state:'unsupported'},false)
       }

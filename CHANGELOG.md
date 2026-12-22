@@ -8,7 +8,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 - A HomeKit irrigation valve with status-only setup and separately enabled timed manual watering.
 - A local Bluetooth access check, guided discovery and confirmation of idle before linking.
-- A full Plugin Config editor with manual limits, read-only program estimates and a time-left snapshot.
+- A full Plugin Config editor with manual limits and read-only program estimates. Check time left without turning off manual Stop access.
 - Weekly and Cyclic draft planning, comparison tools and a browser simulator using sample data.
 - Optional rain advice with hourly totals, forecast age checks and a preview of affected starts.
 - A linked author badge and optional support links.

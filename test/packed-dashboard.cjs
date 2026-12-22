@@ -143,6 +143,14 @@ function channel(name,state){
           send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
           continue
         }
+        if(packet[1]?.path==='/view-countdown'){
+          const body={...state.weeklyBinding,confirm:'view-countdown'}
+          assert.deepEqual(packet,['request',{action:'request',path:'/view-countdown',body,requestId}])
+          const data=await state.reader.viewCountdown(body)
+          assert.deepEqual(data,{state:'countdown',kind:'manual',seconds:95})
+          send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
+          continue
+        }
         if(packet[1]?.path==='/countdown'){
           assert.equal(++state.snapshotRequests,1)
           const body={...state.weeklyBinding,confirm:'countdown-only'}
@@ -857,11 +865,24 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.ok(await field('programDifference').isVisible())
   assert.equal(state.lookups,lookups)
   for(const part of ['gg-learn','gg-change'])assert.equal(await field(part).count(),0)
-  for(const part of ['gg-stored-copy','gg-placement','gg-snapshot'])
+  // A read is a separate deliberate click and leaves Stop access intact.
+  await field('gg-snapshot > summary').click()
+  await field('gg-read-countdown').evaluate(button=>button.click())
+  assert.deepEqual(state.probes,['program-status'])
+  await field('gg-read-countdown').click()
+  await field('gg-countdown-value').filter({hasText:'1 min 35 s'}).waitFor()
+  assert.match(await field('gg-countdown-note').textContent(),/manual run/)
+  assert.equal(state.snapshotRequests,0)
+  await field('gg-snapshot > summary').click()
+  await field('gg-countdown-report').waitFor({state:'hidden'})
+  await field('gg-snapshot > summary').click()
+  assert.equal(await field('gg-countdown-value').textContent(),'')
+  assert.ok(await field('gg-countdown-report').isHidden())
+  for(const part of ['gg-stored-copy','gg-placement'])
     assert.ok(await field(part).isHidden(),part)
   assert.ok(await control.isChecked() && await apply.isDisabled() && await save.isDisabled())
   assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
-  assert.deepEqual(state.probes,['program-status'])
+  assert.deepEqual(state.probes,['program-status','countdown'])
   state.reader.close()
   state.weeklyBinding=undefined
   state.probes=[]
@@ -933,6 +954,9 @@ async function linkedVisits({field,open,close,save,store,state}){
   await field('gg-countdown-value').filter({hasText:'5 min 47 s'}).waitFor()
   assert.match(await field('gg-countdown-note').textContent(),/unconfirmed/i)
   assert.equal(state.snapshotRequests,1)
+  if(process.argv.includes('--capture-countdown')){
+    await field('gg-snapshot').screenshot({path:'docs/images/time-left.png',animations:'disabled'})
+  }
   assert.ok(await save.isDisabled() && !await control.isChecked())
   assert.deepEqual(await fs.readFile(store.configPath),before)
   await field('gg-snapshot > summary').click()
@@ -1106,6 +1130,10 @@ module.exports=async function dashboard(options){
     allowed:()=>true,
     probe:async(binding,signal,kind)=>{
       state.probes.push(kind)
+      if(kind==='countdown'){
+        await require('node:timers/promises').setTimeout(1250,null,{signal})
+        return {kind:'manual',seconds:95}
+      }
       if(kind==='program-status'){
         await require('node:timers/promises').setTimeout(2650,null,{signal})
         if(state.probes.length>1)return {days:4,delay:1,at:'08:00',minutes:13}
@@ -1125,7 +1153,7 @@ module.exports=async function dashboard(options){
   })
   try{
     const context=await browser.newContext({viewport:{width:1150,height:960},locale:'en-US',
-      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain'].includes(flag))?2:1,
+      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown'].includes(flag))?2:1,
       offline:true,serviceWorkers:'block',acceptDownloads:true,timezoneId:'UTC'})
     const api=await routes(context,options,store,state)
     try{

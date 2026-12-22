@@ -17,7 +17,7 @@ function deferred(){
 }
 
 // Drive the two real scripts together, with only local DOM, clock and host doubles.
-async function open({blocks=[saved],integrated=false,practice=false,request=true,weather=false,restricted=false,missing,saveGuard=true}={}){
+async function open({blocks=[saved],integrated=false,practice=false,request=true,weather=false,restricted=false,missing,saveGuard=true,pageEvents}={}){
   class Field{
     value=''; checked=false; disabled=false; style={}; options=[]; children=[]; classList={toggle(){}}
     after(child){nodes.set(child.id,child)}
@@ -54,6 +54,14 @@ async function open({blocks=[saved],integrated=false,practice=false,request=true
   const globals={document,performance:{timeOrigin:at,now:()=>tick},Date:class extends Date{static now(){return at}},
     setTimeout(fn,ms){alarms.set(fn,tick+ms);return fn},clearTimeout(fn){alarms.delete(fn)},
     Option:class{constructor(text,value){this.text=text;this.value=value}}}
+  if(pageEvents){
+    document.addEventListener=(name,fn)=>{pageEvents[name]=fn}
+    document.defaultView={addEventListener:document.addEventListener}
+    globals.MutationObserver=class{
+      constructor(callback){this.callback=callback}
+      observe(target){pageEvents[target.id]=this.callback}
+    }
+  }
   const weatherSource=weather?js('../demo/area-ui')
     .replace('__RAIN_WINDOW__',js('../demo/rain-window')).replace('__AREA_DOCUMENT__','"fixture"'):''
   const weatherWindow={events:{},addEventListener(k,fn){this.events[k]=fn}}

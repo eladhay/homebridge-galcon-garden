@@ -220,6 +220,13 @@ async function visit(tmp,dest,settings,missing,manual=false){
       assert.deepEqual((await request(5,'/view-program',view)).data,
         {state:'program',pattern:'cyclic',days:3,delay:1,at:'08:00',minutes:23})
       assert.deepEqual((await request(6,'/confirm-program',copyProgram)).data,{state:'configuration'})
+      const timerView={...peer,confirm:'view-countdown'}
+      assert.deepEqual((await request(7,'/countdown',snapshot)).data,{state:'configuration'})
+      assert.deepEqual((await request(8,'/view-countdown',snapshot)).data,{state:'configuration'})
+      const reading=await request(9,'/view-countdown',timerView)
+      assert.equal(reading.success,true)
+      assert.deepEqual(reading.data,{state:'countdown',kind:'unclassified',seconds:347})
+      assert.deepEqual((await request(10,'/confirm-program',copyProgram)).data,{state:'configuration'})
       assert.deepEqual(fs.readFileSync(settings),before)
       return
     }
@@ -367,7 +374,9 @@ async function visit(tmp,dest,settings,missing,manual=false){
     await streams
     // A partial log must not replace the request assertion that failed.
     if(!failed && manual)assert.equal(logs,'Incoming Request: /program-status\nIncoming Request: /view-program\n'+
-      'Incoming Request: /view-program\nIncoming Request: /confirm-program\n'.repeat(2))
+      'Incoming Request: /view-program\nIncoming Request: /confirm-program\n'.repeat(2)+
+      'Incoming Request: /countdown\n'+'Incoming Request: /view-countdown\n'.repeat(2)+
+      'Incoming Request: /confirm-program\n')
     if(!failed && missing)assert.equal(logs,'Incoming Request: /check-host\n'.repeat(2)+
       'Incoming Request: /link-timer\nIncoming Request: /confirm-link\n'+
       'Incoming Request: /time-idle\nIncoming Request: /countdown\nIncoming Request: /program-status\n'+

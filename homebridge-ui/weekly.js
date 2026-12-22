@@ -77,14 +77,20 @@ function savedGarden(file,select) {
 function snapshot(file,request,confirmation) {
   requireMatch(request && !Array.isArray(request) && typeof request==='object' &&
     Object.getPrototypeOf(request)===Object.prototype &&
-    Reflect.ownKeys(request).length===(confirmation?3:2) && Object.hasOwn(request,'address') && Object.hasOwn(request,'addressType') &&
-    (!confirmation || (Object.hasOwn(request,'confirm') && request.confirm===confirmation)))
+    Reflect.ownKeys(request).length===(confirmation?3:2) &&
+    Object.hasOwn(request,'address') && Object.hasOwn(request,'addressType'))
+  if(confirmation==='view-countdown'||confirmation==='copy-draft'){
+    requireMatch(['address','addressType','confirm'].every(key=>{
+      const field=Object.getOwnPropertyDescriptor(request,key)
+      return field?.enumerable && Object.hasOwn(field,'value')
+    }))
+  }
+  requireMatch(!confirmation || (Object.hasOwn(request,'confirm') && request.confirm===confirmation))
   return savedGarden(file,blocks=>{
     requireMatch(blocks.length===1)
     const record=blocks[0]
-    // Only the view-only route accepts a link with manual control.
-    // All existing operations (including import and writes) require status only.
-    const control=confirmation==='view-program'
+    // Only the two explicit views accept a link with manual control.
+    const control=confirmation==='view-program'||confirmation==='view-countdown'
     requireMatch(validName(record.name) && record.enabled===true && record.enableControl===control && !record.disabled &&
       !record._bridge?.disabled && !Object.hasOwn(record,'accessory'))
     const {known}=initial([{...record,platform:'GalconGarden'}])
@@ -225,15 +231,18 @@ function supported(){
 function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   probe=(binding,signal,kind)=>inspect(binding,signal,start,kind)}={}) {
   const opening=openingRevision(file)
-  let active,review,program,pendingProgram,linked,closed=false
+  let active,review,pendingWeekly,program,pendingProgram,pendingView,linked,closed=false
   // A second attempt can arrive before the first helper closes. Never
   // let the older reply restore permission to copy after that happens.
   function retireProgram(){
-    program=pendingProgram=linked=undefined
+    program=pendingProgram=pendingView=linked=undefined
+  }
+  function retireCopies(){
+    review=pendingWeekly=undefined
+    retireProgram()
   }
   async function linkTimer(request){
-    review=undefined
-    retireProgram()
+    retireCopies()
     if(closed||!allowed())return {state:'unsupported'}
     if(active)return {state:'busy'}
     const pending=active=new AbortController()
@@ -268,7 +277,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   }
   function confirmLink(request){
     const ticket=linked
-    linked=undefined
+    linked=pendingView=undefined
     try{
       requireMatch(ticket?.linkId && !active && !closed && allowed() && request &&
         Object.getPrototypeOf(request)===Object.prototype && Reflect.ownKeys(request).length===1)
@@ -285,10 +294,6 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     retireProgram()
     try {
       requireMatch(sample && !active && !closed && allowed())
-      requireMatch(['address','addressType','confirm'].every(key=>{
-        const field=Object.getOwnPropertyDescriptor(request,key)
-        return field?.enumerable && Object.hasOwn(field,'value')
-      }))
       const current=snapshot(file,request,'copy-draft')
       requireMatch(current.revision===opening && current.revision===sample.revision &&
         current.binding.address===sample.binding.address && current.binding.addressType===sample.binding.addressType)
@@ -304,7 +309,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   // changed. Keep one successful read in this child. Only the random
   // reference goes to the editor, never the config revision or binding.
   function confirmWeekly(request){
-    linked=undefined
+    linked=pendingView=undefined
     if(pendingProgram)retireProgram()
     try {
       requireMatch(!closed && allowed() && !active && review && request &&
@@ -317,13 +322,13 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     } catch {return {state:'configuration'}}
   }
   async function read(request,operation){
-    // Both program views use the same idle-first, bridge-priority helper.
-    // A control-enabled link never receives a ticket to copy.
-    const viewing=operation==='view-program'
-    const kind=viewing?'program-status':operation
-    retireProgram()
+    // A view shares the existing helper, with separate permission and no copy ticket.
+    const viewing=operation==='view-program'||operation==='view-countdown'
+    const kind=operation==='view-program'?'program-status':operation==='view-countdown'?'countdown':operation
+    const weekly=kind==='weekly'||kind==='weekly-status'
+    if(viewing||weekly||kind==='program-status')retireCopies()
+    else retireProgram()
     if(closed || !allowed())return {state:'unsupported'}
-    if(kind==='weekly'||kind==='weekly-status')review=undefined
     const local=kind==='check-host'
     const confirmation=viewing?operation:commands.get(kind)[3]
     const timeout=Math.min(limit,local?9000:50000)
@@ -350,6 +355,8 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     const timedOut=()=>local?unavailable():{state:'expired'}
     if(budget<=0)return timedOut()
     const pending=active=new AbortController()
+    if(viewing)pendingView=pending
+    if(weekly)pendingWeekly=pending
     if(operation==='program-status')pendingProgram=pending
     function stored(result){
       if(pendingProgram===pending){
@@ -379,6 +386,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       // Report it even when there is no reading to deliver to the editor.
       if(!local)try{
         requireMatch(snapshot(file,request,confirmation).revision===saved.revision)
+        if(viewing)requireMatch(pendingView===pending && allowed())
       }catch{return {state:'configuration'}}
       const left=remaining()
       if(expired || !(left>0 && left<=timeout))return timedOut()
@@ -403,33 +411,30 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       if(typeof value!=='string' || value.length>128)return unavailable()
       const line=validateOutput(Buffer.from(value+'\n'))
       if(kind==='program-status')return stored({state:'program',pattern:'weekly',line})
+      if(pendingWeekly!==pending)return {state:'configuration'}
       review={id:randomBytes(16).toString('hex'),binding:saved.binding,revision:saved.revision}
       return {state:'estimate',line,reviewId:review.id}
     }catch{return unavailable()}
     finally {
+      if(pendingView===pending)pendingView=undefined
+      if(pendingWeekly===pending)pendingWeekly=undefined
       if(pendingProgram===pending)pendingProgram=undefined
       clearTimeout(timer)
     }
   }
   return {
-    close(){closed=true;review=undefined;retireProgram();active?.abort()},
+    close(){closed=true;retireCopies();active?.abort()},
     linkTimer,confirmLink,
-    confirmWeekly,confirmProgram,retireProgram,
+    confirmWeekly,confirmProgram,retireProgram:retireCopies,
     read:request=>read(request,'weekly'),
     cycleDays:request=>read(request,'cycle-days'),
     weeklyStatus:request=>read(request,'weekly-status'),
     cycleDaysStatus:request=>read(request,'cycle-days-status'),
-    programStatus(request){
-      // Viewing a stored program retires the last import review even if access has changed.
-      review=undefined
-      return read(request,'program-status')
-    },
-    viewProgram(request){
-      review=undefined
-      return read(request,'view-program')
-    },
+    programStatus:request=>read(request,'program-status'),
+    viewProgram:request=>read(request,'view-program'),
     timeIdle:request=>read(request,'time-idle'),
     countdown:request=>read(request,'countdown'),
+    viewCountdown:request=>read(request,'view-countdown'),
     checkHost:request=>read(request,'check-host')
   }
 }

@@ -1,7 +1,7 @@
 """One private UI request for a program estimate, idle check or countdown.
 
 The UI server checks the saved link and access mode before launching this
-helper. Only the stored program view also accepts a link with manual control.
+helper. The stored program and countdown views also accept manual access.
 The three *-status estimates request status once before reading
 the program. Matching samples can still be stale. --time-idle and --countdown
 request status once and never read a program. Fail without output.

@@ -377,10 +377,10 @@ test('placement rejects stale access, a replacement panel and late replies',asyn
   }
 })
 
-test('one explicit countdown snapshot needs a saved status-only link and the full editor',async()=>{
+test('one explicit countdown snapshot needs a saved link and the full editor',async()=>{
   for(const options of [{practice:true},{restricted:true},{request:false},{blocks:[]},{blocks:[saved,saved]},
     ...['snapshot','read-countdown','countdown-report','countdown-help','countdown-value','countdown-note','countdown-label'].map(missing=>({missing})),
-    ...[{enabled:false},{enableControl:true},{enableControl:undefined},{platform:undefined},{disabled:true},
+    ...[{enabled:false},{enableControl:1},{enableControl:undefined},{platform:undefined},{disabled:true},
       {_bridge:{disabled:true}}].map(change=>({blocks:[{...saved,...change}]}))]){
     const {field,state}=await open(options)
     a.equal(field('read-countdown').onclick,undefined)
@@ -413,6 +413,176 @@ test('one explicit countdown snapshot needs a saved status-only link and the ful
   box.ontoggle()
   a.equal(value.textContent,'')
   a.equal(note.textContent,'')
+})
+
+const enabledLink={...saved,enableControl:true}
+const snapshotClick={isTrusted:true}
+const snapshotReading={state:'countdown',kind:'manual',seconds:95}
+async function manualSnapshot(){
+  const pageEvents={}
+  const ui=await open({blocks:[enabledLink],pageEvents})
+  const {field,state}=ui
+  field('snapshot').open=true
+  state.answer=()=>snapshotReading
+  return {...ui,pageEvents,button:field('read-countdown'),value:field('countdown-value'),
+    note:field('countdown-note'),check:()=>field('read-countdown').onclick(snapshotClick)}
+}
+
+test('manual access uses a trusted click for a single display request without granting copy or save',async()=>{
+  for(const opts of [{practice:true},{restricted:true},{saveGuard:false},{request:false},
+      {blocks:[{...enabledLink,platform:undefined}]},{blocks:[{...enabledLink,disabled:true}]},
+      {blocks:[{...enabledLink,_bridge:{disabled:true}}]},{missing:'countdown-help'}]){
+    const {field,state}=await open({blocks:[enabledLink],...opts})
+    a.equal(field('read-countdown').onclick,undefined)
+    a.deepEqual(state.calls,[])
+  }
+  const {button,state,value,note,field,check,panel,advance,offered}=await manualSnapshot()
+  const draft=panel.encode()
+  field('snapshot').ontoggle()
+  await button.onclick()
+  await button.onclick({isTrusted:false})
+  a.deepEqual(state.calls,[])
+  a.equal(offered(),false)
+  a.equal(field('time-idle').onclick,undefined)
+  a.equal(field('review-copy').onclick,undefined)
+  for(const kind of ['manual','unclassified']){
+    const before=state.reads,n=state.calls.length
+    state.answer=()=>({...snapshotReading,kind})
+    await check()
+    a.equal(state.reads,before+2)
+    a.deepEqual(state.calls.at(-1),['/view-countdown',{address:saved.address.toUpperCase(),
+      addressType:saved.addressType,confirm:'view-countdown'}])
+    a.equal(value.textContent,'1 min 35 s')
+    a.match(note.textContent,kind==='manual'?/manual/i:/unconfirmed/i)
+    await advance(59000)
+    a.equal(value.textContent,'1 min 35 s')
+    await advance(1000)
+    a.equal(value.textContent,'')
+    a.equal(state.calls.length,n+1)
+  }
+  a.deepEqual(state.blocks,[enabledLink])
+  a.equal(panel.encode(),draft)
+  a.equal(field('control').checked,true)
+  a.equal(field('ack').checked,false)
+  a.equal(state.canSave,false)
+  a.equal(state.writes,0)
+})
+
+test('manual time left discards stale, malformed or expired replies without guessing valve state',async()=>{
+  let accessed=false
+  const getter=Object.defineProperty({...snapshotReading},'seconds',{get(){accessed=true;return 1}})
+  const {check,state,value,note,advance}=await manualSnapshot()
+  for(const response of [getter,{...snapshotReading,seconds:0},{...snapshotReading,seconds:10801},
+      {...snapshotReading,kind:'unknown'},{...snapshotReading,extra:true},null,{state:'busy'},
+      {state:'unavailable'},new Error('private')]){
+    state.answer=()=>snapshotReading
+    await check()
+    a.ok(value.textContent)
+    state.answer=()=>{if(response instanceof Error)throw response;return response}
+    await check()
+    a.equal(value.textContent,'')
+    a.doesNotMatch(note.textContent,/private|idle|\boff\b/i)
+  }
+  a.equal(accessed,false)
+  for(const elapsed of [1000,2000]){
+    const pending=deferred()
+    state.answer=()=>pending.promise
+    const request=check()
+    await settle()
+    await advance(elapsed,true)
+    pending.resolve({...snapshotReading,seconds:2})
+    await request
+    a.equal(value.textContent,elapsed===1000?'2 s':'')
+    await advance(1000)
+    a.equal(value.textContent,'')
+    a.doesNotMatch(note.textContent,/idle|\boff\b/i)
+  }
+  a.equal(state.writes,0)
+})
+
+test('manual snapshot expires after sleep even when monotonic timers paused',async()=>{
+  for(const wake of ['focus','resume','pageshow','timer']){
+    const {pageEvents,advance,check,state,value,field}=await manualSnapshot()
+    state.answer=()=>({...snapshotReading,seconds:2})
+    await check()
+    a.equal(value.textContent,'2 s')
+    await advance(70000,true)
+    if(wake==='timer')await advance(500)
+    else pageEvents[wake]()
+    a.equal(value.textContent,'')
+    a.equal(field('countdown-report').hidden,true)
+    a.equal(state.calls.length,1)
+    a.equal(state.writes,0)
+  }
+})
+
+test('manual time left stays cleared across hidden pages, coalesced close and reopen, and late replies',async()=>{
+  for(const retire of [
+    ({field})=>{field('snapshot').open=false;field('snapshot').ontoggle();field('snapshot').open=true},
+    ({document,pageEvents})=>{document.hidden=true;pageEvents.visibilitychange();document.hidden=false},
+    ({pageEvents})=>pageEvents.pagehide(),
+    ({pageEvents})=>pageEvents.snapshot([{attributeName:'open',oldValue:''},{attributeName:'open',oldValue:null}]),
+    ({pageEvents})=>pageEvents.snapshot([{attributeName:'hidden',oldValue:null}]),
+    ({field})=>field('fields').onchange({type:'change',target:field('name')})
+  ]){
+    const ui=await manualSnapshot()
+    const {check,state,value,field}=ui
+    await check()
+    a.ok(value.textContent)
+    retire(ui)
+    a.equal(value.textContent,'')
+    const gate=deferred()
+    state.answer=()=>gate.promise
+    const job=check()
+    await settle()
+    retire(ui)
+    gate.resolve(snapshotReading)
+    await job
+    a.equal(field('countdown-report').hidden,true)
+    a.equal(value.textContent,'')
+    a.equal(state.calls.length,2)
+    a.equal(state.writes,0)
+  }
+})
+
+test('manual snapshot checks the original saved link and excludes concurrent actions',async()=>{
+  for(const reason of ['before','after','server','request','link','replaced','closed','timeout','sleep','success']){
+    const {check,state,value,button,field,host,advance}=await manualSnapshot()
+    const gate=deferred()
+    if(reason==='before')state.blocks[0].enableControl=false
+    state.answer=()=>gate.promise
+    const job=check()
+    await settle()
+    if(reason!=='before'){
+      a.equal(button.disabled,true)
+      field('stored').open=true
+      for(const id of ['read-countdown','read-program','apply']){
+        a.equal(field(id).disabled,true)
+        await field(id).onclick(snapshotClick)
+      }
+    }
+    if(reason==='after')state.blocks[0].name='Updated'
+    if(reason==='request')host.request=()=>a.fail('replaced host')
+    if(reason==='link')field('timer').textContent='Changed'
+    if(reason==='replaced')field('planner').gardenPlanner={}
+    if(reason==='closed')field('snapshot').open=false
+    if(reason==='timeout'||reason==='sleep')await advance(55001,reason==='sleep')
+    gate.resolve(reason==='server'?{state:'configuration'}:snapshotReading)
+    await job
+    if(reason==='success'){
+      a.equal(value.textContent,'1 min 35 s')
+      state.answer=()=>({state:'busy'})
+      await field('read-program').onclick(snapshotClick)
+    }
+    a.equal(value.textContent||'','',reason)
+    a.equal(state.calls.length,reason==='before'?0:reason==='success'?2:1)
+    if(['before','after','server'].includes(reason)){
+      a.match(field('intro').textContent,/reopen/i)
+      a.equal(button.disabled,true)
+    }
+    a.equal(state.writes,0)
+    a.equal(state.canSave,false)
+  }
 })
 
 test('countdown snapshots discard malformed, unsolicited or stale results and never imply Off',async()=>{

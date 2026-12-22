@@ -11,6 +11,7 @@ const {reader,inspect,parseFile}=require('../homebridge-ui/weekly')
 const peer={address:'C2:01:02:03:04:05',addressType:'random'}
 const confirmed=Object.freeze({...peer,confirm:'idle-only'})
 const countdownRequest=Object.freeze({...peer,confirm:'countdown-only'})
+const viewCountdown=Object.freeze({...peer,confirm:'view-countdown'})
 const weeklyRequest=Object.freeze({...peer,confirm:'weekly-status'})
 const daysRequest=Object.freeze({...peer,confirm:'cycle-days-status'})
 const programRequest=Object.freeze({...peer,confirm:'program-status'})
@@ -153,6 +154,134 @@ test('countdown consent is bound to one route and the exact saved timer',async t
   a.deepEqual(await handler.timeIdle(countdownRequest),{state:'configuration'})
   a.deepEqual(await handler.checkHost(countdownRequest),{state:'configuration'})
   a.deepEqual(history,[])
+})
+test('the server routes a countdown view separately from the status-only check',async()=>{
+  const src=fs.readFileSync(require.resolve('../homebridge-ui/server'),'utf8')
+  const vendor="await import('./vendor/plugin-ui-utils.mjs')"
+  const make=require('node:vm').compileFunction(src.replace(vendor,'vendor')+'\nreturn open',
+    ['module','require','process','vendor'])
+  let server
+  const handlers=new Map(),calls=[]
+  class UI{
+    onRequest(path,fn){handlers.set(path,fn)}
+    ready(){server=this}
+    processRequest({path,body}){return handlers.get(path)(body)}
+  }
+  const load=name=>{
+    a.equal(name,'./weekly')
+    return {reader:()=>({viewCountdown:body=>calls.push(['view',body]),countdown:body=>calls.push(['check',body])})}
+  }
+  await make({},load,{connected:true,prependOnceListener(){}},{HomebridgePluginUiServer:UI})()
+  a.deepEqual(calls,[])
+  await server.processRequest({requestId:'one',path:'/view-countdown',body:viewCountdown})
+  await server.processRequest({requestId:'two',path:'/countdown',body:countdownRequest})
+  a.deepEqual(calls,[['view',viewCountdown],['check',countdownRequest]])
+})
+test('a countdown view requires the exact saved manual link and its own explicit consent',async t=>{
+  const denied={state:'configuration'},link={...block,enableControl:true}
+  for(const change of [{enabled:false},{disabled:true},{_bridge:{disabled:true}},{enableControl:undefined},
+    {enableControl:1},{enableControl:false},{enabled:1},{addressType:'public'}]){
+    const {handler,history}=setup(t,undefined,{},{platforms:[{...link,...change}]})
+    a.deepEqual(await handler.viewCountdown(viewCountdown),denied)
+    a.deepEqual(history,[])
+  }
+  const {handler,history}=setup(t,undefined,{},{platforms:[link]})
+  let accessed=false
+  for(const body of [peer,null,viewRequest,confirmed,countdownRequest,{...viewCountdown,confirm:'view-countdown\n'},
+    {...viewCountdown,address:'C2:01:02:03:04:06'},{...viewCountdown,addressType:'public'},
+    {...viewCountdown,seconds:1},{...viewCountdown,action:'start'},{...viewCountdown,[Symbol()]:true},
+    ...Object.keys(viewCountdown).map(key=>Object.defineProperty({...viewCountdown},key,
+      {get(){accessed=true;return viewCountdown[key]}}))]){
+    a.deepEqual(await handler.viewCountdown(body),denied)
+  }
+  a.equal(accessed,false)
+  a.deepEqual(await handler.countdown(countdownRequest),denied)
+  a.deepEqual(await handler.countdown(viewCountdown),denied)
+  a.deepEqual(await handler.viewProgram(viewCountdown),denied)
+  a.deepEqual(history,[])
+})
+test('manual countdown uses one existing status helper and never grants import permission',async t=>{
+  let now=0,line,code
+  t.mock.method(performance,'now',()=>now)
+  const kinds=[]
+  const {handler,history,copy,file}=setup(t,async(_peer,_signal,kind)=>{
+    kinds.push(kind)
+    const {result}=await stub([line],{kind,code})
+    now+=1200
+    return result
+  },{},{platforms:[{...block,enableControl:true}]})
+  const saved=fs.readFileSync(file)
+  for(const [kind,seconds] of [['manual',1],['unclassified',10800]]){
+    line=countdownLine(kind,seconds)
+    a.deepEqual(await handler.viewCountdown(viewCountdown),{state:'countdown',kind,seconds})
+    a.deepEqual(copy(),{state:'configuration'})
+  }
+  line=countdownLine('scheduled',90)
+  a.deepEqual(await handler.viewCountdown(viewCountdown),{state:'unavailable'})
+  line=''
+  code=75
+  a.deepEqual(await handler.viewCountdown(viewCountdown),{state:'busy'})
+  a.deepEqual(kinds,Array(4).fill('countdown'))
+  a.deepEqual(history,Array(4).fill(peer))
+  a.deepEqual(fs.readFileSync(file),saved)
+})
+test('a manual countdown cannot survive a changed binding, a late reply or a competing request',async t=>{
+  let mono=0,wall=0
+  t.mock.method(performance,'now',()=>mono)
+  t.mock.method(Date,'now',()=>wall)
+  const link={...block,enableControl:true}
+  for(const [during,state='configuration'] of [
+    [({write})=>write(block)],[({write})=>write({...link,addressType:'public'})],
+    [({file,write})=>{fs.renameSync(file,file+'.old');write(link)}],
+    [f=>{f.allowed=false}],[({handler})=>handler.close(),'unavailable'],
+    [()=>{mono-=1},'unavailable'],[()=>{mono+=48800},'expired'],[()=>{wall+=48800},'expired'],
+    [({handler})=>handler.viewCountdown(viewCountdown)],[({handler})=>handler.viewProgram(viewRequest)],
+    [({handler})=>handler.countdown(countdownRequest)],[({handler})=>handler.retireProgram()],
+    [({handler})=>handler.confirmWeekly({reviewId:'old'})],[({handler})=>handler.confirmLink({})]
+  ]){
+    let finish
+    const f=setup(t,()=>new Promise(done=>{finish=done}),{limit:60000,allowed:()=>f.allowed},{platforms:[link]})
+    f.allowed=true
+    const job=f.handler.viewCountdown(viewCountdown)
+    mono+=1200
+    wall+=1200
+    await during(f)
+    finish(manual)
+    a.deepEqual(await job,{state})
+    a.deepEqual(f.history,[peer])
+  }
+})
+test('an expired countdown view holds the reader until the helper actually closes',async t=>{
+  let finish,signal
+  const {handler,history}=setup(t,(_peer,s)=>new Promise(done=>{signal=s;finish=done}),
+    {limit:20},{platforms:[{...block,enableControl:true}]})
+  a.deepEqual(await handler.viewCountdown(viewCountdown),{state:'expired'})
+  a.equal(signal.aborted,true)
+  a.deepEqual(await handler.viewCountdown(viewCountdown),{state:'busy'})
+  a.deepEqual(await handler.viewProgram(viewRequest),{state:'busy'})
+  finish(manual)
+  await new Promise(done=>setImmediate(done))
+  a.deepEqual(history,[peer])
+})
+test('even a refused countdown view withdraws completed and pending import tickets',async t=>{
+  let finish,mono=0
+  t.mock.method(performance,'now',()=>mono)
+  const {handler,read,refreshWeek,program,copy}=setup(t,()=>new Promise(done=>{finish=done}))
+  const denied={state:'configuration'}
+  for(const start of [read,refreshWeek,program])for(const overlap of [false,true]){
+    const job=start()
+    if(overlap)a.deepEqual(await handler.viewCountdown(viewCountdown),denied)
+    mono+=2700
+    finish(estimate)
+    const result=await job
+    if(!overlap){
+      if(start===program)a.deepEqual(result,weeklyProgram)
+      else expectReview(result)
+      a.deepEqual(await handler.viewCountdown(viewCountdown),denied)
+    }
+    if(start===program)a.deepEqual(copy(),denied)
+    else a.deepEqual(handler.confirmWeekly({reviewId:result.reviewId}),denied)
+  }
 })
 test('each optional program refresh requires a matching operation and exact saved binding',async t=>{
   const {handler,history,read,cycle}=setup(t)

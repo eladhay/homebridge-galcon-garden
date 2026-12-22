@@ -184,7 +184,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
     </details>
     <details id="gg-snapshot" class="gg-check" hidden>
       <summary>Time left on a run</summary>
-      <p id="gg-countdown-help">During a run you can supervise, read the timer once by Bluetooth. This briefly uses the connection and can delay the phone app. It cannot start or stop watering.</p>
+      <p id="gg-countdown-help">One reading briefly uses Bluetooth and can delay other controls. It cannot confirm water flow. If you need to stop, use Stop right away. If water keeps running, use the local shutoff.</p>
       <button type="button" id="gg-read-countdown" aria-describedby="gg-countdown-help">Read time left once</button>
       <div id="gg-countdown-report" role="status" aria-atomic="true" hidden>
         <small id="gg-countdown-label" hidden>Time reported at the check · Snapshot only</small>
@@ -3327,31 +3327,81 @@ function weekly(snapshot){
     const snapshotPanel=$('snapshot'),snapshotButton=$('read-countdown'),snapshotReport=$('countdown-report')
     const snapshotValue=$('countdown-value'),snapshotNote=$('countdown-note'),snapshotLabel=$('countdown-label')
     const snapshotHelp=$('countdown-help')
-    const offerSnapshot=canRead&&typeof host.request==='function'&&typeof panel?.setWeeklyReader==='function'&&
+    const offerSnapshot=(canRead||viewOnly)&&typeof host.request==='function'&&typeof panel?.setWeeklyReader==='function'&&
       !!(snapshotPanel&&snapshotButton&&snapshotReport&&snapshotValue&&snapshotNote&&snapshotLabel&&snapshotHelp)
-    const snapshotReady=()=>offerSnapshot&&ready()&&snapshotPanel===$('snapshot')&&snapshotButton===$('read-countdown')&&
+    const snapshotReady=()=>offerSnapshot&&linkReady()&&
+      (!viewOnly||(!reopenRequired&&linkRequest===host.request&&linkRead===host.getPluginConfig&&
+        timerTitle===$('timer')&&!timerTitle.hidden&&timerTitle.textContent===timerLabel&&
+        !timerTitle.closest?.('[hidden],[inert]')))&&
+      snapshotPanel===$('snapshot')&&snapshotButton===$('read-countdown')&&
       snapshotReport===$('countdown-report')&&snapshotValue===$('countdown-value')&&snapshotNote===$('countdown-note')&&
       snapshotLabel===$('countdown-label')&&snapshotHelp===$('countdown-help')
-    let snapshotVisit=0
+    let snapshotVisit=0,snapshotExpiry,recheckSnapshot
     function clearSnapshot(){
       if(!offerSnapshot)return
       snapshotVisit++
+      clearTimeout(snapshotExpiry)
+      recheckSnapshot=undefined
       snapshotReport.hidden=snapshotLabel.hidden=true
       snapshotValue.textContent=snapshotNote.textContent=''
     }
     if(offerSnapshot){
       snapshotPanel.ontoggle=()=>{if(!snapshotPanel.open)clearSnapshot()}
-      snapshotButton.onclick=async()=>{
-        if(reading||!snapshotReady()||!snapshotPanel.open||snapshotPanel.hidden||snapshotButton.disabled)return
+      // Browsers can merge a quick close and reopen into a single toggle.
+      if(typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))clearSnapshot()
+        }).observe(snapshotPanel,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+      }
+      document.addEventListener?.('visibilitychange',()=>{if(document.hidden)clearSnapshot()})
+      document.defaultView?.addEventListener?.('pagehide',clearSnapshot)
+      // Waking a suspended page may advance only the wall clock. Recheck
+      // locally on return without requesting another Bluetooth sample.
+      const wake=()=>recheckSnapshot?.()
+      document.addEventListener?.('resume',wake)
+      document.defaultView?.addEventListener?.('focus',wake)
+      document.defaultView?.addEventListener?.('pageshow',wake)
+      const visible=()=>snapshotReady()&&snapshotPanel.open&&!snapshotPanel.hidden&&!document.hidden&&
+        !snapshotButton.hidden&&!snapshotButton.closest?.('[hidden],[inert]')
+      snapshotButton.onclick=async event=>{
+        if((viewOnly&&event?.isTrusted!==true)||reading||snapshotButton.disabled||!visible())return
         clearSnapshot()
         const requestVisit=snapshotVisit
-        const attached=()=>snapshotReady()&&snapshotPanel.open&&snapshotVisit===requestVisit
+        const attached=()=>snapshotVisit===requestVisit&&visible()
+        const lifetime=viewOnly&&hostDeadline(60000)
         snapshotReport.hidden=false
-        snapshotNote.textContent='Waiting for one reading. Allow up to 55 seconds.'
-        const result=await checkTimer(attached,'countdown')
-        if(!attached())return
+        snapshotNote.textContent=viewOnly?'Reading once. Use Stop immediately if needed.':
+          'Waiting for one reading. Allow up to 55 seconds.'
+        const result=await checkTimer(attached,viewOnly?'view-countdown':'countdown')
+        if(snapshotVisit!==requestVisit)return
+        if(!attached())return clearSnapshot()
         if(result.state==='countdown'){
           const {seconds}=result
+          if(viewOnly){
+            // Spend the entire request against both the one-minute display
+            // limit and the reported time. Expiry never implies a stopped valve.
+            const remaining=()=>lifetime.check()-Math.max(0,60000-seconds*1000)
+            let left
+            try{left=remaining()}catch{}
+            if(!(left>0)){
+              snapshotNote.textContent='The reading expired. Check flow at the valve.'
+              return
+            }
+            const expire=()=>{
+              if(snapshotVisit!==requestVisit)return
+              clearTimeout(snapshotExpiry)
+              try{
+                const ms=remaining()
+                if(attached()&&ms>0){
+                  snapshotExpiry=setTimeout(expire,Math.min(ms,500))
+                  return
+                }
+              }catch{}
+              clearSnapshot()
+            }
+            recheckSnapshot=expire
+            snapshotExpiry=setTimeout(expire,Math.min(left,500))
+          }
           snapshotLabel.hidden=false
           snapshotValue.textContent=(seconds>=3600?Math.floor(seconds/3600)+' h ':'')+
             (seconds>=60?Math.floor(seconds/60)%60+' min ':'')+(seconds%60)+' s'
@@ -3360,7 +3410,7 @@ function weekly(snapshot){
             'Possible countdown. The type of run is unconfirmed. Check the program in Galcon BT and verify flow separately.'
         }else{
           const messages={
-            busy:'Bluetooth is busy. Let the current connection finish.',
+            busy:viewOnly?'Bluetooth is busy. Use Stop immediately if needed.':'Bluetooth is busy. Let the current connection finish.',
             unsupported:'This check needs an ordinary Linux account.',
             configuration:'Settings changed or could not be confirmed. Reopen Plugin Config.',
             changed:'The page changed. Reopen Plugin Config.',
@@ -3566,7 +3616,9 @@ function weekly(snapshot){
     const validReview=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id)
     async function checkTimer(unchanged,operation,review){
       const program=operation==='program-status'||operation==='view-program'
-      const permitted=program?storedReady:ready
+      const manualSnapshot=operation==='view-countdown'
+      const countdown=manualSnapshot||operation==='countdown'
+      const permitted=program?storedReady:countdown?snapshotReady:ready
       if(reading||!permitted()||!unchanged())return {state:'changed'}
       // A rejected comparison can be the first sign that the saved
       // timer or access changed in another window.
@@ -3574,7 +3626,7 @@ function weekly(snapshot){
         panel.cancelWeather?.()
         panel.retireTimerReview()
       }else if(operation!=='copy-draft')clearStored()
-      if(operation!=='countdown')clearSnapshot()
+      if(!countdown)clearSnapshot()
       if(operation!=='timing'&&offerTiming)idleReport.textContent=''
       const initialForm=form()
       const active=()=>permitted()&&initialForm===form()&&unchanged()
@@ -3585,7 +3637,7 @@ function weekly(snapshot){
           panel?.holdAdvice?.()
           // A separate diagnostic can discover that the saved binding
           // changed. Never leave an old timer review ready to import.
-          if(operation==='timing'||operation==='countdown')panel?.retireTimerReview?.()
+          if(operation==='timing'||countdown)panel?.retireTimerReview?.()
         }
         return {state}
       }
@@ -3613,7 +3665,7 @@ function weekly(snapshot){
       reading=true
       render()
       try{
-        if(!await matches())return confirming?rejectSaved():unverified('configuration')
+        if(!await matches())return confirming||manualSnapshot?rejectSaved():unverified('configuration')
         if(!active())return {state:'changed'}
         // The modal can keep its original settings. Check the file again
         // in the child that supplied this specific estimate, without BLE.
@@ -3637,12 +3689,12 @@ function weekly(snapshot){
           return {state:active()?'current':'changed'}
         }
         const refresh=program||operation==='weekly-status'||operation==='cycle-days-status'
-        const interval=operation==='days'||operation==='cycle-days-status',timing=operation==='timing',countdown=operation==='countdown'
+        const interval=operation==='days'||operation==='cycle-days-status',timing=operation==='timing'
         const body={address:known.address,addressType:known.addressType}
         if(timing)body.confirm='idle-only'
-        if(countdown)body.confirm='countdown-only'
+        if(countdown)body.confirm=manualSnapshot?'view-countdown':'countdown-only'
         if(refresh)body.confirm=operation
-        const path=refresh?'/'+operation:countdown?'/countdown':timing?'/time-idle':interval?'/cycle-days':'/weekly'
+        const path=refresh||countdown?'/'+operation:timing?'/time-idle':interval?'/cycle-days':'/weekly'
         const expected=program?'program':countdown?'countdown':timing?'idle':interval?'interval':'estimate'
         let result
         try{result=await ask(()=>host.request(path,body))}
@@ -3650,7 +3702,7 @@ function weekly(snapshot){
         if(!mounted())return {state:'changed'}
         // Capture the reply before yielding to the host a second time.
         const noLink=timing&&noLinkReply(result)
-        if(program)result=programFields(result)
+        if(program||countdown)result=programFields(result)
         const {state,pattern,days,delay,at,minutes,line,elapsedMs,kind,seconds,reviewId}=result??{}
         if(state==='configuration')return rejectSaved()
         const keys=Object.keys(result??{}).sort().join('|')
@@ -3658,7 +3710,7 @@ function weekly(snapshot){
         // A failed read can coincide with a host edit. Conversely the
         // modal can cache its original settings, so a missing service reply
         // cannot establish that the saved timer is still the same.
-        if(!await matches())return unverified('configuration')
+        if(!await matches())return manualSnapshot?rejectSaved():unverified('configuration')
         if(state!==expected){
           if(noLink&&state==='no-link')return unverified(attached&&active()?'no-link':'changed')
           if(keys==='state'&&state==='expired')return unverified('expired')

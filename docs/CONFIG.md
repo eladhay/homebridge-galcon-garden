@@ -80,11 +80,15 @@ A mismatch, clock change, stale forecast or missing coverage can prevent a resul
 
 ## Read time left once
 
-On a saved **Status only** link, use **Time left on a run → Read time left once** during an existing supervised run. Skip this check if you need the app to stop water. It can occupy Bluetooth for up to 55 seconds. Never start a run to diagnose a display problem.
+Keep your current permissions. A saved, enabled timer supports this check in both **Status only** and **Manual** modes. Never start a run to diagnose a display problem.
+
+1. During an existing supervised run, open **Time left on a run**. If you need to stop watering, use Stop immediately. A reading can occupy Bluetooth for up to 55 seconds.
+2. Choose **Read time left once**. Garden requests one status update. If the timer reports a countdown, the number shows how much time it reported at the check.
+3. Close the section to clear the result. With manual access, the display expires one minute after the click or sooner for a shorter reading. Garden checks for expiry again when you return to the page. A blank or expired result does not mean the valve closed.
 
 ![A simulated fixed snapshot of time remaining with the type of run still unconfirmed](images/time-left.png)
 
-The snapshot stays fixed. It cannot confirm the source of a run or whether water flows. Keep the local shutoff accessible. Never revoke manual access during a run to expose this option.
+The snapshot stays fixed. **Unconfirmed** means Garden could read the time but could not identify the type of run. Check flow independently and keep the local shutoff accessible. The reading never starts, extends or stops a run.
 
 ## Plan a weekly or cyclic draft
 

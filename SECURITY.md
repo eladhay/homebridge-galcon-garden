@@ -24,7 +24,7 @@ This package does not include a timer program writer. Status-only access can sti
 
 ## Access and data
 
-The optional [countdown snapshot](docs/CONFIG.md#read-time-left-once) uses one status refresh on a saved status-only link. A settings user can learn whether a countdown was reported and how much time it showed. This can reveal household activity. The editor discards the snapshot on closing the section. It does not save the observation with settings, send it to Home or use it for a control decision. Protect access to the dashboard and keep real readings out of screenshots.
+The optional [countdown snapshot](docs/CONFIG.md#read-time-left-once) uses one status refresh on a saved, enabled link. With manual access the separate read-only request checks permission again before returning a number. It cannot authorize an edit or a valve operation. A settings user can learn whether a countdown was reported and how much time it showed. This can reveal household activity. The editor discards the snapshot on closing the section. It does not save the observation with settings, send it to Home or use it for a control decision. Protect access to the dashboard and keep real readings out of screenshots.
 
 [Check this server](docs/CONFIG.md#check-this-server) is available before linking. Its settings request accepts only an empty object. An ordinary Linux account can query local controller support, power and LE availability, then try opening an unconnected socket. The reply contains a fixed outcome and excludes adapter addresses and raw kernel data. This action never scans, selects a timer or changes permissions.
 
