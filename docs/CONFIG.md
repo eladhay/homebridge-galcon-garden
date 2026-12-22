@@ -121,10 +121,12 @@ Resolve unsaved edits or pending file reads first. With a linked timer, use **Ap
 
 **This permission allows real water to flow.** Begin with a verified status-only setup and [two reliable Home visits](INSTALL.md#check-the-home-tile-after-an-update). Stay beside the idle valve with a working local shutoff. Disable competing automations.
 
-1. Select **Allow manual watering**. For a first trial, leave **Maximum per run** at five minutes and **Default duration** at one minute. The maximum limits future starts. Restarting the bridge restores the saved default.
+1. Select **Allow manual watering**. For a one-minute trial, set both **Maximum per run** and **Default duration** to **1 min**. The default sets the starting value after a restart. The plugin rejects requests above the maximum, even if Home remembers a longer time.
 2. Confirm the intended timer and permission after setting the times. Review the preview above **Apply to Homebridge**. Reconfirm whenever saving with manual access, including draft edits. Limits over five minutes need an additional experimental-use confirmation.
-3. Apply, save, restart as prompted and wait for fresh status. In Home, check **Enable Zone** separately. Select a one-minute **Default Run Time**, reopen it and verify the value before tapping **On** once.
+3. Apply, save and restart as prompted. Reopen Plugin Config and verify both one-minute values. Wait for fresh status. In Home, check **Enable Zone** separately. Select a one-minute **Default Run Time**, reopen it and verify the value before tapping **On** once.
 4. Verify actual flow and automatic shutoff. If testing early Stop, use **Off** on a separate supervised manual run. If a command times out, check the water immediately. **Never repeat an uncertain Start.** Use the local shutoff if flow continues.
+
+The example below shows the initial five-minute maximum. Lower it before the one-minute trial. This setting only limits manual starts through the plugin. A stored timer program keeps its own duration.
 
 ![Sample manual access settings before confirming the intended timer](images/manual-control.png)
 

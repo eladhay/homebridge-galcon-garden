@@ -102,6 +102,27 @@ for(const order of ['Active first','duration first']){
      }finally{x.close()}
    }
  })
+ test(order+' rejects a stale longer Start after the same valve is capped at one minute',async()=>{
+   const prior=await launch({duration:60,maximumDuration:300})
+   try{await prior.set('SetDuration',300,phone)}finally{prior.close()}
+   const x=await launch({duration:60,maximumDuration:60},prior.device)
+   try{
+     a.equal(x.registers,0)
+     a.equal(x.errors,0)
+     a.equal(x.char('SetDuration').props.maxValue,60)
+     a.equal(await x.get('SetDuration'),60)
+     const stale=await together(x,pair(300))
+     a.equal(stale[index].status,'rejected')
+     a.equal(stale[1-index].reason,x.api.hap.HAPStatus.INVALID_VALUE_IN_REQUEST)
+     a.deepEqual(x.writes,[])
+     a.equal(await x.get('SetDuration'),60)
+     const accepted=await together(x,pair(60))
+     a.deepEqual(accepted.map(r=>r.status),['fulfilled','fulfilled'])
+     a.equal(await x.get('RemainingDuration'),60)
+     await x.set('Active',0,phone)
+     a.deepEqual(x.writes,[{action:'start',seconds:60},{action:'stop'}])
+   }finally{x.close()}
+ })
  test(order+' rejects invalid times without falling back to three hours',async()=>{
    // 61 reaches the plugin. Values outside the advertised range or type
    // can be rejected by HAP before it calls the duration setter.

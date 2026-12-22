@@ -7,7 +7,7 @@ This source preview targets one Galcon GL7001A per Linux bridge. The package is 
 | Area | Evidence | Remaining limit |
 | --- | --- | --- |
 | Bluetooth and valve | Hardware checks on a GL7001A included idle readings, supervised short manual watering, local expiry and early Stop. | These observations cover one controller and earlier builds. They cannot establish the behavior of every firmware, host or duration. |
-| Programs | With manual access enabled, the packaged editor server read a Weekly pattern from a GL7001A. The days, numbered start, time and duration matched the reference. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. A server response and a separate browser replay cannot verify the full dashboard on hardware. The preview does not write schedules. |
+| Programs | In a test dashboard, **Read stored program** reached a GL7001A through the packaged editor and server. The Weekly days, numbered start, time and duration matched the reference. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. The test dashboard supplied the saved timer link. The native dashboard still needs a separate check. The preview does not write schedules. |
 | Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. | These tests substitute a simulated worker. They do not verify a host’s radio or water flow. |
 | Dashboard | Offline browser checks exercise the editor with sample settings, saved drafts and simulated forecasts. | A host may display a simpler form. The native HOOBS configuration screen remains unverified. |
 | Weather | Synthetic forecasts exercise hourly thresholds, missing data, expired forecasts and multiple starts inside a proposed pause. | A prediction cannot establish actual rain, a controller suspension or independent resumption of watering. |
@@ -22,7 +22,9 @@ For supported software ranges, see the [package engines](../package.json). A com
 
 A controller can stop listening while HomeKit is waiting to send a batch of updates. If another listener stays connected, Garden can detect the gap on the original connection. When that reader returns, Garden checks for a fresh idle reading from the same Bluetooth worker. It can then send just the missed fields once. The opportunity expires after 15 seconds and uses the next scheduled reading. A newer read or a tap takes priority.
 
-In a test with the Homebridge library and a simulated timer, the first reply arrived after 9.4 seconds. The returning reader missed all three activity fields on the previous build. The updated build delivered all three on the next verified idle reading. The other reader received no duplicates. This test leaves the Mac display and visits that send no request unverified.
+In a test with the Homebridge library and a simulated timer, the first reply arrived after 9.4 seconds. The returning reader missed all three activity fields on the previous build. The updated build delivered all three on the next verified idle reading. The other reader received no duplicates. This simulation cannot establish what a paired controller displays.
+
+**Paired Mac observation.** On two cold overview visits with a real timer, one stayed Off from the first readable sample. On the other, **No Response** cleared on its own after about 3½ seconds. Off remained visible for another 48 seconds. Neither visit opened the tile or settings. The observation confirms recovery in that case. It cannot identify which update reached the Mac or establish reliable recovery on other visits or clients.
 
 ### Check a real visit
 
