@@ -12,14 +12,14 @@ const {tmpdir} = require('node:os')
 const root=resolve(__dirname,'..')
 const output=join(root,'docs/images')
 const read=file=>readFileSync(join(root,file),'utf8')
-const shots={'link-timer':1196,'timer-response':329,'stored-program':612,'time-left':305,'manual-control':842,'weekly-draft':772,'weekly-compare':559,'weekly-review':835,
+const shots={'link-timer':1196,'timer-response':329,'stored-program':612,'weekly-view':430,'time-left':305,'manual-control':842,'weekly-draft':772,'weekly-compare':559,'weekly-review':835,
   'cyclic-compare':660,'cyclic-review':899,'mode-compare':520,'weekly-import':502,'weekly-reader':842,
   'cyclic-draft':829,'cyclic-reader':1380,'rain-preview':1382,'rain-hours':592,'pause-coverage':578,'pause-until':509}
 
 // Run inside the local HTML fixture. Exercise the editor's own input handlers.
-function startHost(id){
-  Date.now=()=>Date.UTC(2027,1,14,5,30)
-  const sample={platform:'GalconGarden',name:'Garden',address:'02:00:00:00:A3:21',addressType:'public',
+function startHost(id,weekly){
+  Date.now=()=>weekly?Date.UTC(2027,0,1):Date.UTC(2027,1,14,5,30)
+  const sample=weekly?{...weekly.saved,enableControl:true}:{platform:'GalconGarden',name:'Garden',address:'02:00:00:00:A3:21',addressType:'public',
     enabled:true,enableControl:false,maximumDuration:300,duration:60}
   window.homebridge=Object.freeze({
     // Reader controls require a full UI X host. Every example keeps Save off.
@@ -39,6 +39,12 @@ function startHost(id){
       if(path!=='/program-status'||body.confirm!=='program-status'||body.address!==sample.address||body.addressType!==sample.addressType)
         throw Error('Unexpected program request')
       return {state:'program',pattern:'cyclic',days:4,delay:1,at:'06:00',minutes:15}
+    }}:{}),
+    ...(id==='weekly-view'?{request:async(path,body)=>{
+      if(path!=='/view-program'||body.confirm!=='view-program'||body.address!==sample.address.toUpperCase()||
+         body.addressType!==sample.addressType||Object.keys(body).length!==3)
+        throw Error('Unexpected view request')
+      return {state:'program',pattern:'weekly',line:weekly.line}
     }}:{}),
     ...(id==='time-left'?{request:async(path,body)=>{
       if(path!=='/countdown'||body.confirm!=='countdown-only'||body.address!==sample.address||body.addressType!==sample.addressType)
@@ -81,6 +87,17 @@ async function navigate(id){
     if(g('placement').hidden||g('control').checked||!g('idle-report').textContent.includes('7120 ms'))
       throw Error('Missing sample placement result')
     top=g('enabled').closest('label').getBoundingClientRect().top-10
+  }else if(id==='weekly-view'){
+    g('stored').open=true
+    await g('read-program').onclick()
+    if(g('stored').hidden||!g('enabled').checked||!g('control').checked||g('stored-card').hidden||
+       !g('stored-help').textContent.includes('Manual watering stays enabled')||
+       g('stored-kind').textContent!=='Weekly pattern'||g('stored-days').textContent!=='Mon, Wed, Fri'||
+       g('stored-slot').textContent!=='Start 4'||g('stored-time').textContent!=='06:37'||
+       g('stored-length').textContent!=='24 min'||!g('stored-copy').hidden||!g('stored-delay-row').hidden||
+       g('review-copy').onclick||g('copy-draft').onclick||!g('apply').disabled)
+      throw Error('Missing read-only Weekly sample')
+    top=g('stored').getBoundingClientRect().top-12
   }else if(id==='stored-program'){
     set(p('planZone'),'UTC')
     g('stored').open=true
@@ -282,7 +299,7 @@ async function navigate(id){
   document.body.style.position='relative'
   document.body.style.top=-Math.floor(top)+'px'
   const edge=(element,key='bottom')=>Math.round(element.getBoundingClientRect()[key])
-  const sizes=[innerWidth,innerHeight,edge(id==='timer-response'?g('placement'):id==='stored-program'?g('stored'):id==='time-left'?g('snapshot'):g('message')),edge(g('programs')),edge(p('planZone')),
+  const sizes=[innerWidth,innerHeight,edge(id==='timer-response'?g('placement'):['stored-program','weekly-view'].includes(id)?g('stored'):id==='time-left'?g('snapshot'):g('message')),edge(g('programs')),edge(p('planZone')),
     edge(p('examplePlay')),edge(p('planScenario'),'top'),edge(g('draftAction')),edge(g('apply')),edge(p(id==='mode-compare'?'modeCompare':'weekCompare')),edge(p('weekImport')),
     id==='cyclic-reader'?edge(p('programDifference')):(id==='cyclic-compare'||id==='cyclic-review')?edge(p('cycleCompare')):0,
     edge(p(id==='rain-hours'?'rainBreakdown':'pauseCheck'))]
@@ -295,7 +312,12 @@ function render(id){
   const linked='<script src="editor.js"></script>'
   assert.equal(shell.split(linked).length,2)
   const policy="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"
-  const run=fn=>'<script>('+String(fn)+')('+JSON.stringify(id)+')</script>'
+  const args=[id]
+  if(id==='weekly-view'){
+    const {saved,line}=require('../test/weekly-editor-fixture.cjs')
+    args.push({saved,line})
+  }
+  const run=fn=>'<script>('+String(fn)+')(...'+JSON.stringify(args).replaceAll('<','\\u003c')+')</script>'
   return '<!doctype html><html lang="en"><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="'+policy+'">'+
     '<style>body{margin:0;padding:12px 24px 84px;color:#193d32;background:white;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}input,select,textarea{background:white;color:inherit}</style><body>'+
     run(startHost)+shell.replace(linked,()=>'<script>'+script+'</script>')+

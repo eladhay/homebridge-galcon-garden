@@ -670,13 +670,13 @@ async function main(){
     // The illustrated guide supplies its own sample host. Exercise that
     // separate read and review path without replacing the committed image.
     if(!file){
-      for(const id of ['weekly-reader','mode-compare','stored-program']){
+      for(const id of ['weekly-reader','mode-compare','weekly-view','stored-program']){
         const html=join(tmp,id+'.html'),png=join(tmp,id+'.png')
         writeFileSync(html,render(id))
         const sample=await browser({html,width:672,height:shots[id],tmp,png})
         assert.ok(/<body[^>]*data-bounds=/.test(sample)&&!/<body[^>]*data-error=/.test(sample))
       }
-      console.log('Weekly estimate, program comparison and stored program rendered with sample data.')
+      console.log('Weekly estimate, program comparison and stored Weekly and Cyclic patterns rendered with sample data.')
     }
     console.log('Sample setup, consent, weekly comparison, narrow layout, cyclic, pause impact, rain, forecast import, Weekly estimate review, removal and discard passed in '+(webkit?'WebKit':'Chrome')+(file?' using the UI X 5.30.2 browser helper.':'.'))
     if(!file)await require('./check-inline-editor.cjs')()

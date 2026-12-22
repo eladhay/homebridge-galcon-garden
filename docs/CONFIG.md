@@ -58,11 +58,15 @@ A saved, enabled link can show a supported pattern even with manual access enabl
 2. Garden requests status once. If idle, it reads the program twice. Busy, unsupported or conflicting replies cannot confirm a pattern.
 3. Compare the [recognized fields](PROGRAM.md#what-the-reader-recognizes) with Galcon BT. The stored delay cannot establish the next actual watering date. Close the section to clear the snapshot.
 
-![Simulated Cyclic reading with an assumed first date and a separate confirmation before replacing the preview](images/stored-program.png)
+With **Allow manual watering** enabled, this panel is read-only. You can check the program and keep Stop available in Home. **Review as draft** appears only on a saved **Status only** link.
+
+![Fictional Weekly reading with manual watering enabled. Start 4 runs at 06:37 on Monday, Wednesday and Friday for 24 minutes.](images/weekly-view.png)
 
 ### Copy a reading to the planner
 
 This requires a saved **Status only** link. First choose the garden time zone in the planner. After a successful read, select **Review as draft**. Check the selected days, numbered start, duration or projected first date. Within five minutes of starting the read, choose **Replace preview** or cancel.
+
+![Simulated Cyclic reading with an assumed first date and a separate confirmation before replacing the preview](images/stored-program.png)
 
 Replacing the preview resets both planner tabs, copies only the selected program, clears the forecast and turns rain advice off. The saved draft and the timer stay unchanged. A conflicting reading can leave a warning even after closing the panel. Resolve it before relying on advice.
 

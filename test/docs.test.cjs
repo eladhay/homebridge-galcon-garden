@@ -102,6 +102,10 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
     "docs/images/weekly-draft.png": [
         1344,
         1544
+    ],
+    "docs/images/weekly-view.png": [
+        1344,
+        860
     ]
 }))
   assert.ok(readme.size && images('docs/CONFIG.md').size)
