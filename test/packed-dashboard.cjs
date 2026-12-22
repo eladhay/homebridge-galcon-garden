@@ -857,6 +857,15 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.equal(await field('gg-stored-time').textContent(),'06:37')
   assert.match(await field('gg-stored-when').innerText(),/Estimated.*2027-01-01 06:37.*UTC/)
   assert.match(await field('gg-stored-rain-result').innerText(),/Threshold met.*2.6 mm/)
+  // Friday 06:37 for 24 minutes. Only the forecast for Friday was checked.
+  // The following Monday is outside the forecast and outside the preview.
+  const conditional=await field('gg-stored-rain-result').innerText()
+  assert.match(conditional,/2027-01-01 07:02[\s\S]*2027-01-04 06:37/)
+  assert.match(conditional,/preview only/i)
+  assert.equal(await field('gg-stored').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
+  assert.ok(await apply.isDisabled() && await save.isDisabled() && await control.isChecked())
+  assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
+  assert.equal(state.lookups,lookups)
   if(process.argv.includes('--capture-program-rain')){
     await field('gg-stored').screenshot({path:'docs/images/program-rain.png',animations:'disabled'})
   }

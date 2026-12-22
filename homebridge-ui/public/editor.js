@@ -606,6 +606,13 @@
       ui['stored-card'].hidden=ui['stored-delay-row'].hidden=true
       for(const part of ['note','kind','repeat','days','slot','time','length','delay'])ui['stored-'+part].textContent=''
     }
+    // A forecast belongs to the visible visit that requested the program.
+    // Losing that visit revokes only the forecast, never a manual control.
+    let rainVisit=0,wakeRain
+    function leaveRain(){
+      rainVisit++
+      clearRain?.()
+    }
     function reportRain(summary,lifetime,atZone,started){
       const box=$('stored-rain'),when=$('stored-when'),result=$('stored-rain-result')
       if(!box||!when||!result)return
@@ -615,27 +622,43 @@
       if(!rain||zone!==atZone||!summary.current())return
       // The displayed comparison belongs to this reading alone. Discard
       // on a hidden page, changes or expiry without affecting Copy or Stop.
-      const remaining=lifetime.check()
-      const elapsed=programLifetimeMs-remaining
-      const limit=rain.utc===undefined?remaining:Math.min(remaining,rain.utc-Date.now(),rain.utc-started-elapsed)
-      if(limit<=0||document.hidden)return
+      const remaining=()=>{
+        const ms=lifetime.check()
+        if(rain.utc===undefined)return ms
+        return Math.min(ms,rain.utc-Date.now(),rain.utc-started-(programLifetimeMs-ms))
+      }
+      if(!(remaining()>0)||document.hidden)return
+      let timer
+      const dismiss=()=>{
+        if(clearRain!==dismiss)return
+        clearTimeout(timer)
+        clearRain=wakeRain=undefined
+        unwatch()
+        box.hidden=true
+        when.textContent=result.textContent=''
+      }
+      // Sleep can suspend both setTimeout and the monotonic clock. Recheck
+      // the original deadline locally. Never request another reading.
+      function check(wake=false){
+        if(clearRain!==dismiss)return
+        clearTimeout(timer)
+        try{
+          const ms=remaining()
+          if(ms>0&&!document.hidden&&ui.stored.open&&!ui.stored.hidden&&storedReady()&&rain.fresh()&&
+             (!wake||summary.current())){
+            timer=setTimeout(check,Math.min(500,ms))
+            return
+          }
+        }catch{}
+        dismiss()
+      }
+      const unwatch=rain.watch(dismiss)
+      clearRain=dismiss
+      wakeRain=()=>check(true)
       when.textContent=rain.when
       result.textContent=rain.result
       box.hidden=false
-      const dismiss=()=>{
-        unwatch()
-        clearTimeout(timer)
-        document.removeEventListener?.('visibilitychange',dismiss)
-        document.defaultView?.removeEventListener?.('pagehide',dismiss)
-        box.hidden=true
-        when.textContent=result.textContent=''
-        clearRain=undefined
-      }
-      const unwatch=rain.watch(dismiss)
-      const timer=setTimeout(dismiss,limit)
-      clearRain=dismiss
-      document.addEventListener?.('visibilitychange',dismiss)
-      document.defaultView?.addEventListener?.('pagehide',dismiss)
+      check()
     }
     function offerCopy(summary,result,visit,lifetime){
       if(!copyReady()||!summary.current?.())return
@@ -709,9 +732,22 @@
     if(offerStored){
       if(viewOnly)ui['stored-help'].textContent='Manual watering stays enabled. Check only when idle and nobody is about to start. This check briefly uses Bluetooth. Garden requests status once and reads the program twice if idle. Closing this section hides the result while the check finishes. No copying or saving here.'
       ui.stored.ontoggle=()=>{if(!ui.stored.open)clearStored()}
+      // Details can close and reopen before a single toggle is delivered.
+      if(typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))leaveRain()
+        }).observe(ui.stored,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+      }
+      document.addEventListener?.('visibilitychange',leaveRain)
+      document.defaultView?.addEventListener?.('pagehide',leaveRain)
+      const checkRain=()=>wakeRain?.()
+      document.addEventListener?.('resume',checkRain)
+      document.defaultView?.addEventListener?.('pageshow',checkRain)
+      document.defaultView?.addEventListener?.('focus',checkRain)
       ui['read-program'].onclick=async()=>{
         if(reading||!storedReady()||!ui.stored.open||ui.stored.hidden||ui['read-program'].disabled)return
         clearStored()
+        const forecastVisit=document.hidden?undefined:rainVisit
         const visit=programVisit,started=Date.now(),lifetime=hostDeadline(programLifetimeMs)
         const atZone=panel.programZone?.()
         const attached=()=>storedReady()&&ui.stored.open&&visit===programVisit
@@ -736,7 +772,7 @@
             }
             note.textContent=''
             ui['stored-card'].hidden=false
-            reportRain(summary,lifetime,atZone,started)
+            if(forecastVisit===rainVisit)reportRain(summary,lifetime,atZone,started)
             if(canRead){
               offerCopy(summary,result,visit,lifetime)
             }

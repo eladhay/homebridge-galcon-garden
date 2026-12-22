@@ -3,9 +3,9 @@ const test=require('node:test')
 const a=require('node:assert/strict')
 const {open,saved,estimate,settle,deferred}=require('./weekly-editor-fixture.cjs')
 const trusted={isTrusted:true}
-function hourly(){
+function hourly(midnight=Date.UTC(2027,0,1)){
   return {utc_offset_seconds:0,hourly_units:{time:'unixtime',rain:'mm',showers:'mm',precipitation_probability:'%'},
-    hourly:{time:Array.from({length:168},(_,i)=>Date.UTC(2027,0,1,i)/1000),
+    hourly:{time:Array.from({length:168},(_,i)=>midnight/1000+i*3600),
       rain:Array(168).fill(1),showers:Array(168).fill(0),precipitation_probability:Array(168).fill(90)}}
 }
 
@@ -65,13 +65,16 @@ async function editor(options={}){
 const due=6.5*3600000
 const storedWeek={state:'program',pattern:'weekly',line:'Garden Weekly estimate | Mon Wed Fri | Start 1 | 07:00 | 1 min'}
 const storedCycle={state:'program',pattern:'cyclic',days:3,delay:0,at:'07:00',minutes:1}
+const pausePreview=/Preview only|Pause end|Next start \d/i
+const fridayPreview='\n\nPreview only · One start covered\nPause end 2027-01-01 07:02\nNext start 2027-01-04 07:00 (UTC)'
+const wetResult='Threshold met · 12 mm counted at 60% or higher. Target 2 mm.'
 async function readSchedule({state,field},reply){
   field('stored').open=true
   state.answer=()=>reply
   await field('read-program').onclick()
 }
-async function withWeather({cyclic=false,manual=false,when=due,wet=true}={}){
-  const ui=await editor({blocks:[{...saved,enableControl:manual}]})
+async function withWeather({cyclic=false,manual=false,when=due,wet=true,pageEvents,integrated=false}={}){
+  const ui=await editor({blocks:[{...saved,enableControl:manual}],pageEvents,integrated})
   if(cyclic)ui.$('cyclicMode').onclick()
   await ui.advance(when)
   ui.begin().send()
@@ -90,6 +93,8 @@ test('a stored reading compares the matching first start with the received forec
     a.match(field('stored-when').textContent,cyclic?/Assumed/:/Estimated/)
     a.match(field('stored-rain-result').textContent,wet?/Threshold met.*12 mm/:/Below threshold.*0 mm/)
     a.match(field('stored-rain-result').textContent,/60%.*2 mm/)
+    if(wet&&!cyclic)a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
+    else a.doesNotMatch(field('stored-rain-result').textContent,pausePreview)
     a.equal(panel.encode(),draft)
     a.equal(state.writes,0)
     a.equal(field('control').checked,manual)
@@ -101,8 +106,66 @@ test('a stored reading compares the matching first start with the received forec
     a.equal(field('stored-rain-result').textContent,'')
   }
 })
+test('one stored Weekly pause spans local midnight without assigning weather to the following start',async()=>{
+  const ui=await editor(),{$,field,state,panel}=ui
+  $('planZone').value='Asia/Kathmandu'
+  $('enable0').checked=false
+  $('enable3').checked=true
+  $('time4').value='23:58'
+  $('planMinutes').value='3'
+  $('planMinutes').oninput()
+  await ui.advance((17*60+43)*60000)
+  const draft=panel.encode(),data=hourly()
+  // 23:58 local is 18:13 UTC. The final covered hour ends at 07:00 UTC on Saturday.
+  for(const values of Object.values(data.hourly))values.length=32
+  ui.begin().send()
+  ui.sent[0].port.onmessage({data})
+  await readSchedule(ui,{...storedWeek,line:'Garden Weekly estimate | Mon Wed Fri | Start 4 | 23:58 | 3 min'})
+  a.equal(field('stored-rain').hidden,false)
+  a.equal(field('stored-rain-result').textContent,wetResult+
+    '\n\nPreview only · One start covered\nPause end 2027-01-02 00:02\nNext start 2027-01-04 23:58 (Asia/Kathmandu)')
+  a.equal(panel.encode(),draft)
+  a.equal(ui.sent.length,1)
+  a.deepEqual(state.calls.map(([path])=>path),['/program-status'])
+  a.equal(state.writes,0)
+})
+test('a wet later start or a forecast ending one hour early cannot supply a stored Weekly pause',async()=>{
+  for(const incomplete of [false,true]){
+    const ui=await editor(),{$,field,state}=ui,data=hourly()
+    await ui.advance(5.5*3600000)
+    // A check at 05:30 needs hours ending 07–18. This start needs 08–19.
+    if(incomplete)for(const values of Object.values(data.hourly))values.length=19
+    else data.hourly.rain.fill(0,8,20)
+    ui.begin().send()
+    ui.sent[0].port.onmessage({data})
+    a.match($('areaStatus').textContent,/Forecast ready/)
+    await readSchedule(ui,storedWeek)
+    const result=field('stored-rain-result').textContent
+    a.match(result,incomplete?/forecast coverage/i:/Below threshold.*0 mm/)
+    a.doesNotMatch(result,pausePreview)
+    a.equal(ui.sent.length,1)
+    a.deepEqual(state.calls.map(([path])=>path),['/program-status'])
+    a.equal(state.writes,0)
+  }
+})
+test('an ambiguous following start leaves only the first stored Weekly forecast',async()=>{
+  const ui=await editor(),{$,field,state}=ui,friday=Date.UTC(2027,10,5)
+  await ui.advance(friday-Date.UTC(2027,0,1)+5*3600000)
+  // Friday 01:30 is unique. Sunday 01:30 occurs twice when New York leaves daylight saving.
+  $('planZone').value='America/New_York'
+  $('planTime').value='01:30'
+  $('day0').onclick()
+  ui.begin().send()
+  ui.sent[0].port.onmessage({data:hourly(friday)})
+  await readSchedule(ui,{...storedWeek,line:'Garden Weekly estimate | Sun Mon Wed Fri | Start 1 | 01:30 | 1 min'})
+  a.match(field('stored-when').textContent,/2027-11-05.*01:30.*America\/New_York/)
+  a.equal(field('stored-rain-result').textContent,wetResult)
+  a.equal(ui.sent.length,1)
+  a.deepEqual(state.calls.map(([path])=>path),['/program-status'])
+  a.equal(state.writes,0)
+})
 test('the timer card cannot use fictional rain or reassociate a forecast with different timing',async()=>{
-  for(const reason of ['off','sample','time','slot','day','duration','different mode','too early','restored','old','scenario']){
+  for(const reason of ['off','sample','time','slot','day','duration','second start','different mode','too early','restored','old','scenario']){
     const ui=['off','sample'].includes(reason)?await editor():await withWeather({when:reason==='too early'?0:due})
     const {field,$}=ui
     let row={...storedWeek}
@@ -111,6 +174,7 @@ test('the timer card cannot use fictional rain or reassociate a forecast with di
     if(reason==='slot')row.line=row.line.replace('Start 1','Start 2')
     if(reason==='day')row.line=row.line.replace('Mon ','')
     if(reason==='duration')row.line=row.line.replace('1 min','2 min')
+    if(reason==='second start'){$('time2').value='08:31';$('enable1').checked=true;$('enable1').oninput()}
     if(reason==='different mode')row=storedCycle
     if(reason==='restored')$('chance').value='80%'
     if(reason==='old')await ui.advance(7200001)
@@ -119,9 +183,13 @@ test('the timer card cannot use fictional rain or reassociate a forecast with di
     a.ok(!field('stored-card').hidden,reason)
     a.equal(field('stored-rain').hidden,['off','restored'].includes(reason),reason)
     a.doesNotMatch(field('stored-rain-result').textContent,/Threshold met|Below threshold|mm/,reason)
+    a.doesNotMatch(field('stored-rain-result').textContent,pausePreview,reason)
     if(reason==='too early')a.match(field('stored-rain-result').textContent,/expire/i)
     if(reason==='slot')a.match(field('stored-rain-result').textContent,/differ/i)
     if(reason==='sample')a.match(field('stored-rain-result').textContent,/forecast/i)
+    a.equal(ui.state.writes,0,reason)
+    a.deepEqual(ui.state.calls.map(([path])=>path),['/program-status'],reason)
+    a.equal(ui.sent.length,['off','sample'].includes(reason)?0:1,reason)
   }
 })
 test('silently restored Ready and idle requires an explicit refresh before a timer forecast',async()=>{
@@ -131,18 +199,20 @@ test('silently restored Ready and idle requires an explicit refresh before a tim
   $('planScenario').value='good'
   await readSchedule(ui,storedWeek)
   a.match(field('stored-rain-result').textContent,/refresh the preview/)
+  a.doesNotMatch(field('stored-rain-result').textContent,pausePreview)
   $('recalculate').onclick()
   await readSchedule(ui,storedWeek)
-  a.match(field('stored-rain-result').textContent,/Threshold met/)
+  a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
 })
 test('the stored forecast follows the preview clock and cannot survive a silent restore or a non-input edit',async()=>{
-  for(const reason of ['day','mode','sample','silent','clock','conflict','area','settings']){
+  for(const reason of ['day','mode','off','sample','silent','clock','conflict','area','settings']){
     const ui=await withWeather(),{field,$}=ui
     await readSchedule(ui,storedWeek)
     await ui.advance(60000)
-    a.match(field('stored-rain-result').textContent,/Threshold met/)
+    a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
     if(reason==='day')$('day1').onclick()
     if(reason==='mode')$('cyclicMode').onclick()
+    if(reason==='off'){$('rainOpt').checked=false;$('rainOpt').oninput()}
     if(reason==='sample')$('useSample').onclick()
     if(reason==='silent'){$('chance').value='80%';await ui.advance(60000)}
     if(reason==='clock'){await ui.advance(240000,true);await ui.advance(60000)}
@@ -155,6 +225,23 @@ test('the stored forecast follows the preview clock and cannot survive a silent 
     a.equal(ui.state.calls.length,1)
   }
 })
+test('a new read retires the pause immediately and a pending edit cannot revive it',async()=>{
+  const ui=await withWeather(),{$,field,state}=ui,gate=deferred()
+  await readSchedule(ui,storedWeek)
+  a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
+  const reading=readSchedule(ui,gate.promise)
+  await settle()
+  a.ok(field('stored-rain').hidden)
+  a.equal(field('stored-rain-result').textContent,'')
+  $('planMinutes').value='2'
+  $('planMinutes').oninput()
+  gate.resolve(storedWeek)
+  await reading
+  a.doesNotMatch(field('stored-rain-result').textContent,pausePreview)
+  a.equal(ui.sent.length,1)
+  a.deepEqual(state.calls.map(([path])=>path),['/program-status','/program-status'])
+  a.equal(state.writes,0)
+})
 test('a read crossing the planned start keeps the timer record without offering a later rain decision',async()=>{
   for(const cyclic of [false,true]){
     const ui=await withWeather({when:7*3600000-15000,cyclic}),{state,field}=ui,gate=deferred()
@@ -166,6 +253,7 @@ test('a read crossing the planned start keeps the timer record without offering 
     await reading
     a.equal(field('stored-time').textContent,'07:00')
     a.doesNotMatch(field('stored-rain-result').textContent,/Threshold met|Below threshold|mm/)
+    a.doesNotMatch(field('stored-rain-result').textContent,pausePreview)
     a.equal(ui.sent.length,1)
     a.equal(state.writes,0)
   }
@@ -174,7 +262,7 @@ test('a forecast comparison ends on the start or the five-minute read deadline a
   for(const gap of [1,30]){
     const ui=await withWeather({when:7*3600000-gap*60000}),{field}=ui
     await readSchedule(ui,storedWeek)
-    a.match(field('stored-rain-result').textContent,/Threshold met/)
+    a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
     await ui.advance(Math.min(gap,5)*60000)
     a.ok(field('stored-rain').hidden)
     a.equal(field('stored-rain-result').textContent,'')
@@ -183,6 +271,69 @@ test('a forecast comparison ends on the start or the five-minute read deadline a
     a.equal(ui.state.calls.length,1)
   }
 })
+function noRainAfterVisit({field,state,sent},manual=false){
+  a.equal(sent.length,1)
+  a.deepEqual(state.calls.map(([path])=>path),[manual?'/view-program':'/program-status'])
+  a.equal(state.writes,0)
+  a.equal(state.canSave,false)
+  a.equal(field('control').checked,manual)
+  a.equal(field('stored-rain').hidden,true)
+  a.equal(field('stored-when').textContent,'')
+  a.equal(field('stored-rain-result').textContent,'')
+}
+for(const wake of ['focus','pageshow','resume','timer'])for(const gap of [1,30]){
+  const deadline=gap===1?'first start':'five-minute read deadline'
+  test('stored Weekly rain preview clears on '+wake+' after sleep past the '+deadline,async()=>{
+    const pageEvents={}
+    const ui=await withWeather({when:7*3600000-gap*60000,pageEvents}),{field}=ui
+    await readSchedule(ui,storedWeek)
+    a.equal(field('stored-rain').hidden,false)
+    a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
+    // Suspend local timers and the elapsed clock. Only wall time crosses the deadline.
+    await ui.advance(Math.min(gap,5)*60000+1,true)
+    if(wake==='timer')await ui.advance(500)
+    else pageEvents[wake]()
+    noRainAfterVisit(ui)
+  })
+}
+for(const leave of ['close and reopen','hide and return'])for(const pending of [false,true]){
+  test('stored Weekly rain cannot return after '+leave+' with a '+(pending?'pending':'visible')+' result',async()=>{
+    for(const manual of [false,true]){
+      const pageEvents={},gate=deferred()
+      const ui=await withWeather({manual,pageEvents,integrated:true}),{field,document}=ui
+      // The fixture creates fields lazily. Mirror the initially empty, hidden rain box.
+      field('stored-rain').hidden=true
+      field('stored-when').textContent=field('stored-rain-result').textContent=''
+      const reading=readSchedule(ui,gate.promise)
+      await settle()
+      a.equal(ui.state.calls.length,1)
+      if(!pending){
+        gate.resolve(storedWeek)
+        await reading
+        a.equal(field('stored-rain').hidden,false)
+        a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
+      }
+      if(leave==='close and reopen'){
+        // The browser can combine both changes into a single toggle while open.
+        const details=field('stored')
+        details.open=false
+        details.open=true
+        pageEvents.stored?.([{attributeName:'open',oldValue:''},{attributeName:'open',oldValue:null}])
+        details.ontoggle()
+      }else{
+        document.hidden=true
+        pageEvents.visibilitychange()
+        document.hidden=false
+        pageEvents.visibilitychange()
+      }
+      if(pending){
+        gate.resolve(storedWeek)
+        await reading
+      }
+      noRainAfterVisit(ui,manual)
+    }
+  })
+}
 test('timing edits preserve pending and completed timer comparisons over an existing forecast',async()=>{
   for(const cyclic of [false,true])for(const change of ['areaLead','areaLater']){
     const ui=await editor(),{$,state,panel}=ui,gate=deferred()
@@ -799,5 +950,44 @@ test('a late or unapproved iframe message cannot start the lookup, including aft
     await receive({source:parent,ports:[port],data:{coords,wall:now,mono:now}})
     a.equal(calls,count)
     a.ok(closed)
+  }
+})
+
+for(const wake of ['focus','resume','timer']){
+  test('stored pause respects the forecast clock before either display deadline on '+wake,async()=>{
+    const pageEvents={}
+    const ui=await withWeather({pageEvents}),{field}=ui
+    await readSchedule(ui,storedWeek)
+    a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
+    // Less than both the five-minute view limit and the time until the
+    // first start. Only the forecast's clock tolerance has been exceeded.
+    await ui.advance(150000,true)
+    if(wake==='timer')await ui.advance(500)
+    else pageEvents[wake]()
+    await settle()
+    a.ok(field('stored-rain').hidden)
+    a.equal(field('stored-rain-result').textContent,'')
+    a.equal(field('stored-time').textContent,'07:00')
+    a.equal(ui.sent.length,1)
+    a.equal(ui.state.calls.length,1)
+    a.equal(ui.state.writes,0)
+  })
+}
+
+test('silently revoked link hides a forecast on return without changing manual controls',async()=>{
+  for(const manual of [false,true]){
+    const pageEvents={}
+    const ui=await withWeather({manual,pageEvents}),{field}=ui
+    await readSchedule(ui,storedWeek)
+    a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
+    field('enabled').checked=false
+    pageEvents.focus()
+    await settle()
+    a.ok(field('stored-rain').hidden)
+    a.equal(field('stored-rain-result').textContent,'')
+    a.equal(field('control').checked,manual)
+    a.equal(ui.sent.length,1)
+    a.equal(ui.state.calls.length,1)
+    a.equal(ui.state.writes,0)
   }
 })

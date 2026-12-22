@@ -77,7 +77,7 @@ REVIEWED_IMAGES = {
     'docs/images/manual-control.png': '9dd7cbd49b0c8fbd50dc3c9e1ca25ee7ed18ffdf737390d34f4a4172ed00c268',
     'docs/images/pause-coverage.png': 'f083f4e968dcd8b1fb70502b6f0d6cb646a465016440faa1b7528989142012d5',
     'docs/images/pause-until.png': 'e7c3ba6fd42cae642068b047e8181ac5b361562e47729a95838c0a009dfd1f54',
-    'docs/images/program-rain.png': 'efd817ebb53b541b0983c797be211f7c6d7a8f21a85b624fb42d0037a249d944',
+    'docs/images/program-rain.png': 'ea947cc6584790cfe3405fd8c96a9f722b13d70042092982bd57ca5aebcc1655',
     'docs/images/rain-hours.png': 'e629c9ced0fb4be7063446dec4ebbf2ca75d696695dc6aff67129e4b2392d253',
     'docs/images/stored-program.png': 'dcc0d2cd3f91c10c6548f89db24ebc40473bef587755f32df54f639d9dfabf9f',
     'docs/images/time-left.png': 'bb028b6310dab86a1cf36137b0c6b67bcbbd846ceb675a7ffcc84181d34090a8',

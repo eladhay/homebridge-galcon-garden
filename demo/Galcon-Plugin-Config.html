@@ -88,6 +88,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-stored-card small{font-size:13px;margin:0;padding:0 14px 12px}
 #gg-stored-rain{margin:4px 12px 10px;padding:10px 12px;background:white;color:#173f34;border-radius:9px;line-height:1.45}
 #gg-stored-rain b,#gg-stored-rain span{display:block}
+#gg-stored-rain-result{white-space:pre-line}
 #gg-stored-rain b{font-size:13px;font-weight:650;margin-bottom:3px}
 #gg-stored-rain span+span{font-size:13px;color:#44665b;margin-top:4px}
 #gg-stored-note:not(:empty){padding-top:8px}
@@ -2041,6 +2042,23 @@ function weekly(snapshot){
     $('unit').value,$('cycleRepeats').checked,$('startAtEnabled').checked,$('cycleDuration').value,
     $('rainOpt').checked,$('chance').value,$('amount').value,$('sky').value,$('planScenario').value])
   let observedProgram,rainNotice
+  function storedPause(draft,row,started){
+    if(draft.mode!=='weekly'||draft.plan.starts.filter(at=>at!==null).length!==1||
+        planKey(draft)!==planKey(currentDraft()))return ''
+    try{
+      // Add a minute after the run in local calendar fields, then require
+      // that exact end to resolve uniquely and cover just the stored start.
+      const length=(draft.minutes+1)*60000
+      const local=Date.parse(row.date+'T'+row.at+':00Z')
+      const until=new Date(local+length).toISOString().slice(0,16)
+      const {reason,end,rows,next}=Plan.pauseImpact(draft,started,until)
+      if(reason||end!==row.utc+length||rows?.length!==1||rows[0].utc!==row.utc||
+          !next||next.reason||!Number.isSafeInteger(next.utc)||next.utc<=end||
+          (next.utc-row.utc)%86400000!==0||Plan.localDate(draft.zone,next.utc)!==next.date)return ''
+      return '\n\nPreview only · One start covered\nPause end '+until.replace('T',' ')+'\nNext start '+
+        next.date+' '+next.at+' ('+draft.zone+')'
+    }catch{return ''}
+  }
   // Bind a weather snapshot to the first occurrence from the start of
   // this read. Never pick a later forecast just because it has coverage.
   function storedRain(draft,started,now,first){
@@ -2059,7 +2077,8 @@ function weekly(snapshot){
     const {forecast,chance,minimum}=first
     const result=forecast.refreshBeforeStart?'This forecast will expire before the start. Check again within two hours of the start.':
       (forecast.decision==='skip'?'Threshold met':'Below threshold')+' · '+forecast.mm+' mm counted at '+chance+'% or higher. Target '+minimum+' mm.'
-    return {when,result,utc:row.utc}
+    const pause=forecast.decision==='skip'&&!forecast.refreshBeforeStart?storedPause(draft,row,started):''
+    return {when,result:result+pause,utc:row.utc}
   }
   // Reading never edits a draft. Compare against both tabs so changing
   // tabs cannot hide a mismatch. A reviewed copy may refresh this one
@@ -2107,6 +2126,19 @@ function weekly(snapshot){
       compare()
     }
     const rain=storedRain(draft,started,now,firstRain)
+    // The stored plan and its forecast have independent clocks. A clock
+    // correction can invalidate the forecast before the card expires.
+    if(rain){
+      const source=forecastSource,record=observedProgram
+      rain.fresh=()=>{
+        if(source!==forecastSource||record!==observedProgram||!$('rainOpt').checked)return false
+        if(rain.utc===undefined)return true
+        if(!source?.data)return false
+        const now=Date.now(),elapsed=performance.now()
+        return Rain.clockOK(source.began,source.tick,now,elapsed,source.last)&&
+          Math.max(now,source.began+Math.ceil(elapsed-source.tick))-source.data.received<=maxForecastAge
+      }
+    }
     if(rain)rain.watch=dismiss=>{
       const source=forecastSource,record=observedProgram
       const notice={dismiss,current:()=>record===observedProgram&&source===forecastSource&&current()}
@@ -3455,6 +3487,13 @@ function weekly(snapshot){
       ui['stored-card'].hidden=ui['stored-delay-row'].hidden=true
       for(const part of ['note','kind','repeat','days','slot','time','length','delay'])ui['stored-'+part].textContent=''
     }
+    // A forecast belongs to the visible visit that requested the program.
+    // Losing that visit revokes only the forecast, never a manual control.
+    let rainVisit=0,wakeRain
+    function leaveRain(){
+      rainVisit++
+      clearRain?.()
+    }
     function reportRain(summary,lifetime,atZone,started){
       const box=$('stored-rain'),when=$('stored-when'),result=$('stored-rain-result')
       if(!box||!when||!result)return
@@ -3464,27 +3503,43 @@ function weekly(snapshot){
       if(!rain||zone!==atZone||!summary.current())return
       // The displayed comparison belongs to this reading alone. Discard
       // on a hidden page, changes or expiry without affecting Copy or Stop.
-      const remaining=lifetime.check()
-      const elapsed=programLifetimeMs-remaining
-      const limit=rain.utc===undefined?remaining:Math.min(remaining,rain.utc-Date.now(),rain.utc-started-elapsed)
-      if(limit<=0||document.hidden)return
+      const remaining=()=>{
+        const ms=lifetime.check()
+        if(rain.utc===undefined)return ms
+        return Math.min(ms,rain.utc-Date.now(),rain.utc-started-(programLifetimeMs-ms))
+      }
+      if(!(remaining()>0)||document.hidden)return
+      let timer
+      const dismiss=()=>{
+        if(clearRain!==dismiss)return
+        clearTimeout(timer)
+        clearRain=wakeRain=undefined
+        unwatch()
+        box.hidden=true
+        when.textContent=result.textContent=''
+      }
+      // Sleep can suspend both setTimeout and the monotonic clock. Recheck
+      // the original deadline locally. Never request another reading.
+      function check(wake=false){
+        if(clearRain!==dismiss)return
+        clearTimeout(timer)
+        try{
+          const ms=remaining()
+          if(ms>0&&!document.hidden&&ui.stored.open&&!ui.stored.hidden&&storedReady()&&rain.fresh()&&
+             (!wake||summary.current())){
+            timer=setTimeout(check,Math.min(500,ms))
+            return
+          }
+        }catch{}
+        dismiss()
+      }
+      const unwatch=rain.watch(dismiss)
+      clearRain=dismiss
+      wakeRain=()=>check(true)
       when.textContent=rain.when
       result.textContent=rain.result
       box.hidden=false
-      const dismiss=()=>{
-        unwatch()
-        clearTimeout(timer)
-        document.removeEventListener?.('visibilitychange',dismiss)
-        document.defaultView?.removeEventListener?.('pagehide',dismiss)
-        box.hidden=true
-        when.textContent=result.textContent=''
-        clearRain=undefined
-      }
-      const unwatch=rain.watch(dismiss)
-      const timer=setTimeout(dismiss,limit)
-      clearRain=dismiss
-      document.addEventListener?.('visibilitychange',dismiss)
-      document.defaultView?.addEventListener?.('pagehide',dismiss)
+      check()
     }
     function offerCopy(summary,result,visit,lifetime){
       if(!copyReady()||!summary.current?.())return
@@ -3558,9 +3613,22 @@ function weekly(snapshot){
     if(offerStored){
       if(viewOnly)ui['stored-help'].textContent='Manual watering stays enabled. Check only when idle and nobody is about to start. This check briefly uses Bluetooth. Garden requests status once and reads the program twice if idle. Closing this section hides the result while the check finishes. No copying or saving here.'
       ui.stored.ontoggle=()=>{if(!ui.stored.open)clearStored()}
+      // Details can close and reopen before a single toggle is delivered.
+      if(typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))leaveRain()
+        }).observe(ui.stored,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+      }
+      document.addEventListener?.('visibilitychange',leaveRain)
+      document.defaultView?.addEventListener?.('pagehide',leaveRain)
+      const checkRain=()=>wakeRain?.()
+      document.addEventListener?.('resume',checkRain)
+      document.defaultView?.addEventListener?.('pageshow',checkRain)
+      document.defaultView?.addEventListener?.('focus',checkRain)
       ui['read-program'].onclick=async()=>{
         if(reading||!storedReady()||!ui.stored.open||ui.stored.hidden||ui['read-program'].disabled)return
         clearStored()
+        const forecastVisit=document.hidden?undefined:rainVisit
         const visit=programVisit,started=Date.now(),lifetime=hostDeadline(programLifetimeMs)
         const atZone=panel.programZone?.()
         const attached=()=>storedReady()&&ui.stored.open&&visit===programVisit
@@ -3585,7 +3653,7 @@ function weekly(snapshot){
             }
             note.textContent=''
             ui['stored-card'].hidden=false
-            reportRain(summary,lifetime,atZone,started)
+            if(forecastVisit===rainVisit)reportRain(summary,lifetime,atZone,started)
             if(canRead){
               offerCopy(summary,result,visit,lifetime)
             }

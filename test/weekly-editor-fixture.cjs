@@ -55,11 +55,14 @@ async function open({blocks=[saved],integrated=false,practice=false,request=true
     setTimeout(fn,ms){alarms.set(fn,tick+ms);return fn},clearTimeout(fn){alarms.delete(fn)},
     Option:class{constructor(text,value){this.text=text;this.value=value}}}
   if(pageEvents){
-    document.addEventListener=(name,fn)=>{pageEvents[name]=fn}
+    document.addEventListener=(name,fn)=>{
+      const earlier=pageEvents[name]
+      pageEvents[name]=event=>{earlier?.(event);fn(event)}
+    }
     document.defaultView={addEventListener:document.addEventListener}
     globals.MutationObserver=class{
       constructor(callback){this.callback=callback}
-      observe(target){pageEvents[target.id]=this.callback}
+      observe(target){document.addEventListener(target.id,this.callback)}
     }
   }
   const weatherSource=weather?js('../demo/area-ui')

@@ -2917,6 +2917,23 @@ function weekly(snapshot){
     $('unit').value,$('cycleRepeats').checked,$('startAtEnabled').checked,$('cycleDuration').value,
     $('rainOpt').checked,$('chance').value,$('amount').value,$('sky').value,$('planScenario').value])
   let observedProgram,rainNotice
+  function storedPause(draft,row,started){
+    if(draft.mode!=='weekly'||draft.plan.starts.filter(at=>at!==null).length!==1||
+        planKey(draft)!==planKey(currentDraft()))return ''
+    try{
+      // Add a minute after the run in local calendar fields, then require
+      // that exact end to resolve uniquely and cover just the stored start.
+      const length=(draft.minutes+1)*60000
+      const local=Date.parse(row.date+'T'+row.at+':00Z')
+      const until=new Date(local+length).toISOString().slice(0,16)
+      const {reason,end,rows,next}=Plan.pauseImpact(draft,started,until)
+      if(reason||end!==row.utc+length||rows?.length!==1||rows[0].utc!==row.utc||
+          !next||next.reason||!Number.isSafeInteger(next.utc)||next.utc<=end||
+          (next.utc-row.utc)%86400000!==0||Plan.localDate(draft.zone,next.utc)!==next.date)return ''
+      return '\n\nPreview only · One start covered\nPause end '+until.replace('T',' ')+'\nNext start '+
+        next.date+' '+next.at+' ('+draft.zone+')'
+    }catch{return ''}
+  }
   // Bind a weather snapshot to the first occurrence from the start of
   // this read. Never pick a later forecast just because it has coverage.
   function storedRain(draft,started,now,first){
@@ -2935,7 +2952,8 @@ function weekly(snapshot){
     const {forecast,chance,minimum}=first
     const result=forecast.refreshBeforeStart?'This forecast will expire before the start. Check again within two hours of the start.':
       (forecast.decision==='skip'?'Threshold met':'Below threshold')+' · '+forecast.mm+' mm counted at '+chance+'% or higher. Target '+minimum+' mm.'
-    return {when,result,utc:row.utc}
+    const pause=forecast.decision==='skip'&&!forecast.refreshBeforeStart?storedPause(draft,row,started):''
+    return {when,result:result+pause,utc:row.utc}
   }
   // Reading never edits a draft. Compare against both tabs so changing
   // tabs cannot hide a mismatch. A reviewed copy may refresh this one
@@ -2983,6 +3001,19 @@ function weekly(snapshot){
       compare()
     }
     const rain=storedRain(draft,started,now,firstRain)
+    // The stored plan and its forecast have independent clocks. A clock
+    // correction can invalidate the forecast before the card expires.
+    if(rain){
+      const source=forecastSource,record=observedProgram
+      rain.fresh=()=>{
+        if(source!==forecastSource||record!==observedProgram||!$('rainOpt').checked)return false
+        if(rain.utc===undefined)return true
+        if(!source?.data)return false
+        const now=Date.now(),elapsed=performance.now()
+        return Rain.clockOK(source.began,source.tick,now,elapsed,source.last)&&
+          Math.max(now,source.began+Math.ceil(elapsed-source.tick))-source.data.received<=maxForecastAge
+      }
+    }
     if(rain)rain.watch=dismiss=>{
       const source=forecastSource,record=observedProgram
       const notice={dismiss,current:()=>record===observedProgram&&source===forecastSource&&current()}

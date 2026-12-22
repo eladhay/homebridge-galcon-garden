@@ -74,7 +74,11 @@ Replacing the preview resets both planner tabs, copies only the selected program
 
 Match the draft to the timer’s active program, including the time zone and numbered start. Choose **Ready and idle**, enable **Skip for rain** and [request or open a forecast](WEATHER.md#check-a-real-forecast-once). While idle, select **Read stored program**. The comparison applies to the first estimated start and uses the forecast already in this window.
 
-![A fictional Weekly reading with a rain threshold met for one estimated start](images/program-rain.png)
+**What if I skipped just this run?** When the first matching Weekly start meets the threshold, look for **Preview only**. Garden checks whether ending a pause one minute after the planned finish would cover just that start. If the timing is unclear, the preview stays hidden. Cyclic plans show advice for the assumed start only.
+
+In the sample below, Friday’s 24-minute run would finish at 07:01. A pause ending at 07:02 would leave Monday’s 06:37 start outside it. Garden checked the forecast for Friday only. The example assumes a pause ending at that precise minute. Check which options your timer supports. Garden sends no pause.
+
+![Sample Friday forecast, projected pause end and following Monday start in UTC](images/program-rain.png)
 
 A mismatch, clock change, stale forecast or missing coverage can prevent a result. The comparison clears after at most five minutes, at the start time or when you leave or edit the plan. It cannot pause a timer.
 
