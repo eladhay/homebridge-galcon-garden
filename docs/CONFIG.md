@@ -136,6 +136,8 @@ Resolve unsaved edits or pending file reads first. With a linked timer, use **Ap
 3. Apply, save and restart as prompted. Reopen Plugin Config and verify both one-minute values. Wait for fresh status. In Home, check **Enable Zone** separately. Select a one-minute **Default Run Time**, reopen it and verify the value before tapping **On** once.
 4. Verify actual flow and automatic shutoff. If testing early Stop, use **Off** on a separate supervised manual run. If a command times out, check the water immediately. **Never repeat an uncertain Start.** Use the local shutoff if flow continues.
 
+**Check early Stop separately.** On that second run, watch for decreasing time left if Home displays it. Tap **Off** while time remains. Confirm that water stops before the minute ends. An **Off** reading after the full minute cannot tell you whether Stop worked or the timer expired. See [what the timer and Homebridge reported](RELEASE.md#one-minute-test-on-a-real-timer).
+
 The example below shows the initial five-minute maximum. Lower it before the one-minute trial. This setting only limits manual starts through the plugin. A stored timer program keeps its own duration.
 
 ![Sample manual access settings before confirming the intended timer](images/manual-control.png)

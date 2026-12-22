@@ -6,9 +6,9 @@ This source preview targets one Galcon GL7001A per Linux bridge. The package is 
 
 | Area | Evidence | Remaining limit |
 | --- | --- | --- |
-| Bluetooth and valve | Hardware checks on a GL7001A included idle readings, supervised short manual watering, local expiry and early Stop. | These observations cover one controller and earlier builds. They cannot establish the behavior of every firmware, host or duration. |
+| Bluetooth and valve | The [one-minute test](#one-minute-test-on-a-real-timer) confirmed Start, a falling countdown and early Stop with a GL7001A. Earlier tests also covered automatic expiry. | These checks cover one controller. The latest test did not measure water flow or exercise the Apple Home tile. |
 | Programs | In a test dashboard, **Read stored program** reached a GL7001A through the packaged editor and server. The Weekly days, numbered start, time and duration matched the reference. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. The test dashboard supplied the saved timer link. The native dashboard still needs a separate check. The preview does not write schedules. |
-| Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. | These tests substitute a simulated worker. They do not verify a host’s radio or water flow. |
+| Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. A separate manual test used the Homebridge API and real Bluetooth. | The restart and fault tests use simulated radio responses. A paired Home installation can behave differently. |
 | Dashboard | Browser tests exercise saved drafts, simulated forecasts and one-time countdowns with manual access on and off. | A host may display a simpler form. The native HOOBS configuration screen remains unverified. |
 | Weather | Synthetic forecasts exercise hourly thresholds, missing data, expired forecasts and multiple starts inside a proposed pause. A stored Weekly example checks that the proposed pause covers only the first run and leaves the following start outside it. | A prediction cannot establish actual rain, a controller suspension or independent resumption of watering. |
 
@@ -45,6 +45,19 @@ A valve in Home represents the timer’s reported state. Garden has no flow sens
 The restart default is one minute, with a five-minute initial maximum. Settings accept whole minutes up to 180 minutes. Runs over five minutes are experimental. A control shown in Home or a successful simulation cannot validate a long physical run.
 
 If a reply is late or absent, the timer may already have acted. **Do not repeat an uncertain Start.** Check the valve immediately. If water continues after Stop, use the local shutoff. Disabling a zone, closing Home or restarting the bridge cannot end the run.
+
+### One-minute test on a real timer
+
+An isolated plugin instance on Linux used Homebridge 1.8.4 and the same five valve and Bluetooth runtime files as this preview. The test set the default duration and maximum per run to one minute and sent one Start. It sent one Stop about 12 seconds later.
+
+| Observation | Result |
+| --- | --- |
+| Homebridge replies | Start took 3.4 seconds and Stop took 3.2 seconds. |
+| Remaining time | Homebridge reported 60 seconds, then 55. The timer also reported 50 seconds before Stop. |
+| Early Stop | The timer reported idle twice, more than four seconds apart, well before the minute expired. |
+| Stored program | Two reads before the test and two after it matched the original program in full. |
+
+These are observations from one run. Reply times include the checks around each command. The test did not restart the paired bridge, establish how quickly Home will update or exercise a lost reply. To check your own setup, follow the [supervised manual test](CONFIG.md#enable-manual-watering).
 
 ## Review without a timer
 
