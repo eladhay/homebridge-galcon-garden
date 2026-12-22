@@ -267,7 +267,29 @@ def discover_bus(address, cancelled, seconds=12):
         context.pop_thread_default()
 
 
+def check_bindings():
+    """Import the optional system bindings only. No bus or adapter access."""
+    if (sys.platform != 'linux' or not sys.flags.isolated or sys.flags.no_site or
+            not sys.flags.dont_write_bytecode or sys.flags.optimize):
+        raise SystemExit(1)
+    identity = check_host._editor_identity()
+    if identity is None:
+        raise SystemExit(1)
+    try:
+        from gi.repository import Gio, GLib
+        loaded = Gio is not None and GLib is not None
+    except (ImportError, ValueError, OSError):
+        loaded = False
+    if check_host._editor_identity() != identity:
+        raise SystemExit(1)
+    print('bindings-ready' if loaded else 'bindings-unavailable')
+
+
 def main():
+    if '--check-bindings' in sys.argv[1:]:
+        if sys.argv[1:] != ['--check-bindings']:
+            raise SystemExit(1)
+        return check_bindings()
     if sys.argv[1:] == ['--match-status']:
         return raw.match_status(lambda stop: raw.choices(discover_bus(BUS, stop)), bluez=True)
     if sys.argv[1:] in ([], ['--help']):

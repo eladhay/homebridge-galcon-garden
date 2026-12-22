@@ -26,6 +26,7 @@ async function open(){
       this.onRequest('/countdown',payload=>programs.countdown(payload))
       this.onRequest('/view-countdown',payload=>programs.viewCountdown(payload))
       this.onRequest('/check-host',payload=>programs.checkHost(payload))
+      this.onRequest('/check-bluez',payload=>programs.checkBluez(payload))
       this.onRequest('/link-timer',payload=>programs.linkTimer(payload))
       this.onRequest('/confirm-link',payload=>programs.confirmLink(payload))
       this.ready()
@@ -36,13 +37,13 @@ async function open(){
       // A rejected request never reaches the reader's usual invalidation.
       if(typeof request.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(request.requestId))return this.retireProgram()
       if(!['/weekly','/confirm-weekly','/cycle-days','/weekly-status','/cycle-days-status',
-        '/program-status','/view-program','/confirm-program','/check-host','/link-timer','/confirm-link',
+        '/program-status','/view-program','/confirm-program','/check-host','/check-bluez','/link-timer','/confirm-link',
         '/time-idle','/countdown','/view-countdown'].includes(request.path)){
         this.retireProgram()
         return this.sendResponse(request,{state:'unsupported'},false)
       }
       // The vendor handler otherwise substitutes {} for a missing or null body.
-      if(['/check-host','/confirm-link'].includes(request.path) && request.body==null){
+      if(['/check-host','/check-bluez','/confirm-link'].includes(request.path) && request.body==null){
         this.retireProgram()
         return this.sendResponse(request,{state:'configuration'})
       }

@@ -33,6 +33,7 @@ function expectReview(result) {
 const interval=days=>'Garden Cyclic estimate | '+days+' days\n'
 const hostCodes=['platform','inspect-unavailable','one-adapter-needed','radio-unavailable',
   'worker-unavailable','selection-needed','check-discovery','account']
+const bindingsRequest=Object.freeze({confirm:'check-bluez'})
 
 const samples={'time-idle':true,'cycle-days':3,weekly:estimate,countdown:manual,
   'weekly-status':estimate,'cycle-days-status':3,'program-status':estimate}
@@ -601,6 +602,98 @@ test('the local action caps its deadline at nine seconds even when the timer bud
   elapsed=9000
   a.deepEqual(await handler.checkHost({}),{state:'unavailable'})
 })
+test('the optional import needs one selection result in this child and exact consent',async()=>{
+  const calls=[]
+  let host,reply='bindings-ready',allowed=true
+  const make=()=>reader(undefined,{allowed:()=>allowed,probe:(binding,_,kind)=>{
+    calls.push([binding,kind])
+    return kind==='check-host'?host:reply
+  }})
+  const handler=make(),check=()=>handler.checkBluez(bindingsRequest)
+  const denied={state:'configuration'}
+  a.deepEqual(await check(),denied)
+  for(host of hostCodes){
+    a.deepEqual(await handler.checkHost({}),{state:'host',result:host})
+    if(host!=='selection-needed')a.deepEqual(await check(),denied)
+  }
+  a.deepEqual(calls,hostCodes.map(()=>[undefined,'check-host']))
+  host='selection-needed'
+  for(const body of [null,undefined,{},true,[],peer,{...bindingsRequest,...peer},{confirm:'check-host'},
+    Object.create(bindingsRequest),{...bindingsRequest,[Symbol()]:true},
+    Object.defineProperty({},'confirm',{value:'check-bluez'})]){
+    await handler.checkHost({})
+    a.deepEqual(await handler.checkBluez(body),denied)
+    a.deepEqual(await check(),denied)
+  }
+  let accessed=false
+  await handler.checkHost({})
+  a.deepEqual(await handler.checkBluez({get confirm(){accessed=true;return 'check-bluez'}}),denied)
+  a.equal(accessed,false)
+  a.ok(calls.every(([,kind])=>kind==='check-host'))
+  for(reply of ['bindings-ready','bindings-unavailable','check-discovery','selection-needed',null,'private']){
+    calls.length=0
+    await handler.checkHost({})
+    a.deepEqual(await make().checkBluez(bindingsRequest),denied)
+    a.deepEqual(await check(),reply?.startsWith('bindings-')?{state:'bluez',result:reply}:{state:'unavailable'})
+    a.deepEqual(await check(),denied)
+    a.deepEqual(calls,[[undefined,'check-host'],[undefined,'check-bluez']])
+  }
+  await handler.checkHost({})
+  allowed=false
+  a.deepEqual(await check(),{state:'unsupported'})
+  allowed=true
+  a.deepEqual(await check(),denied)
+})
+test('an older local check cannot grant or complete a bindings check after another action',async()=>{
+  let release,slow='check-host'
+  const handler=reader(undefined,{allowed:()=>true,probe:(_binding,_signal,kind)=>
+    kind===slow?new Promise(done=>{release=done}):'selection-needed'})
+  const check=()=>handler.checkBluez(bindingsRequest)
+  const host=handler.checkHost({})
+  a.deepEqual(await check(),{state:'configuration'})
+  release('selection-needed')
+  a.deepEqual(await host,{state:'unavailable'})
+  a.deepEqual(await check(),{state:'configuration'})
+  slow='check-bluez'
+  for(const attempt of [()=>handler.confirmLink({}),()=>handler.confirmProgram({}),
+    ()=>handler.confirmWeekly({}),()=>handler.read(null),()=>handler.retireProgram()]){
+    await handler.checkHost({})
+    await attempt()
+    a.deepEqual(await check(),{state:'configuration'})
+  }
+  await handler.checkHost({})
+  const current=check()
+  a.deepEqual(await handler.checkHost({}),{state:'busy'})
+  release('bindings-ready')
+  a.deepEqual(await current,{state:'unavailable'})
+  a.deepEqual(await check(),{state:'configuration'})
+})
+test('both clocks bound the selection and the separate nine-second import',async t=>{
+  let wall=0,tick=0,delay=0,imports=0
+  t.mock.method(Date,'now',()=>wall)
+  t.mock.method(performance,'now',()=>tick)
+  const handler=reader(undefined,{allowed:()=>true,probe:(_binding,_signal,kind)=>{
+    if(kind==='check-host')return 'selection-needed'
+    imports++
+    tick+=delay
+    return 'bindings-ready'
+  }})
+  for(const [ms,elapsed] of [[-1,0],[0,-1],[300000,0],[0,300000]]){
+    await handler.checkHost({})
+    wall+=ms
+    tick+=elapsed
+    a.deepEqual(await handler.checkBluez(bindingsRequest),{state:'configuration'})
+  }
+  a.equal(imports,0)
+  for(const [gap,time,expected] of [[0,9000,false],[299999,1,false],[0,8999,true]]){
+    await handler.checkHost({})
+    tick+=gap
+    delay=time
+    a.deepEqual(await handler.checkBluez(bindingsRequest),expected?
+      {state:'bluez',result:'bindings-ready'}:{state:'unavailable'})
+  }
+  a.equal(imports,3)
+})
 test('ambiguous, unbound, disabled, manual, untrusted or changed settings cannot yield a reading',async t=>{
   const {write,file}=setup(t)
   const history=[]
@@ -844,6 +937,32 @@ for(const action of Object.keys(lines))test(action+' timeout keeps all actions b
   a.equal(history.length,2)
 })
 
+test('a cancelled or expired import stays busy until the helper closes and never grants a retry',async()=>{
+  for(const close of [false,true]){
+    const kills=[]
+    const child=Object.assign(new EventEmitter(),{exitCode:null,signalCode:null,
+      stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),
+      kill(signal){kills.push(signal);return true}})
+    let launches=0
+    const handler=reader(undefined,{allowed:()=>true,limit:200,probe:(binding,signal,kind)=>
+      kind==='check-host'?'selection-needed':inspect(binding,signal,()=>{launches++;return child},kind)})
+    const host=()=>handler.checkHost({})
+    a.deepEqual(await host(),{state:'host',result:'selection-needed'})
+    const result=handler.checkBluez(bindingsRequest)
+    child.stdout.write('bindings-ready\n')
+    if(close)handler.close()
+    a.deepEqual(await result,{state:'unavailable'})
+    a.deepEqual(kills,['SIGKILL'])
+    a.deepEqual(await host(),{state:close?'unsupported':'busy'})
+    child.emit('close',0,null)
+    await new Promise(done=>setImmediate(done))
+    a.deepEqual(await handler.checkBluez(bindingsRequest),{state:close?'unsupported':'configuration'})
+    a.equal(launches,1)
+    if(!close)a.deepEqual(await host(),{state:'host',result:'selection-needed'})
+    handler.close()
+  }
+})
+
 test('the modal can close before a pending probe rejects without leaking its error',async t=>{
   let fail,reply
   const {handler,read,history}=setup(t,()=>new Promise((_,reject)=>{fail=reject}),{limit:1000})
@@ -860,14 +979,15 @@ test('the modal can close before a pending probe rejects without leaking its err
 
 function stub(reply,{code=0,signal=null,diagnostic=false,disconnect=false,kind='weekly'}={}){
   const controller=new AbortController()
-  const host=kind==='check-host'
-  const flags={weekly:'--estimate','check-host':'--editor-access','cycle-days':'--cycle-days',
+  const bluez=kind==='check-bluez',host=kind==='check-host'||bluez
+  const flags={weekly:'--estimate','check-host':'--editor-access','check-bluez':'--check-bindings','cycle-days':'--cycle-days',
     'weekly-status':'--weekly-status','cycle-days-status':'--cycle-days-status','program-status':'--program-status',
     'time-idle':'--time-idle',countdown:'--countdown'}
   let killed=0
   function start(file,argv,options){
     a.equal(file,'/usr/bin/python3')
-    a.deepEqual(argv,['-ISB',join(__dirname,'..','setup',host?'check_host.py':'editor_weekly.py'),flags[kind]])
+    const script=bluez?'bluez_select.py':host?'check_host.py':'editor_weekly.py'
+    a.deepEqual(argv,[bluez?'-IB':'-ISB',join(__dirname,'..','setup',script),flags[kind]])
     a.deepEqual(options,{cwd:'/',env:{PATH:'/usr/bin:/bin',LC_ALL:'C'},shell:false,stdio:['pipe','pipe','pipe']})
     const child=Object.assign(new EventEmitter(),{exitCode:null,signalCode:null,
       stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),kill(){killed++;return true}})
@@ -884,6 +1004,27 @@ function stub(reply,{code=0,signal=null,diagnostic=false,disconnect=false,kind='
   }
   return inspect(host?undefined:peer,controller.signal,start,kind).then(result=>({result,killed}))
 }
+test('the isolated bindings pipe receives no identifier and accepts only exact, quiet replies',async()=>{
+  const kind='check-bluez'
+  for(const code of ['bindings-ready','bindings-unavailable']){
+    a.deepEqual(await stub([code,'\n'],{kind}),{result:code,killed:0})
+    a.equal((await stub([code+'\n'],{kind:'check-host'})).result,null)
+    for(const options of [{code:1},{signal:'SIGTERM'},{diagnostic:true},{disconnect:true}]){
+      a.equal((await stub([code+'\n'],{kind,...options})).result,null)
+    }
+  }
+  for(const line of ['bindings-ready','bindings-ready\r\n','bindings-ready\nprivate\n','x'.repeat(129),
+    ...hostCodes.map(code=>code+'\n'),...Object.values(lines)]){
+    a.equal((await stub([line],{kind})).result,null)
+  }
+  a.equal((await stub([],{kind,code:75})).result,null)
+  let spawned=false
+  const abort=new AbortController(),start=()=>{spawned=true}
+  a.equal(await inspect(peer,abort.signal,start,kind),null)
+  abort.abort()
+  a.equal(await inspect(undefined,abort.signal,start,kind),null)
+  a.equal(spawned,false)
+})
 test('only the observed four Cyclic settings can pass from a clean helper to the host',async t=>{
   const details=cycleDetails,line=cycleLine
   for(const kind of ['cycle-days','cycle-days-status','program-status']){

@@ -89,6 +89,10 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
       <p id="gg-host-help">Check access for the settings editor. This does not scan, connect to a timer or test range.</p>
       <button type="button" id="gg-check-host" aria-describedby="gg-host-help">Check this server</button>
       <p role="status" id="gg-host-report"></p>
+      <div id="gg-bluez-check" hidden>
+        <p id="gg-bluez-help">The optional BlueZ discovery method uses Python. Check whether the server’s system Python can load Gio and GLib. This does not scan or contact a timer.</p>
+        <button type="button" id="gg-check-bluez" disabled aria-describedby="gg-bluez-help">Check Python support</button>
+      </div>
       <div id="gg-identify" hidden>
         <label for="gg-identifier">Timer Bluetooth name</label>
         <input class="form-control" id="gg-identifier" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-describedby="gg-link-help" placeholder="GL7001A--XXXXXXX">

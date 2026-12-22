@@ -322,6 +322,63 @@
     const canFind=()=>linkHere()&&canCheck()&&!linked&&searchReady&&!identify.hidden&&!box.hidden
     const named=()=>identified!==''&&identified===identifier.value&&/^GL7001A--[A-F0-9]{7}$/i.test(identified)
     const clearName=()=>{if(offerLink)identifier.value=identified=''}
+    const bluez=$('bluez-check'),support=$('check-bluez'),help=$('bluez-help'),paste=$('result')
+    const offerBluez=offerLink&&bluez&&support&&help
+    const bluezHere=()=>offerBluez&&linkHere()&&canCheck()&&!box.hidden&&!document.hidden&&
+      bluez===$('bluez-check')&&support===$('check-bluez')&&help===$('bluez-help')&&paste===$('result')&&
+      !identifier.value&&!help.hidden&&!support.hidden
+    const retry='Choose Check this server again to retry.'
+    const unavailable='Python support could not be confirmed. Keep existing links. Ask your host administrator to check Gio and GLib for the server’s system Python. '+retry
+    let bluezOffer,bluezExpiry,hostVisit=0
+    function clearBluez(message=''){
+      if(!offerBluez)return
+      clearTimeout(bluezExpiry)
+      bluezOffer=undefined
+      bluez.hidden=support.disabled=true
+      if(canCheck())report.textContent=message
+    }
+    if(offerBluez){
+      const leave=()=>{
+        hostVisit++
+        if(bluezOffer)clearBluez()
+        else if(reading&&!searching&&canCheck())report.textContent=''
+      }
+      document.addEventListener?.('visibilitychange',()=>{if(document.hidden)leave()})
+      document.defaultView?.addEventListener?.('pagehide',leave)
+      support.onclick=async event=>{
+        if(event?.isTrusted!==true||reading||support.disabled||!bluezOffer)return
+        const offer=bluezOffer
+        const same=()=>offer===bluezOffer&&bluezHere()&&!bluez.hidden&&form()===offer.stamp
+        if(!same())return clearBluez()
+        const ask=hostDeadline()
+        reading=true
+        render()
+        report.textContent='Checking Python support…'
+        let message=unavailable
+        try{
+          // The server permits one check per selection-needed reply. Recheck
+          // this modal on both sides, without sending it to the Python helper.
+          offer.check()
+          valid(sameSetup(await ask(()=>linkRead.call(host))))
+          if(!same())return
+          offer.check()
+          const data=programFields(await ask(()=>linkRequest.call(host,'/check-bluez',{confirm:'check-bluez'})))
+          valid(data?.state==='bluez'&&data.result==='bindings-ready'&&Object.keys(data).length===2)
+          if(!same())return
+          valid(sameSetup(await ask(()=>linkRead.call(host))))
+          offer.check()
+          if(!same())return
+          searchReady=true
+          message='Python can load Gio and GLib. The BlueZ service must also be running. Timer range is still unknown.'
+        }catch{
+          // Do not display untrusted host diagnostics or retry automatically.
+        }finally{
+          reading=false
+          if(offer===bluezOffer)clearBluez(same()?message:'')
+          if(mounted())render()
+        }
+      }
+    }
     const note=text=>{
       feedback.hidden=!text
       linkNote.textContent=text
@@ -401,10 +458,11 @@
     }
     if(offerHost)checkButton.onclick=async()=>{
       if(reading||!canCheck())return
-      const started=revision
-      const attached=()=>canCheck()&&started===revision
+      const started=revision,visit=hostVisit,check=hostDeadline(300000).check
+      const attached=()=>canCheck()&&started===revision&&visit===hostVisit
       if(offerLink){
         searchReady=false
+        clearBluez()
         clearName()
         note('')
       }
@@ -416,11 +474,12 @@
         if(attached()){
           const data=programFields(reply)
           report.textContent=describeHost(data)
-          if(linkHere()&&data?.state==='host'&&Object.keys(data).sort().join('|')==='result|state'&&
-            ['check-discovery','selection-needed'].includes(data.result)){
-            searchReady=true
-            if(data.result==='selection-needed')
-              report.textContent+=' Continue only if BlueZ and its Python bindings are installed.'
+          if(linkHere()&&data?.state==='host'&&Object.keys(data).sort().join('|')==='result|state'){
+            if(data.result==='check-discovery')searchReady=true
+            if(data.result==='selection-needed'&&bluezHere()){
+              const offer=bluezOffer={check,stamp:form()}
+              bluezExpiry=setTimeout(()=>{if(bluezOffer===offer)clearBluez(retry)},check())
+            }
           }
         }
       }catch(error){
@@ -952,13 +1011,18 @@
       const unbound=!known&&!raw
       if(offerLink){
         $('paste').hidden=!!linked
+        if(bluezOffer&&(!unbound||event))clearBluez()
+        if(offerBluez){
+          bluez.hidden=!bluezOffer
+          support.disabled=reading||!bluezOffer||!bluezHere()
+        }
         if(!unbound&&!linked){
           searchReady=false
           clearName()
           note('')
         }
         identify.hidden=!unbound||!searchReady
-        identifier.disabled=searching
+        identifier.disabled=searching||identify.hidden
         findButton.disabled=reading||!canFind()||!named()
       }
       if(offerHost){

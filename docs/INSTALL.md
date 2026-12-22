@@ -98,7 +98,18 @@ For a separate two-step check with `check-discovery`, run this command, then [co
 
 ### Optional BlueZ discovery
 
-For `selection-needed` only, this alternative requires BlueZ already running and system Python with PyGObject and Gio. The command omits `-S` so Python can find those bindings. Use only an idle, disconnected timer that is unpaired and unblocked in BlueZ. Skip setup if these conditions are missing.
+Use this route only for a **new** link after `selection-needed`. A working status socket can coexist with restricted discovery. Keep any existing link intact.
+
+In the full editor, choose **Check Python support**. For a terminal check, run the following as the ordinary account that will search. The command uses system Python with its installed packages, just like the BlueZ search. It loads the libraries without contacting the bus or starting discovery.
+
+~~~sh
+/usr/bin/python3 -IB setup/bluez_select.py --check-bindings
+~~~
+
+- `bindings-ready` means Python loaded Gio and GLib. Confirm BlueZ is already running and discovery is permitted. This check cannot determine range or find a device.
+- `bindings-unavailable` or any other result means stop new setup. Ask the host administrator to check the system Python installation, PyGObject and the Gio and GLib libraries. Keep Homebridge unprivileged. A missing library does not imply a weak Bluetooth signal.
+
+Use only an idle, disconnected timer that is unpaired and unblocked in BlueZ. If those conditions hold, use one search method. For a separate terminal search, run the following command.
 
 ~~~sh
 /usr/bin/python3 -IB setup/bluez_select.py --find

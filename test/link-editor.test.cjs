@@ -15,14 +15,33 @@ function type(field,text,trusted=true){
   target.oninput(event)
   field('fields').oninput(event)
 }
-async function begin(blocks=[],route='check-discovery'){
+const checkHost=['/check-host',{}],checkBluez=['/check-bluez',{confirm:'check-bluez'}]
+const ready={state:'bluez',result:'bindings-ready'}
+async function selection(options={}){
+  const ui=await open({blocks:[],...options})
+  const {field,state}=ui
+  const check=field('check-bluez'),box=field('bluez-check'),find=field('link-timer')
+  a.ok(box.hidden&&check.disabled&&field('identify').hidden&&field('identifier').disabled)
+  await check.onclick(click)
+  state.answer=()=>({state:'host',result:'selection-needed'})
+  await field('check-host').onclick()
+  a.deepEqual(state.calls,[checkHost])
+  a.ok(!box.hidden&&!check.disabled&&field('identify').hidden&&field('identifier').disabled&&find.disabled)
+  a.match(field('host-report').textContent,/BlueZ/)
+  state.answer=()=>ready
+  return {...ui,find,box,check}
+}
+async function begin(blocks=[]){
   const ui=await open({blocks})
   const {state,field}=ui
   const find=field('link-timer')
   a.ok(field('identify').hidden&&find.disabled)
-  state.answer=()=>({state:'host',result:route})
+  state.answer=()=>({state:'host',result:'check-discovery'})
   await field('check-host').onclick()
   a.deepEqual(state.calls,[['/check-host',{}]])
+  a.ok(field('bluez-check').hidden&&field('check-bluez').disabled)
+  await field('check-bluez').onclick(click)
+  a.deepEqual(state.calls,[checkHost])
   a.ok(!field('identify').hidden&&find.disabled)
   type(field,name.toLowerCase())
   a.equal(find.disabled,false)
@@ -35,10 +54,10 @@ test('a first link needs a full UI, an explicit identifier and a fresh trusted a
     {blocks:[saved]},{blocks:[{...draft,disabled:true}]},{blocks:[{name:'Scoped'}]},{missing:'identifier'}]){
     const {field,state}=await open({blocks:[],...options})
     a.equal(field('link-timer').onclick,undefined)
+    a.equal(field('check-bluez').onclick,undefined)
     a.equal(state.calls.length,0)
   }
-  const {field,find,state}=await begin([],'selection-needed')
-  a.match(field('host-report').textContent,/BlueZ/)
+  const {field,find,state}=await begin()
   await find.onclick()
   for(const text of ['',name.slice(1),name+'0','00000000',name+' ',name.replace('--','-'),config.address]){
     type(field,text)
@@ -51,6 +70,173 @@ test('a first link needs a full UI, an explicit identifier and a fresh trusted a
   await find.onclick(click)
   a.deepEqual(state.calls,[['/check-host',{}]])
   a.ok(!state.canSave&&!state.writes)
+})
+
+test('optional BlueZ needs one trusted local check before entering a name or searching',async()=>{
+  for(const blocks of [[],[draft]]){
+    const {field,find,state,check,box,panel}=await selection({blocks})
+    const before=panel.encode()
+    await check.onclick()
+    await check.onclick({isTrusted:false})
+    await find.onclick(click)
+    a.deepEqual(state.calls,[checkHost])
+    await check.onclick(click)
+    a.ok(box.hidden&&check.disabled&&!field('identify').hidden&&!field('identifier').disabled&&find.disabled)
+    a.match(field('host-report').textContent,/BlueZ.*service.*range/i)
+    await check.onclick(click)
+    await find.onclick(click)
+    a.deepEqual(state.calls,[checkHost,checkBluez])
+    a.ok(!state.writes&&!state.canSave&&!field('enabled').checked&&field('apply').disabled)
+    a.equal(panel.encode(),before)
+    type(field,name)
+    state.answer=()=>result
+    await find.onclick(click)
+    a.deepEqual(state.calls,[checkHost,checkBluez,['/link-timer',{name,confirm:'link-timer'}]])
+    a.ok(field('enabled').checked&&!field('control').checked&&!state.writes)
+    await field('link-clear').onclick(click)
+    a.ok(box.hidden&&check.disabled&&find.disabled&&field('identify').hidden)
+  }
+})
+
+test('BlueZ failure consumes the offer, keeps the paste fallback and never shows raw host output',async()=>{
+  let reads=0
+  const getter={state:'bluez',get result(){reads++;return 'bindings-ready'}}
+  for(const reply of [{state:'bluez',result:'bindings-unavailable'},null,{state:'busy'},
+    {state:'configuration'},{state:'unsupported'},{state:'expired'},{state:'unavailable'},new Error(name),
+    {state:'host',result:'bindings-ready'},{...ready,result:[ready.result]},getter,
+    {...ready,extra:name},{...ready,[Symbol()]:name},Object.defineProperty({...ready},'hidden',{value:name})]){
+    const {field,state,check,find,box}=await selection()
+    state.answer=()=>{if(reply instanceof Error)throw reply;return reply}
+    await check.onclick(click)
+    const message=field('host-report').textContent
+    a.match(message,/Gio and GLib/)
+    a.match(message,/Check this server/)
+    a.ok(!message.includes(name))
+    a.ok(box.hidden&&check.disabled&&field('identify').hidden&&field('identifier').disabled&&find.disabled)
+    await check.onclick(click)
+    await find.onclick(click)
+    a.deepEqual(state.calls,[checkHost,checkBluez])
+    a.ok(!state.canSave&&!state.writes&&!field('paste').hidden)
+    field('result').value=JSON.stringify(config)
+    field('fields').oninput({type:'input',target:field('result')})
+    a.ok(field('enabled').checked&&!field('apply').disabled&&!field('control').checked)
+  }
+  a.equal(reads,0)
+})
+
+test('recheck this server replaces a failed or successful optional check and clears any entered name',async()=>{
+  const {field,check,state,find}=await selection()
+  for(const result of ['bindings-unavailable','bindings-ready']){
+    state.answer=()=>({state:'bluez',result})
+    await check.onclick(click)
+    if(result==='bindings-ready'){
+      type(field,name)
+      a.ok(!find.disabled)
+    }
+    state.answer=()=>({state:'host',result:'selection-needed'})
+    await field('check-host').onclick()
+    a.ok(!check.disabled&&find.disabled&&field('identify').hidden&&!field('identifier').value)
+  }
+  a.deepEqual(state.calls,[checkHost,checkBluez,checkHost,checkBluez,checkHost])
+  state.answer=()=>({state:'host',result:'check-discovery'})
+  await field('check-host').onclick()
+  a.ok(check.disabled&&!field('identify').hidden&&field('bluez-check').hidden)
+})
+
+test('an expired or discarded optional check cannot send or make a timer searchable',async()=>{
+  for(const cause of ['timer','sleep','back','edit','paste','host','replace','remount','name','hide','config']){
+    const {field,state,check,find,advance,host,document}=await selection()
+    if(cause==='timer'||cause==='sleep')await advance(300000,cause==='sleep')
+    if(cause==='back')await advance(-1,true)
+    if(cause==='edit')field('fields').oninput()
+    if(cause==='paste'){
+      field('result').value='test'
+      field('fields').oninput()
+      field('result').value=''
+      field('fields').oninput()
+    }
+    if(cause==='host')host.request=async()=>{throw Error('replaced')}
+    if(cause==='replace')document.getElementById=()=>null
+    if(cause==='remount')field('planner').gardenPlanner={}
+    if(cause==='name')field('identifier').value=name
+    if(cause==='hide')document.hidden=true
+    if(cause==='config')state.blocks=[saved]
+    await check.onclick(click)
+    await find.onclick(click)
+    a.deepEqual(state.calls,[checkHost],cause)
+    a.ok(field('identify').hidden&&find.disabled&&!state.canSave&&!state.writes,cause)
+  }
+})
+
+test('Python support cannot be confirmed beyond the original five minutes, including after sleep',async()=>{
+  for(const sleep of [false,true]){
+    const {state,field,advance,check}=await selection()
+    await advance(299999,sleep)
+    const gate=deferred()
+    state.answer=()=>gate.promise
+    const pending=check.onclick(click)
+    await settle()
+    a.deepEqual(state.calls,[checkHost,checkBluez])
+    await advance(1,sleep)
+    gate.resolve(ready)
+    await pending
+    a.ok(field('identify').hidden&&check.disabled&&field('bluez-check').hidden)
+    a.match(field('host-report').textContent,/Check this server/)
+  }
+})
+
+test('replacing a support or link field invalidates a pending Python check',async()=>{
+  for(const id of ['check-bluez','bluez-check','bluez-help','identifier','identify','link-timer','result','host-report']){
+    const {field,check,document,state}=await selection()
+    const gate=deferred()
+    state.answer=()=>gate.promise
+    const pending=check.onclick(click)
+    await settle()
+    const root=document.getElementById('gg'),original=root.querySelector
+    root.querySelector=selector=>selector==='#gg-'+id?field('replacement'):original(selector)
+    gate.resolve(ready)
+    await pending
+    a.ok(check.disabled&&field('identify').hidden&&field('link-timer').disabled,id)
+    a.deepEqual(state.calls,[checkHost,checkBluez])
+    a.ok(!state.writes&&!state.canSave)
+  }
+})
+
+test('a stale, racing or timed out BlueZ response cannot enable discovery or consume another check',async()=>{
+  for(const cause of ['sleep','timeout','edit','paste','remount','host','config','method','name','hide','closed','retry']){
+    const events={}
+    const {field,state,check,find,advance,host,window,document}=await selection({pageEvents:events})
+    const gate=deferred()
+    state.answer=()=>gate.promise
+    const inFlight=check.onclick(click)
+    await settle()
+    a.ok(check.disabled&&find.disabled&&field('apply').disabled&&field('check-host').disabled)
+    await check.onclick(click)
+    await field('check-host').onclick()
+    await field('apply').onclick()
+    a.deepEqual(state.calls,[checkHost,checkBluez])
+    if(cause==='sleep'||cause==='timeout'||cause==='retry')await advance(10001,cause==='sleep')
+    if(cause==='edit')field('fields').oninput()
+    if(cause==='paste')field('result').value='private text'
+    if(cause==='remount')field('planner').gardenPlanner={}
+    if(cause==='host')window.homebridge={}
+    if(cause==='config')state.blocks=[saved]
+    if(cause==='method')delete host.request
+    if(cause==='name')field('identifier').value=name
+    if(cause==='hide'){document.hidden=true;events.visibilitychange();document.hidden=false}
+    if(cause==='closed')events.pagehide()
+    if(cause==='retry'){
+      state.answer=()=>({state:'host',result:'selection-needed'})
+      await field('check-host').onclick()
+      a.equal(check.disabled,false)
+    }
+    gate.resolve(ready)
+    await inFlight
+    a.ok(field('identify').hidden&&find.disabled&&!state.canSave&&!state.writes,cause)
+    a.equal(check.disabled,cause!=='retry',cause)
+    a.equal(state.calls.length,cause==='retry'?3:2)
+    a.doesNotMatch(field('host-report').textContent,/can load|support is ready/i)
+  }
 })
 
 test('only a matching one-use proof stages status, preserving a previous draft and no control',async()=>{

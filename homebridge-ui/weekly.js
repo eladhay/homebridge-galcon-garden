@@ -169,6 +169,10 @@ const hostCodes=['platform','account','inspect-unavailable','one-adapter-needed'
 function validateHost(bytes) {
   return hostCodes.find(code=>bytes.equals(Buffer.from(code+'\n'))) ?? null
 }
+const bindingCodes=['bindings-ready','bindings-unavailable']
+function validateBindings(bytes) {
+  return bindingCodes.find(code=>bytes.equals(Buffer.from(code+'\n'))) ?? null
+}
 
 // The route fixes both the operation and the only permitted reply. Never
 // infer an operation from a reply or try a different one on failure.
@@ -180,14 +184,17 @@ const commands=new Map([
   ['program-status',[helper,'--program-status',validateProgram,'program-status']],
   ['time-idle',[helper,'--time-idle',bytes=>bytes.equals(Buffer.from('Garden idle verified\n'))?true:null,'idle-only']],
   ['countdown',[helper,'--countdown',validateCountdown,'countdown-only']],
-  ['check-host',[join(__dirname,'..','setup','check_host.py'),'--editor-access',validateHost]]
+  ['check-host',[join(__dirname,'..','setup','check_host.py'),'--editor-access',validateHost]],
+  ['check-bluez',[join(__dirname,'..','setup','bluez_select.py'),'--check-bindings',validateBindings]]
 ])
 function inspect(binding,signal,start=spawn,kind='weekly') {
-  const local=kind==='check-host'
+  const bindings=kind==='check-bluez', local=kind==='check-host'||bindings
+  if(bindings&&signal.aborted)return Promise.resolve(null)
   if(!commands.has(kind) || (local ? binding!==undefined : !binding))return Promise.resolve(null)
   const [script,flag,decode]=commands.get(kind)
   return new Promise(resolve=>{
-    const child=start('/usr/bin/python3',['-ISB',script,flag],{
+    // Only the explicit bindings check needs the system Python site here.
+    const child=start('/usr/bin/python3',[bindings?'-IB':'-ISB',script,flag],{
       cwd:'/', env:{PATH:'/usr/bin:/bin', LC_ALL:'C'},shell:false,
       stdio:['pipe','pipe','pipe']
     })
@@ -207,7 +214,7 @@ function inspect(binding,signal,start=spawn,kind='weekly') {
     child.once('close',(code,killed)=>{
       signal.removeEventListener('abort',cancel)
       if(!failed && !signal.aborted && killed===null){
-        if(kind!=='check-host' && code===75 && output.length===0)return resolve(readerBusy)
+        if(!local && code===75 && output.length===0)return resolve(readerBusy)
         if(kind==='time-idle' && code===76 && output.length===0)return resolve(noLink)
         if(code===0)try{return resolve(decode(output))}catch{}
       }
@@ -232,9 +239,17 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   probe=(binding,signal,kind)=>inspect(binding,signal,start,kind)}={}) {
   const opening=openingRevision(file)
   let active,review,pendingWeekly,program,pendingProgram,pendingView,linked,closed=false
+  let selection,pendingLocal
+  function freshSelection(ticket){
+    if(!ticket)return false
+    const wall=Date.now(),tick=performance.now()
+    return wall>=ticket.finishedWall && tick>=ticket.finished &&
+      wall-ticket.wall<programLifetime && tick-ticket.began<programLifetime
+  }
   // A second attempt can arrive before the first helper closes. Never
   // let the older reply restore permission to copy after that happens.
   function retireProgram(){
+    selection=pendingLocal=undefined
     program=pendingProgram=pendingView=linked=undefined
   }
   function retireCopies(){
@@ -277,6 +292,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   }
   function confirmLink(request){
     const ticket=linked
+    selection=pendingLocal=undefined
     linked=pendingView=undefined
     try{
       requireMatch(ticket?.linkId && !active && !closed && allowed() && request &&
@@ -309,6 +325,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   // changed. Keep one successful read in this child. Only the random
   // reference goes to the editor, never the config revision or binding.
   function confirmWeekly(request){
+    selection=pendingLocal=undefined
     linked=pendingView=undefined
     if(pendingProgram)retireProgram()
     try {
@@ -326,10 +343,13 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     const viewing=operation==='view-program'||operation==='view-countdown'
     const kind=operation==='view-program'?'program-status':operation==='view-countdown'?'countdown':operation
     const weekly=kind==='weekly'||kind==='weekly-status'
-    if(viewing||weekly||kind==='program-status')retireCopies()
+    // The optional import may be the very next action only. Consume the
+    // previous host result even when this request is rejected or interrupted.
+    const bindings=kind==='check-bluez',ticket=selection
+    if(bindings||viewing||weekly||kind==='program-status')retireCopies()
     else retireProgram()
     if(closed || !allowed())return {state:'unsupported'}
-    const local=kind==='check-host'
+    const local=kind==='check-host'||bindings
     const confirmation=viewing?operation:commands.get(kind)[3]
     const timeout=Math.min(limit,local?9000:50000)
     const began=performance.now(),wall=Date.now()
@@ -341,8 +361,14 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     try {
       // The local check is available before linking. It receives no timer
       // binding and never opens the Homebridge configuration.
-      if(local)requireMatch(request && typeof request==='object' &&
-        Object.getPrototypeOf(request)===Object.prototype && Reflect.ownKeys(request).length===0)
+      if(local){
+        requireMatch(request && typeof request==='object' &&
+          Object.getPrototypeOf(request)===Object.prototype && Reflect.ownKeys(request).length===(bindings?1:0))
+        if(bindings){
+          const confirm=Object.getOwnPropertyDescriptor(request,'confirm')
+          requireMatch(confirm?.enumerable && confirm.value==='check-bluez' && freshSelection(ticket))
+        }
+      }
       else {
         saved=snapshot(file,request,confirmation)
         // The cached modal can outlive an edit to just the saved draft.
@@ -355,6 +381,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     const timedOut=()=>local?unavailable():{state:'expired'}
     if(budget<=0)return timedOut()
     const pending=active=new AbortController()
+    if(local)pendingLocal=pending
     if(viewing)pendingView=pending
     if(weekly)pendingWeekly=pending
     if(operation==='program-status')pendingProgram=pending
@@ -391,7 +418,14 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       const left=remaining()
       if(expired || !(left>0 && left<=timeout))return timedOut()
       if(!value)return unavailable()
-      if(local)return hostCodes.includes(value)?{state:'host',result:value}:unavailable()
+      if(local){
+        if(pendingLocal!==pending||!allowed())return unavailable()
+        if(bindings)return freshSelection(ticket)&&bindingCodes.includes(value)?
+          {state:'bluez',result:value}:unavailable()
+        if(!hostCodes.includes(value))return unavailable()
+        if(value==='selection-needed')selection={wall,began,finishedWall:Date.now(),finished:performance.now()}
+        return {state:'host',result:value}
+      }
       if(value===readerBusy)return {state:'busy'}
       // Opening failed before the status request. There is no sample to settle or time.
       if(value===noLink)return kind==='time-idle'?{state:'no-link'}:unavailable()
@@ -416,6 +450,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       return {state:'estimate',line,reviewId:review.id}
     }catch{return unavailable()}
     finally {
+      if(pendingLocal===pending)pendingLocal=undefined
       if(pendingView===pending)pendingView=undefined
       if(pendingWeekly===pending)pendingWeekly=undefined
       if(pendingProgram===pending)pendingProgram=undefined
@@ -435,7 +470,8 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     timeIdle:request=>read(request,'time-idle'),
     countdown:request=>read(request,'countdown'),
     viewCountdown:request=>read(request,'view-countdown'),
-    checkHost:request=>read(request,'check-host')
+    checkHost:request=>read(request,'check-host'),
+    checkBluez:request=>read(request,'check-bluez')
   }
 }
 

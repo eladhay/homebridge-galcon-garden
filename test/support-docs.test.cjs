@@ -53,3 +53,21 @@ test('basic form labels and values match a simulated status-only enrollment',asy
     }else assert.equal(value,'`'+settings[field]+'`',field)
   }
 })
+
+test('the optional Python check precedes entering a name and stays out of the practice editor',()=>{
+  const config=text('docs/CONFIG.md'), template=text('demo/editor.html')
+  const guideSection=guide.split('### Optional BlueZ discovery\n')[1].split('\n### ')[0]
+  const check='/usr/bin/python3 -IB setup/bluez_select.py --check-bindings'
+  assert.ok(guideSection.includes(check))
+  assert.ok(guideSection.indexOf(check)<guideSection.indexOf('setup/bluez_select.py --find'))
+  assert.match(guideSection,/bindings-ready.*Gio and GLib/)
+  assert.match(guideSection,/bindings-unavailable.*stop new setup/)
+  assert.match(config,/Check Python support.*before entering a timer name/)
+  assert.ok(template.indexOf('id="gg-check-host"')<template.indexOf('id="gg-check-bluez"'))
+  for(const page of [template,text('homebridge-ui/public/index.html')]){
+    assert.match(page,/<div id="gg-bluez-check" hidden>/)
+    assert.match(page,/id="gg-check-bluez" disabled[\s\S]*Check Python support/)
+    assert.ok(page.indexOf('id="gg-check-bluez"')<page.indexOf('id="gg-identifier"'))
+  }
+  assert.doesNotMatch(text('demo/Galcon-Plugin-Config.html'),/id="gg-(?:check-bluez|bluez-check|identifier)"/)
+})

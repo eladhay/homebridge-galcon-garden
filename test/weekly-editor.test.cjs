@@ -677,6 +677,38 @@ test('an older settings page without the server checker still supports an unlink
   }
 })
 
+test('cached pages without the optional Python check retain direct setup and never assume BlueZ is available',async()=>{
+  for(const missing of ['bluez-check','bluez-help','check-bluez']){
+    const {field,state}=await open({blocks:[],missing})
+    const run=field('check-host')
+    a.equal(field('check-bluez').onclick,undefined)
+    for(const result of ['check-discovery','selection-needed']){
+      state.answer=()=>({state:'host',result})
+      await run.onclick()
+      a.equal(field('identify').hidden,result==='selection-needed')
+      a.ok(!field('paste').hidden&&!state.canSave&&!state.writes)
+    }
+    a.deepEqual(state.calls,[['/check-host',{}],['/check-host',{}]])
+  }
+})
+
+test('hiding and reopening a pending server check cannot offer a stale Python check',async()=>{
+  const pageEvents={}
+  const {field,state,document}=await open({blocks:[],pageEvents})
+  const pending=deferred()
+  state.answer=()=>pending.promise
+  const task=field('check-host').onclick()
+  document.hidden=true
+  pageEvents.visibilitychange()
+  document.hidden=false
+  pending.resolve({state:'host',result:'selection-needed'})
+  await task
+  a.equal(field('host-report').textContent,'')
+  a.ok(field('check-bluez').disabled&&field('bluez-check').hidden&&field('identify').hidden)
+  a.ok(!field('check-host').disabled)
+  a.deepEqual(state.calls,[['/check-host',{}]])
+})
+
 test('server checks need an explicit click before linking in full UI X and never transmit a draft',async()=>{
   for(const opts of [{blocks:[saved]},{practice:true},{restricted:true},{request:false}]){
     const {field,state}=await open({blocks:[],...opts})

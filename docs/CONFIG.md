@@ -26,6 +26,12 @@ Do this once for a **new** link. Use the bridge in its final location. Confirm a
 
 Before pasting anything, choose **Check this server**. This tests local adapter and socket access for the editor account. It cannot discover the timer or measure range. If access fails, check the [result labels](INSTALL.md#local-check-only).
 
+If the editor offers **Check Python support**, Linux has restricted direct discovery. Choose it before entering a timer name. The editor uses system Python to load the libraries for the optional BlueZ route. This step does not scan or contact a timer.
+
+- **The libraries loaded.** Confirm with the host administrator that BlueZ is running and the editor may use it. Only the separate timer search can test range.
+- **The libraries could not load.** Stop new setup and keep any existing link. Ask the host administrator about [PyGObject, Gio and GLib](INSTALL.md#optional-bluez-discovery). No radio move or re-pairing is needed for this result.
+- **The check expired or failed.** Choose **Check this server** again when ready. Keep the terminal alternative for a supported host. Do not run the editor as root.
+
 ![Sample setup after a local Bluetooth check, with an empty name field and manual access unavailable](images/link-timer.png)
 
 ### Link in Plugin Config

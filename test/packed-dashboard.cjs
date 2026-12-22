@@ -94,11 +94,17 @@ function channel(name,state){
         const packet=JSON.parse(item.slice(uiEvent.length))
         const requestId=packet[1]?.requestId
         assert.match(requestId,/^[1-9]\d*-[a-z0-9]+$/)
-        if(packet[1]?.path==='/check-host'){
-          assert.ok(state.allowHostCheck,'Wait for a click before linking')
-          assert.ok(++state.hostChecks<=2)
-          assert.deepEqual(packet,['request',{action:'request',path:'/check-host',body:{},requestId}])
-          send(uiEvent+JSON.stringify(['response',{requestId,success:true,data:{state:'host',result:'check-discovery'}}]))
+        if(packet[1]?.path==='/check-host'||packet[1]?.path==='/check-bluez'){
+          const {path}=packet[1], local=path==='/check-host'
+          const body=local?{}:{confirm:'check-bluez'}
+          assert.deepEqual(packet,['request',{action:'request',path,body,requestId}])
+          const result=state.nextCheck
+          state.nextCheck=undefined
+          assert.ok((local?['selection-needed','check-discovery']:['bindings-ready','bindings-unavailable']).includes(result),
+            'Each local check needs its own click')
+          state.checks.push(path)
+          const data={state:local?'host':'bluez',result}
+          send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
           continue
         }
         if(packet[1]?.path==='/link-timer'||packet[1]?.path==='/confirm-link'){
@@ -640,12 +646,45 @@ async function walkthrough(page,state,store,onReopen,downloads){
   assert.equal(state.requests,1)
   state.missing=false
   await open()
-  assert.equal(state.hostChecks,0)
-  state.allowHostCheck=true
+  assert.deepEqual(state.checks,[])
+  // No name or discovery until the optional imports are checked. A failed
+  // attempt consumes this host result, even if the same editor stays open.
+  const support=field('gg-check-bluez'), report=field('gg-host-report')
+  for(const result of ['bindings-unavailable','bindings-ready']){
+    assert.ok(await field('gg-bluez-check').isHidden())
+    state.nextCheck='selection-needed'
+    await field('gg-check-host').click()
+    await support.waitFor()
+    assert.equal(state.nextCheck,undefined)
+    assert.ok(await field('gg-identify').isHidden())
+    assert.ok(await field('gg-link-timer').isHidden())
+    state.nextCheck=result
+    await support.click()
+    await field('gg-bluez-check').waitFor({state:'hidden'})
+    assert.equal(state.nextCheck,undefined)
+    if(result==='bindings-unavailable'){
+      assert.match(await report.innerText(),/Gio and GLib/)
+      assert.match(await report.innerText(),/Check this server/)
+      assert.ok(await field('gg-identify').isHidden())
+      assert.ok(await field('gg-link-timer').isHidden())
+    }else{
+      assert.match(await report.innerText(),/BlueZ/)
+      assert.match(await report.innerText(),/range/i)
+      assert.ok(await field('gg-identifier').isVisible())
+      assert.ok(await field('gg-link-timer').isDisabled())
+    }
+    assert.equal(await field('gg-identifier').inputValue(),'')
+    assert.ok(await save.isDisabled() && await field('gg-apply').isDisabled())
+    assert.deepEqual((await readJson(configPath)).platforms,[])
+    assert.deepEqual(state.probes,[])
+  }
+  assert.deepEqual(state.checks,['/check-host','/check-bluez','/check-host','/check-bluez'])
+  state.nextCheck='check-discovery'
   await field('gg-check-host').click()
   await field('gg-host-report').filter({hasText:/passed the local check.*range/i}).waitFor()
-  state.allowHostCheck=false
-  assert.equal(state.hostChecks,1)
+  assert.equal(state.nextCheck,undefined)
+  assert.equal(state.checks.length,5)
+  assert.ok(await field('gg-bluez-check').isHidden())
   assert.ok(await save.isDisabled() && await field('gg-apply').isDisabled())
   assert.equal(await field('gg-result').inputValue(),'')
   assert.equal(await field('gg-enabled').isChecked(),false)
@@ -770,11 +809,12 @@ async function linkedVisits({field,open,close,save,store,state}){
   // Exercise the installed editor and this host's real Save flow. Substitute
   // only the discovery and confirmation replies with private test data.
   await field('gg-result').fill('')
-  state.allowHostCheck=true
+  state.nextCheck='check-discovery'
   await field('gg-check-host').click()
   await field('gg-identifier').waitFor()
-  state.allowHostCheck=false
-  assert.equal(state.hostChecks,2)
+  assert.equal(state.nextCheck,undefined)
+  assert.deepEqual(state.checks,['/check-host','/check-bluez','/check-host','/check-bluez','/check-host','/check-host'])
+  assert.ok(await field('gg-bluez-check').isHidden())
   const timerName='GL7001A--'+'C'.repeat(7),linkId='6e'.repeat(16)
   await field('gg-identifier').fill(timerName)
   state.nextLink={path:'/link-timer',body:{name:timerName,confirm:'link-timer'},
@@ -1125,7 +1165,7 @@ module.exports=async function dashboard(options){
   await fs.writeFile(store.configPath,JSON.stringify(doc),{flag:'wx',mode:0o600})
   ui.configService.configPath=store.configPath
   ui.childBridgesService={getChildBridges:async()=>[]}
-  const state={errors:[],requests:0,saves:0,missing:true,weeklyRequests:0,confirmations:0,intervalRequests:0,hostChecks:0,idleRequests:0,snapshotRequests:0,refreshes:[],lookups:0}
+  const state={errors:[],requests:0,saves:0,missing:true,weeklyRequests:0,confirmations:0,intervalRequests:0,checks:[],idleRequests:0,snapshotRequests:0,refreshes:[],lookups:0}
   // The CLI and discovery scripts are byte-checked against the installation
   // by packed.cjs. The helper substitutes fictional radio data in a private tty.
   state.samples=JSON.parse(execFileSync(process.env.PYTHON||'python3',

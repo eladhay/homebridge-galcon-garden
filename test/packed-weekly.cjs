@@ -35,12 +35,26 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     'import calendar_reader, schedule_evidence, find_timer, check_host, transport',
     'modules=(weekly,editor_weekly,read_status,calendar_reader,schedule_evidence,find_timer,check_host,transport)',
     'assert all(root in pathlib.Path(m.__file__).resolve().parents for m in modules)',
+    'if sys.argv[3]=="--check-bindings":',
+    '    assert not sys.stdin.buffer.read()',
+    '    import bluez_select',
+    '    assert pathlib.Path(bluez_select.__file__).resolve()==root/"setup"/"bluez_select.py"',
+    '    flags=types.SimpleNamespace(isolated=1,no_site=0,dont_write_bytecode=1,optimize=0)',
+    '    bluez_select.sys=types.SimpleNamespace(platform="linux",flags=flags,argv=["bluez_select.py",sys.argv[3]])',
+    '    check_host._editor_identity=lambda:(1000,1000)',
+    '    sys.modules["gi"]=types.ModuleType("gi")',
+    '    sys.modules["gi.repository"]=None',
+    '    if sys.argv[4]=="ready":',
+    '        sys.modules["gi.repository"]=types.SimpleNamespace(Gio=object(),GLib=object())',
+    '    bluez_select.main()',
+    '    raise SystemExit(0)',
     'if sys.argv[3]=="--editor-access":',
     '    assert not sys.stdin.buffer.read()',
     '    check_host.sys=types.SimpleNamespace(platform="linux",flags=sys.flags,version_info=sys.version_info,argv=["check_host.py",sys.argv[3]])',
     '    check_host._editor_identity=lambda:(1000,1000)',
     '    check_host.channel=lambda:contextlib.nullcontext(None)',
-    '    check_host.inspect=lambda sock:dict(singleAdapter=False,discoveryListed=False,le=None,powered=None)',
+    '    single=sys.argv[4]=="selection"',
+    '    check_host.inspect=lambda sock:dict(singleAdapter=single,discoveryListed=False,le=single,powered=single)',
     '    check_host.socket=types.SimpleNamespace(AF_BLUETOOTH=31,SOCK_SEQPACKET=5,socket=lambda *a:contextlib.nullcontext(None))',
     '    check_host.main()',
     '    raise SystemExit(0)',
@@ -123,14 +137,24 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
   let loseOpening=true
   // Only the simulated timer selects a pattern. A busy reader never sees it.
   const storedPrograms=['weekly','cyclic','weekly']
-  let launches=0
+  let launches=0,hostChecks=0
+  const imports=['missing','ready']
   const start=(cmd,args,options)=>{
     launches++
     assert.equal(cmd,'/usr/bin/python3')
     const flag=args[2]
     if(flag==='--editor-access'){
       assert.deepEqual(args,['-ISB',join(root,'setup/check_host.py'),flag])
-      return spawn(process.env.PYTHON,['-ISB','-c',harness,root,join(__dirname,'..','diagnostics'),flag],options)
+      const reply=hostChecks++?'selection':'multiple'
+      return spawn(process.env.PYTHON,['-ISB','-c',harness,root,join(__dirname,'..','diagnostics'),flag,reply],options)
+    }
+    if(flag==='--check-bindings'){
+      // Verify the installed launch contract but never load the machine's
+      // optional modules. The harness runs without site and supplies its own.
+      assert.deepEqual(args,['-IB',join(root,'setup/bluez_select.py'),flag])
+      assert.deepEqual(options,{cwd:'/',env:{PATH:'/usr/bin:/bin',LC_ALL:'C'},shell:false,stdio:['pipe','pipe','pipe']})
+      assert.ok(imports.length)
+      return spawn(process.env.PYTHON,['-ISB','-c',harness,root,'',flag,imports.shift()],options)
     }
     assert.ok(['--estimate','--cycle-days','--weekly-status','--cycle-days-status','--program-status','--time-idle','--countdown'].includes(flag))
     assert.deepEqual(args,['-ISB',join(root,'setup/editor_weekly.py'),flag])
@@ -145,12 +169,13 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
   readerModule.reader=path=>{
     assert.equal(++handlers,1,'One shared reader for all actions')
     const programs=reader(path,{allowed:()=>true,start})
-    for(const operation of ['confirmProgram']){
+    for(const operation of ['confirmProgram','checkBluez']){
       const run=programs[operation]
       programs[operation]=async body=>{
         const before=launches
         const result=await run(body)
-        assert.equal(launches,before,operation+' must not launch a helper')
+        const checks=operation==='checkBluez'&&result.state==='bluez'?1:0
+        assert.equal(launches-before,checks,operation+' launched an unexpected helper')
         return result
       }
     }
@@ -238,6 +263,25 @@ async function visit(tmp,dest,settings,missing,manual=false){
       const local=await request(9,'/check-host',{})
       assert.equal(local.success,true)
       assert.deepEqual(local.data,{state:'host',result:'one-adapter-needed'})
+      const bindings={confirm:'check-bluez'}
+      const denied=async(id,body)=>{
+        assert.deepEqual((await request(id,'/check-bluez',body)).data,{state:'configuration'})
+      }
+      const optional=async id=>{
+        assert.deepEqual((await request(id,'/check-host',{})).data,{state:'host',result:'selection-needed'})
+      }
+      await denied(63,bindings)
+      await optional(64)
+      await denied(65,{...bindings,...peer})
+      await denied(66,bindings)
+      for(const [id,result] of [[67,'bindings-unavailable'],[70,'bindings-ready']]){
+        await optional(id)
+        const reply=await request(id+1,'/check-bluez',bindings)
+        assert.equal(reply.success,true)
+        assert.deepEqual(reply.data,{state:'bluez',result})
+        await denied(id+2,bindings)
+        assert.ok(!fs.existsSync(settings))
+      }
       const selection={name:'GL7001A--'+'A'.repeat(7),confirm:'link-timer'}
       assert.deepEqual((await request(61,'/link-timer',selection)).data,{state:'configuration'})
       assert.deepEqual((await request(62,'/confirm-link',{linkId:'e0'.repeat(16)})).data,{state:'configuration'})
@@ -378,6 +422,8 @@ async function visit(tmp,dest,settings,missing,manual=false){
       'Incoming Request: /countdown\n'+'Incoming Request: /view-countdown\n'.repeat(2)+
       'Incoming Request: /confirm-program\n')
     if(!failed && missing)assert.equal(logs,'Incoming Request: /check-host\n'.repeat(2)+
+      'Incoming Request: /check-bluez\n'+
+      ('Incoming Request: /check-host\n'+'Incoming Request: /check-bluez\n'.repeat(2)).repeat(3)+
       'Incoming Request: /link-timer\nIncoming Request: /confirm-link\n'+
       'Incoming Request: /time-idle\nIncoming Request: /countdown\nIncoming Request: /program-status\n'+
       'Incoming Request: /confirm-program\nIncoming Request: /weekly\n')

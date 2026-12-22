@@ -39,6 +39,8 @@ Download the source ZIP, extract it and open `demo/Galcon-Plugin-Config.html` in
 
 The **Linux server running Garden** needs its own Bluetooth LE adapter within direct range of the GL7001A. A nearby phone, Wi-Fi or Apple home hub cannot relay that connection. A compatible HOOBS box needs the same local Bluetooth access. Native HOOBS editor support remains unverified.
 
+**Linking a new timer?** A host can read a linked timer even when it cannot find a new one. If Linux restricts direct discovery, the [optional BlueZ route](docs/INSTALL.md#optional-bluez-discovery) also requires a running BlueZ service and Python support. Check these before entering a timer name.
+
 1. [Prepare the host](docs/INSTALL.md#prepare-the-bridge) and back up its settings, pairing and accessory cache. Use one bridge per timer. If already linked, keep the existing pairing and skip discovery.
 2. For a new link, open **Plugins → Galcon Garden → Plugin Config**. With the water off, [check this server](docs/CONFIG.md#check-this-server) and [verify the intended timer](docs/CONFIG.md#link-in-plugin-config). A [guided terminal route](docs/INSTALL.md#guided-setup) is also available.
 3. Save **Status only** and follow the host’s restart prompt. [Check Home on two visits](docs/INSTALL.md#check-the-home-tile-after-an-update). Leave manual access off if the tile disagrees with the valve or becomes unavailable.

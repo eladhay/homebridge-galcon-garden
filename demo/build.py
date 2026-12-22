@@ -98,7 +98,7 @@ def host_editor(*,full=True,installed=True):
     # Only the installed UI X page can offer local discovery. Other hosts
     # may log requests and the offline practice page accepts samples only.
     if not enabled:
-        shell=shell[:shell.index('      <div id="gg-identify"')]+'''    </section>
+        shell=shell[:shell.index('      <div id="gg-bluez-check"')]+'''    </section>
 '''+shell[shell.index('    <label id="gg-paste"'):]
     assert shell.count('__DRAFT_PANEL__')==1
     result=shell.replace('__DRAFT_PANEL__','<script>\n'+script+'\n</script>')

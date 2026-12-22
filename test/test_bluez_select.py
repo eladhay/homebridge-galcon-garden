@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 from io import StringIO
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 import unittest
 from unittest.mock import Mock, patch
@@ -71,6 +72,54 @@ def change(properties, invalid=(), path=PERIPHERAL):
 
 
 class Bluez(unittest.TestCase):
+    def test_explicit_bindings_check_imports_only_after_local_account_guard(self):
+        identity=(1000,1000)
+        ready=SimpleNamespace(Gio=object(), GLib=object())
+        options=dict(isolated=1,no_site=0,dont_write_bytecode=1,optimize=0)
+        def attempt(*, outcome=ready, ids=(identity,identity), args=('--check-bindings',),
+                    platform='linux', **flags):
+            order=[]
+            identities=iter(ids)
+            def account():
+                order.append('identity')
+                return next(identities)
+            original=__import__
+            def load(name, *args, **kwargs):
+                if name!='gi.repository':
+                    return original(name, *args, **kwargs)
+                order.append('import')
+                if isinstance(outcome,Exception):
+                    raise outcome
+                return outcome
+            with patch.object(sys,'platform',platform),patch.object(sys,'argv',['tool',*args]), \
+                 patch.object(sys,'flags',SimpleNamespace(**{**options,**flags})), \
+                 patch.object(b.check_host,'_editor_identity',side_effect=account), \
+                 patch.object(b.check_host,'check',side_effect=AssertionError), \
+                 patch.object(b,'discover_bus',side_effect=AssertionError), \
+                 patch.object(b.raw,'select_timer',side_effect=AssertionError), \
+                 patch('builtins.input',side_effect=AssertionError), \
+                 patch('builtins.__import__',side_effect=load),redirect_stdout(StringIO()) as output:
+                try:
+                    b.main()
+                except SystemExit as error:
+                    self.assertEqual(error.code,1)
+                    self.assertEqual(output.getvalue(),'')
+                    return '',order
+            return output.getvalue(),order
+
+        sequence=['identity','import','identity']
+        self.assertEqual(attempt(),('bindings-ready\n',sequence))
+        for failure in (ImportError('private'),ValueError('private'),OSError('private'),
+                        SimpleNamespace(Gio=object()),SimpleNamespace(Gio=None, GLib=object())):
+            self.assertEqual(attempt(outcome=failure),('bindings-unavailable\n',sequence))
+        self.assertEqual(attempt(ids=[None]),('', ['identity']))
+        self.assertEqual(attempt(ids=[identity,None]),('',sequence))
+        self.assertEqual(attempt(ids=[identity,(1000,1001)]),('',sequence))
+        for bad in [dict(no_site=1),dict(isolated=0),dict(optimize=1),dict(dont_write_bytecode=0),
+                    dict(platform='other'),dict(args=['--check-bindings','--find']),
+                    dict(args=['--match-status','--check-bindings'])]:
+            self.assertEqual(attempt(**bad),('',[]))
+
     def test_only_fresh_exact_identity_can_reach_existing_selector(self):
         handle = Fake([added(), change({'RSSI': -48})])
         observations = handle.read()
