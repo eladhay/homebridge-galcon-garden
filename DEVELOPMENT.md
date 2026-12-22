@@ -34,6 +34,21 @@ node tools/paired/check.cjs
 
 The upgrade and Linux checks use a reduced, checksummed preview.4 fixture. They work in a single-commit checkout. The fixture contains five unchanged runtime sources and a minimal manifest. It deliberately omits the previous UI and documentation. The paired check keeps its own disposable HomeKit pairing through upgrades and rollback. It verifies that an intentional simulated Start has a fresh preflight and an independent readback. An automatic command at startup is a failure.
 
+### Diagnosing a failed paired check
+
+The Verify workflow hides command output to protect pairing data. For `node tools/paired/check.cjs`, use the failing step’s exit code. Each run stops at the first failure and attempts cleanup. A cleanup failure takes priority. The codes identify where the check stopped. They do not establish a cause on a real bridge.
+
+| Exit code | What to inspect |
+| --- | --- |
+| 20, 21 | Host or argument checks (20), private temporary directory (21) |
+| 22, 23, 24, 26 | Pairing setup (22), reading or staging the two records (23), unexpected success output (24), cleanup (26) |
+| 41–45 | Pairing length (41), event delivery (42), characteristic (43), runtime (44), unclassified warning (45) |
+| 51–56 | Controls (51) or pending connection checks (52–56) |
+| 57–62 | Overlapping reads (57) or subscription checks (58–62) |
+| 63–66 | Overview reads (63–64) or full visits (65–66), shared connection first in each pair |
+
+The `scenarioCode` table in the source checkout’s `tools/paired/check.cjs` lists every scenario by name. Keep raw output, local paths and pairing records out of public reports.
+
 ## Editor and weather
 
 ```sh

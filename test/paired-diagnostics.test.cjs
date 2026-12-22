@@ -46,7 +46,7 @@ function suite(flag,failAt,expected,visits,host=modern,node='22.12.0') {
   const root=fs.mkdtempSync(path.join(require('node:os').tmpdir(),'test-loopback-owner-'))
   const file=require.resolve('../tools/paired/check.cjs')
   const local=require('node:module').createRequire(file)
-  const dirs=new Set(), modes=[], output=[], scenarios=[]
+  const dirs=new Set(), modes=[], output=[], errors=[], scenarios=[], copies=[]
   const accessory='AccessoryInfo.02'+'A'.repeat(10)+'.json'
   const labels=[accessory,'controller.json']
   const child=(_exe,_args,{cwd,env})=>{
@@ -74,31 +74,48 @@ function suite(flag,failAt,expected,visits,host=modern,node='22.12.0') {
         fs.writeFileSync(p,'discard at shutdown')
       }
     }
-    if (failAt==='startup' && mode!=='setup') return {status:1,stderr:privateText}
+    if (failAt?.index===modes.length-1) return failAt.result
     return {status:0,stdout:'checked\n',stderr:mode===failAt?notice:''}
   }
-  const load=name=>name==='node:child_process'?{spawnSync:child}:
+  const mockFS=Object.create(fs)
+  mockFS.readFileSync=(where,...args)=>{
+    const buffer=fs.readFileSync(where,...args)
+    if (labels.includes(path.basename(where))) copies.push(buffer)
+    return buffer
+  }
+  if (failAt==='temp') mockFS.mkdtempSync=()=>{throw Error(privateText)}
+  if (failAt==='stage') mockFS.writeFileSync=()=>{throw Error(privateText)}
+  mockFS.rmSync=(where,options)=>{
+    fs.rmSync(where,options)
+    if ((failAt==='cleanup' && modes.length===2) || failAt==='setup-cleanup') throw Error(privateText)
+  }
+  const load=name=>name==='node:fs'?mockFS:name==='node:child_process'?{spawnSync:child}:
     name==='node:os'?{tmpdir:()=>root}:local(name)
   try {
     fs.writeFileSync(path.join(root,'package.json'),JSON.stringify({name:'homebridge',...host}))
     const launch=require('node:vm').compileFunction(fs.readFileSync(file,'utf8'),
       ['require','__dirname','process','console'])
-    const run=()=>launch(load,path.dirname(file),{
+    const task={
       env:{HOMEBRIDGE_ROOT:root},execPath:process.execPath,versions:{node},
       argv:[process.execPath,file,...flag]
-    },{log:message=>output.push(message)})
-    if (expected) assert.throws(run,e=>e.message===expected)
-    else run()
-    assert.equal(modes[0],'setup')
-    assert.equal(modes.filter(m=>m==='setup').length,1)
-    assert.equal(modes.length,visits+1)
+    }
+    launch(load,path.dirname(file),task,{
+      log:message=>output.push(message),error:message=>errors.push(message)
+    })
+    assert.equal(task.exitCode,expected??undefined)
+    assert.deepEqual(errors,expected?['Paired check failed with code '+expected]:[])
+    const setup=expected===20||expected===21?0:1
+    assert.equal(modes.filter(m=>m==='setup').length,setup)
+    assert.equal(modes.length,visits+setup)
     const pending=['pending-yes','pending-listener-yes','pending-event-yes','pending-recovery-yes','pending-second-yes']
     const elapsed=['late-yes','resident-yes','resident-manual-yes','returning-yes','monitor-yes',
       'shared-yes','separate-yes','shared-no','separate-no']
     const matrix={'--pending':pending,'--elapsed':elapsed,'--controls':['controls-no'],
       default:['controls-no',...pending,'race-yes',...elapsed]}
-    assert.deepEqual(scenarios,['setup-no',...matrix[flag[0]??'default'].slice(0,visits)])
-    assert.equal(output.length,expected?0:visits)
+    assert.deepEqual(scenarios,setup?['setup-no',...matrix[flag[0]??'default'].slice(0,visits)]:[])
+    assert.equal(output.length,expected?Math.max(0,visits-1):visits)
+    if (visits || failAt==='stage' || failAt==='setup-cleanup') assert.equal(copies.length,2)
+    assert.ok(copies.every(copy=>copy.every(byte=>byte===0)))
     assert.ok(output.every(line=>!line.includes(privateText)))
     assert.deepEqual(fs.readdirSync(root),['package.json'])
   } finally { fs.rmSync(root,{recursive:true,force:true}) }
@@ -112,12 +129,47 @@ test('one setup per invocation and a pristine private copy per scenario',()=>{
   }
 })
 
-test('setup failures and scenario warnings clean up without retry or disclosure',()=>{
-  suite([],'setup','Unexpected test host diagnostics · setup · pairing-length · lines 1',0)
-  suite([],'missing','Cannot load disposable pairing',0)
-  suite([],'permissions','Cannot load disposable pairing',0)
-  suite([],'controls','Unexpected test host diagnostics · controls · pairing-length · lines 1',1)
-  suite([],'startup','Paired test failed at controls · startup (1)',1)
+test('fixed startup and file failures clean up without retry or disclosure',()=>{
+  suite([],null,20,0,{version:privateText})
+  suite([],'temp',21,0)
+  suite([],'missing',23,0)
+  suite([],'permissions',23,0)
+  suite([],'stage',23,0)
+  suite([],{index:0,result:{status:0,stdout:privateText,stderr:''}},24,0)
+  suite([],'setup-cleanup',26,0)
+  suite([],'cleanup',26,1)
+})
+
+test('a missing Homebridge directory reports only the fixed startup code',()=>{
+  const file=require.resolve('../tools/paired/check.cjs')
+  const result=require('node:child_process').spawnSync(process.execPath,[file],{
+    encoding:'utf8',timeout:10000,env:{HOMEBRIDGE_ROOT:require('node:path').join(file,privateText)}
+  })
+  assert.equal(result.status,20)
+  assert.equal(result.stdout,'')
+  assert.ok(result.stderr==='Paired check failed with code 20\n')
+})
+
+test('each paired child failure reports its scenario, never its own output or status',()=>{
+  for (let index=0;index<=16;index++){
+    const result={status:99,stdout:privateText,stderr:notice}
+    suite([],{index,result},index===0?22:50+index,index)
+  }
+  suite([],{index:0,result:{status:null,signal:'SIGTERM',stderr:privateText}},22,0)
+  suite([],{index:1,result:{status:null,error:Error(privateText)}},51,1)
+  suite(['--pending'],{index:1,result:{status:1,stderr:privateText}},52,1)
+  suite(['--elapsed'],{index:1,result:{status:1,stderr:privateText}},58,1)
+})
+
+test('paired check warnings stay fatal and report only a fixed category',()=>{
+  suite([],'setup',41,0)
+  suite([],'controls',41,1)
+  const warn=(stderr,code)=>suite([],{index:0,result:{status:0,stdout:'checked\n',stderr}},code,0)
+  warn('Error when sending event notifications: '+privateText,42)
+  warn('HAP-NodeJS WARNING: '+privateText,43)
+  warn('(node:10) DeprecationWarning: '+privateText,44)
+  warn(notice+'\n'+privateText,45)
+  warn('paired-test setup 1234\n'+privateText,45)
 })
 
 // Execute the restart parent with real temporary files and simulated process
