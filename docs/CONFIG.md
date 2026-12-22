@@ -29,8 +29,10 @@ Before pasting anything, choose **Check this server**. This tests local adapter 
 If the editor offers **Check Python support**, Linux has restricted direct discovery. Choose it before entering a timer name. The editor uses system Python to load the libraries for the optional BlueZ route. This step does not scan or contact a timer.
 
 - **The libraries loaded.** Confirm with the host administrator that BlueZ is running and the editor may use it. Only the separate timer search can test range.
-- **The libraries could not load.** Stop new setup and keep any existing link. Ask the host administrator about [PyGObject, Gio and GLib](INSTALL.md#optional-bluez-discovery). No radio move or re-pairing is needed for this result.
-- **The check expired or failed.** Choose **Check this server** again when ready. Keep the terminal alternative for a supported host. Do not run the editor as root.
+- **System Python could not load the required libraries.** Stop new setup and keep any existing link. Ask the host administrator to check [PyGObject (`gi`), Gio and GLib](INSTALL.md#optional-bluez-discovery). Once fixed, choose **Check this server** again.
+- **Python support could not be confirmed.** The result is inconclusive. Keep any existing link and choose **Check this server** again when ready. A timeout alone tells you nothing about installed libraries.
+
+Guided terminal setup on the same ordinary account needs the same discovery access. If direct discovery is unavailable, both methods require working Python bindings and a running BlueZ service. Keep the editor unprivileged.
 
 ![Sample setup after a local Bluetooth check, with an empty name field and manual access unavailable](images/link-timer.png)
 

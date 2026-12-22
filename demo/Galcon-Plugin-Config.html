@@ -3213,7 +3213,7 @@ function weekly(snapshot){
       bluez===$('bluez-check')&&support===$('check-bluez')&&help===$('bluez-help')&&paste===$('result')&&
       !identifier.value&&!help.hidden&&!support.hidden
     const retry='Choose Check this server again to retry.'
-    const unavailable='Python support could not be confirmed. Keep existing links. Ask your host administrator to check Gio and GLib for the server’s system Python. '+retry
+    const unavailable='Python support could not be confirmed. Keep existing links. '+retry
     let bluezOffer,bluezExpiry,hostVisit=0
     function clearBluez(message=''){
       if(!offerBluez)return
@@ -3248,11 +3248,18 @@ function weekly(snapshot){
           if(!same())return
           offer.check()
           const data=programFields(await ask(()=>linkRequest.call(host,'/check-bluez',{confirm:'check-bluez'})))
-          valid(data?.state==='bluez'&&data.result==='bindings-ready'&&Object.keys(data).length===2)
+          valid(data?.state==='bluez'&&Object.keys(data).length===2&&
+            (data.result==='bindings-ready'||data.result==='bindings-unavailable'))
           if(!same())return
           valid(sameSetup(await ask(()=>linkRead.call(host))))
           offer.check()
           if(!same())return
+          if(data.result==='bindings-unavailable'){
+            message='System Python could not load the required libraries. Keep existing links. '+
+              'Ask your host administrator to check PyGObject (gi), Gio and GLib. '+
+              'See Optional BlueZ discovery in the setup guide. Once fixed, choose Check this server.'
+            return
+          }
           searchReady=true
           message='Python can load Gio and GLib. The BlueZ service must also be running. Timer range is still unknown.'
         }catch{

@@ -17,6 +17,7 @@ function type(field,text,trusted=true){
 }
 const checkHost=['/check-host',{}],checkBluez=['/check-bluez',{confirm:'check-bluez'}]
 const ready={state:'bluez',result:'bindings-ready'}
+const failedImport={state:'bluez',result:'bindings-unavailable'}
 async function selection(options={}){
   const ui=await open({blocks:[],...options})
   const {field,state}=ui
@@ -98,18 +99,30 @@ test('optional BlueZ needs one trusted local check before entering a name or sea
   }
 })
 
-test('BlueZ failure consumes the offer, keeps the paste fallback and never shows raw host output',async()=>{
+test('only a confirmed Python import failure gives library advice and never reveals host output',async()=>{
   let reads=0
   const getter={state:'bluez',get result(){reads++;return 'bindings-ready'}}
-  for(const reply of [{state:'bluez',result:'bindings-unavailable'},null,{state:'busy'},
+  const failedGetter={state:'bluez',get result(){reads++;return 'bindings-unavailable'}}
+  for(const reply of [failedImport,null,{state:'busy'},
     {state:'configuration'},{state:'unsupported'},{state:'expired'},{state:'unavailable'},new Error(name),
+    {...failedImport,extra:name},{...failedImport,state:'host'},{...failedImport,result:[failedImport.result]},
+    failedGetter,Object.defineProperty({...failedImport},'hidden',{value:name}),
     {state:'host',result:'bindings-ready'},{...ready,result:[ready.result]},getter,
     {...ready,extra:name},{...ready,[Symbol()]:name},Object.defineProperty({...ready},'hidden',{value:name})]){
     const {field,state,check,find,box}=await selection()
+    const before=state.reads
     state.answer=()=>{if(reply instanceof Error)throw reply;return reply}
     await check.onclick(click)
     const message=field('host-report').textContent
-    a.match(message,/Gio and GLib/)
+    if(reply===failedImport){
+      a.equal(state.reads,before+2)
+      a.match(message,/could not load.*PyGObject \(gi\), Gio and GLib/)
+      a.match(message,/Optional BlueZ discovery/)
+    }else{
+      a.match(message,/could not be confirmed/)
+      a.doesNotMatch(message,/could not load|PyGObject|Gio|GLib/)
+    }
+    a.match(message,/Keep existing links/)
     a.match(message,/Check this server/)
     a.ok(!message.includes(name))
     a.ok(box.hidden&&check.disabled&&field('identify').hidden&&field('identifier').disabled&&find.disabled)
@@ -203,7 +216,7 @@ test('replacing a support or link field invalidates a pending Python check',asyn
 })
 
 test('a stale, racing or timed out BlueZ response cannot enable discovery or consume another check',async()=>{
-  for(const cause of ['sleep','timeout','edit','paste','remount','host','config','method','name','hide','closed','retry']){
+  for(const reply of [ready,failedImport])for(const cause of ['sleep','timeout','edit','paste','remount','host','config','method','name','hide','closed','retry']){
     const events={}
     const {field,state,check,find,advance,host,window,document}=await selection({pageEvents:events})
     const gate=deferred()
@@ -230,12 +243,12 @@ test('a stale, racing or timed out BlueZ response cannot enable discovery or con
       await field('check-host').onclick()
       a.equal(check.disabled,false)
     }
-    gate.resolve(ready)
+    gate.resolve(reply)
     await inFlight
     a.ok(field('identify').hidden&&find.disabled&&!state.canSave&&!state.writes,cause)
     a.equal(check.disabled,cause!=='retry',cause)
     a.equal(state.calls.length,cause==='retry'?3:2)
-    a.doesNotMatch(field('host-report').textContent,/can load|support is ready/i)
+    a.doesNotMatch(field('host-report').textContent,/can load|support is ready|could not load|PyGObject/i)
   }
 })
 
