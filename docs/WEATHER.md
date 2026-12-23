@@ -39,6 +39,8 @@ A pause on a controller can affect several starts. The planner models the timing
 
 If **Rain off** in Galcon BT shows days without a confirmed end time, open **Check pause coverage** and choose **Days only · end unknown**. The listed starts come from your draft. Do not convert days to hours or assume a midnight cutoff. The display alone cannot tell you which runs the timer will skip or when watering will resume.
 
+If the picker offers **0 days**, the option alone cannot confirm that saving zero cancels an active pause. A falling count also cannot tell you whether watering will restart. Reconnect to the timer in Galcon BT and check the suspension status and next irrigation before relying on the schedule. An idle valve in Home tells you only about the current run.
+
 To compare a hypothetical pause with a known duration or end time, follow these steps.
 
 1. Open **Check pause coverage**. Pick an elapsed duration or **Exact end time** in the draft’s time zone.

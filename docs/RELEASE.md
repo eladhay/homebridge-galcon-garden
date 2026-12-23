@@ -8,7 +8,7 @@ This source preview targets one Galcon GL7001A per Linux bridge. The package is 
 | --- | --- | --- |
 | Initial setup | Simulated terminal tests cover a second Linux scanner, hidden prompts, cancellation, stale results and a successful idle check. An interrupted direct scan discards the selection. | A complete transfer between two physical Linux hosts still needs verification. |
 | Bluetooth and valve | The [one-minute test](#one-minute-test-on-a-real-timer) confirmed Start, a falling countdown and early Stop with a GL7001A. Earlier tests also covered automatic expiry. | These checks cover one controller. The latest test did not measure water flow or exercise the Apple Home tile. |
-| Programs | In a test dashboard, **Read stored program** reached a GL7001A through the packaged editor and server. The Weekly days, numbered start, time and duration matched the reference. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. The test dashboard supplied the saved timer link. The native dashboard still needs a separate check. The preview does not write schedules. |
+| Programs | The [Weekly draft check](#weekly-draft-check) verified the fields displayed after reading a GL7001A and copying the result into the packaged editor. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. The native dashboard still needs a separate check. The preview does not write schedules. |
 | Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. A separate manual test used the Homebridge API and real Bluetooth. | The restart and fault tests use simulated radio responses. A paired Home installation can behave differently. |
 | Dashboard | Browser tests exercise saved drafts, simulated forecasts and one-time countdowns with manual access on and off. | A host may display a simpler form. The [HOOBS configuration page](#hoobs-configuration) opened without settings. |
 | Weather | Synthetic forecasts exercise hourly thresholds, missing data, expired forecasts and multiple starts inside a proposed pause. Clock tests check that the stored comparison clears if the forecast will expire before the first Weekly or Cyclic start. A stored Weekly example checks that the proposed pause covers only the first run and leaves the following start outside it. | A prediction cannot establish actual rain, a controller suspension or independent resumption of watering. |
@@ -20,6 +20,16 @@ For supported software ranges, see the [package engines](../package.json). A com
 The HOOBS Mac app 5.1.8 listed the plugin on a running bridge. **Plugin Configuration** showed only a heading. A separate catalog check returned no result for the package.
 
 In an offline replay, a missing catalog result stopped the page before the client requested details about the installed plugin. With sample catalog details and a simulated ready signal, the client opened an editor frame. We did not capture the app’s catalog response during the visit. The cause of the blank pane and native Save behavior remain unverified. [Keep an existing pairing](INSTALL.md#if-plugin-config-is-missing-or-blank).
+
+### Weekly draft check
+
+In a test dashboard, the packaged editor in Chrome used a temporary copy of the packaged settings server on HOOBS. The server used a real GL7001A link. The dashboard supplied a sample **Status only** profile.
+
+1. **Time one idle check** reported idle. **Read stored program** obtained two matching samples in a separate request.
+2. **Review as draft → Replace preview** used the existing reading. The selected weekdays, numbered start, time and duration matched the reference. Rain advice stayed off.
+3. Switching from a fixed pause example to [**Days only · end unknown**](WEATHER.md#check-pause-coverage) cleared the earlier estimates and showed the next two draft starts.
+
+No settings were saved. This check did not exercise the native HOOBS form, suspend irrigation or verify when watering would resume.
 
 ### Program reads during an update
 
