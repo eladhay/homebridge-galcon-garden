@@ -235,12 +235,32 @@ class TerminalScan(unittest.TestCase):
                 self.assertEqual(line,json.dumps(expected,separators=(',',':')))
         return radio.sent
 
+    def test_standalone_checks_direct_access_before_asking_for_a_search(self):
+        tty=SimpleNamespace(isatty=lambda:True)
+        system=SimpleNamespace(argv=['find_timer.py','--find'],platform='linux',stdin=tty,stdout=tty,
+            flags=SimpleNamespace(isolated=True,no_site=True),path=sys.path.copy())
+        for result,reason in [('selection-needed','BlueZ'),('radio-unavailable','access result')]:
+            with self.subTest(result=result), patch.object(D,'sys',system), \
+                 patch.dict(sys.modules,{'check_host':SimpleNamespace(regular_account=lambda:True,
+                       check=lambda:{'result':result})}), \
+                 patch.object(D.os,'getuid',return_value=1000),patch.object(D.os,'geteuid',return_value=1000), \
+                 patch.object(D,'select_timer') as prompt,patch.object(D,'channel') as radio, \
+                 redirect_stdout(StringIO()) as output:
+                with self.assertRaisesRegex(SystemExit,reason):
+                    D.run(D.main)
+                self.assertEqual(output.getvalue(),'')
+                prompt.assert_not_called()
+                radio.assert_not_called()
+
     def test_no_terminal_selection_from_an_early_end_or_late_collision(self):
         first=(1,packet(18,report()))
         for forward in (False,True):
             with self.subTest(forward=forward):
-                early=(11.999,packet(19,D.LE+b'\0'))
-                self.assertEqual(self.scan(forward,[first,early],'early-stop'),[4,58])
+                # A normal kernel LE discovery can end at 10.24 s, before
+                # the complete observation window needed for selection.
+                for seconds in (10.24,11.999):
+                    early=(seconds,packet(19,D.LE+b'\0'))
+                    self.assertEqual(self.scan(forward,[first,early],'early-stop'),[4,58])
                 conflict=(11.999,packet(18,report(addr=bytes([207])*6,flags=4)))
                 self.assertEqual(self.scan(forward,[first,conflict],'ambiguous'),[4,58,36])
 

@@ -381,8 +381,9 @@ def main():
     sys.path.insert(0,str(Path(__file__).resolve().parent))
     import check_host
     need(check_host.regular_account(),'host')
-    if forward:
-        need(check_host.check()['result']=='check-discovery','check-host')
+    result=check_host.check()['result']
+    need(result!='selection-needed','selection-needed')
+    need(result=='check-discovery','check-host')
     adapters=[p.name for p in Path('/sys/class/bluetooth').glob('hci[0-9]*') if p.name[3:].isdigit()]
     need(adapters==['hci0'],'single-adapter')
     select_timer(direct,'last connectable sighting',forward)
@@ -406,6 +407,7 @@ def run(entry):
             'early-stop':'The search ended before 12 seconds. No timer was selected.',
             'no-timer':'No complete match. Check distance and other apps.',
             'single-adapter':'This preview needs one Bluetooth adapter at hci0.',
+            'selection-needed':'Direct discovery is unavailable. See Optional BlueZ discovery or a second Linux scanner in docs/INSTALL.md. No search started.',
             'permission-or-busy':'Discovery unavailable. Check local permissions or another Bluetooth client.',
             'radio-off':'Bluetooth LE must already be powered.',
             'host':'Use a regular Linux account without elevated privileges.',

@@ -58,9 +58,9 @@ class Fake:
         if self.failure == 'verify':
             raise ValueError('owner')
 
-    def read(self, stopped=lambda: False):
-        with patch.object(b.time, 'monotonic', lambda: self.now), patch.object(b.time, 'time', return_value=5000):
-            return b.observe(self, stopped, .25)
+    def read(self, stopped=lambda: False, seconds=.25):
+        with patch.object(b.time, 'monotonic', lambda: self.now), patch.object(b.time, 'time', lambda: 5000+self.now):
+            return b.observe(self, stopped, seconds)
 
 
 def added(data=None, path=PERIPHERAL):
@@ -69,6 +69,21 @@ def added(data=None, path=PERIPHERAL):
 
 def change(properties, invalid=(), path=PERIPHERAL):
     return 'PropertiesChanged', path, (b.DEVICE, properties, invalid)
+
+
+class SlowStart(Fake):
+    """A first report at 1 s, start reply at 2 s, optional event at 13 s."""
+    def call(self, op):
+        if op == 'StartDiscovery':
+            self.now += 1
+            self.callback(*added())
+            self.now += 1
+        return super().call(op)
+
+    def poll(self, remaining):
+        self.now += min(remaining, 1)
+        if self.now == 13 and self.events:
+            self.callback(*self.events.pop(0))
 
 
 class Bluez(unittest.TestCase):
@@ -223,6 +238,76 @@ class Bluez(unittest.TestCase):
             receive(*added())
         f.listen=early
         self.assertFalse(b.raw.choices(f.read()))
+
+    def test_start_latency_does_not_shorten_search_or_renew_an_early_sighting(self):
+        f = SlowStart()
+        options = b.raw.choices(f.read(seconds=12))
+        self.assertEqual(f.now, 14)
+        self.assertEqual(options[NAME][1], 5001)
+        self.assertEqual(f.calls[-2:], ['StopDiscovery', 'verify'])
+
+    def test_collision_in_last_second_after_start_reply_blocks_selection(self):
+        other = added(row(Address=ADDR[:-2]+'A1'), OTHER)
+        f = SlowStart([other])
+        with self.assertRaisesRegex(ValueError, 'ambiguous'):
+            b.raw.choices(f.read(seconds=12))
+        self.assertEqual(f.calls[-2:], ['StopDiscovery', 'verify'])
+
+    def test_early_end_in_last_second_is_not_stopped_again(self):
+        f = SlowStart([('PropertiesChanged', b.ADAPTER, (b.ADAPTER_IF, {'Discovering':False}, []))])
+        with self.assertRaisesRegex(ValueError, 'permission-or-busy'):
+            f.read(seconds=12)
+        self.assertEqual(f.now, 13)
+        self.assertEqual(f.calls[-1], 'StartDiscovery')
+
+    def test_stop_during_start_or_at_cutoff_retires_ownership(self):
+        for during_start in (True, False):
+            with self.subTest(during_start=during_start):
+                f = Fake()
+                def stopped():
+                    # A GLib signal handler can absorb the exception.
+                    with self.assertRaisesRegex(ValueError, 'permission-or-busy'):
+                        f.callback('PropertiesChanged', b.ADAPTER, (b.ADAPTER_IF, {'Discovering':False}, []))
+                call = f.call
+                def start(op):
+                    if op == 'StartDiscovery' and during_start:
+                        stopped()
+                    return call(op)
+                def poll(remaining):
+                    self.assertFalse(during_start)
+                    f.now += remaining
+                    stopped()
+                f.call, f.poll = start, poll
+                with self.assertRaisesRegex(ValueError, 'permission-or-busy'):
+                    f.read()
+                self.assertEqual(f.calls[-1], 'StartDiscovery')
+
+    def test_slow_start_does_not_extend_caller_budget(self):
+        for end in (2, 13):
+            with self.subTest(end=end):
+                f = SlowStart()
+                with self.assertRaisesRegex(ValueError, 'cancelled'):
+                    f.read(lambda: f.now >= end, seconds=12)
+                self.assertEqual(f.now, end)
+                self.assertEqual(f.calls.count('StopDiscovery'), 1)
+                self.assertNotIn('verify', f.calls)
+
+    def test_own_stop_notification_is_ignored_and_verification_obeys_budget(self):
+        class Finishing(SlowStart):
+            def call(self, op):
+                if op == 'StopDiscovery':
+                    self.callback('PropertiesChanged', b.ADAPTER, (b.ADAPTER_IF, {'Discovering':False}, []))
+                return super().call(op)
+
+            def verify_owner(self):
+                super().verify_owner()
+                self.now += 1
+
+        self.assertIn(NAME, b.raw.choices(Finishing().read(seconds=12)))
+        f = Finishing()
+        with self.assertRaisesRegex(ValueError, 'cancelled'):
+            f.read(lambda: f.now >= 15, seconds=12)
+        self.assertEqual(f.calls[-2:], ['StopDiscovery', 'verify'])
 
     def test_glib_dispatches_pending_events_before_discovery_can_select_a_timer(self):
         # Exercise the actual subscription and dispatch layer. One report

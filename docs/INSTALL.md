@@ -98,6 +98,10 @@ For a separate two-step check with `check-discovery`, run this command, then [co
 /usr/bin/python3 -ISB setup/find_timer.py --find
 ~~~
 
+The helper checks local access before showing the search prompt. If it reports that direct discovery is unavailable, keep an existing link. For a new link, follow the instructions for `selection-needed` above.
+
+**If the search ends early**, Garden discards every match. A device with the same identifier could still be missing. Some Linux adapters finish before the full 12 seconds. A shorter search or higher privileges cannot verify a unique match. Use a supported scanner that can complete the search.
+
 ### Optional BlueZ discovery
 
 Use this route only for a **new** link after `selection-needed`. A working status socket can coexist with restricted discovery. Keep any existing link intact.
@@ -132,6 +136,8 @@ Use only an idle, disconnected timer that is unpaired and unblocked in BlueZ. If
 ~~~sh
 /usr/bin/python3 -IB setup/bluez_select.py --find
 ~~~
+
+The 12-second search begins when BlueZ confirms startup. An early sighting can still conflict with a later one. In guided setup, startup also counts toward the 90-second limit.
 
 BlueZ can keep nearby device details. The helper requires a fresh record with a matching service, name and stable address. A changed signal level on a cached device is insufficient. Continue to [confirm the timer](#confirm-the-timer).
 

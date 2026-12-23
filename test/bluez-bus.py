@@ -44,6 +44,7 @@ def exercise():
     context = GLib.MainContext.new()
     loop = GLib.MainLoop.new(context, False)
     calls = []
+    observation = []
 
     def daemon(method, parameters):
         return bus.call_sync(DBUS, '/org/freedesktop/DBus', DBUS, method, parameters,
@@ -73,6 +74,12 @@ def exercise():
             if method == 'StartDiscovery':
                 # An early report can precede the method reply.
                 advertise()
+                # Include a real wait on this private bus. Counting startup
+                # against the scan could hide a second matching device.
+                time.sleep(.25)
+                observation.append(time.monotonic())
+            elif method == 'StopDiscovery':
+                observation.append(time.monotonic())
             invocation.return_value(None)
 
     # Synchronous selector calls must not block dispatch on the fake service.
@@ -95,6 +102,8 @@ def exercise():
             ('GetManagedObjects', ()),
             ('SetDiscoveryFilter', ({'Transport': 'le', 'UUIDs': [SERVICE]},)),
             ('StartDiscovery', ()), ('StopDiscovery', ())], calls
+        acknowledgement, stopped = observation
+        assert stopped - acknowledgement >= 1, 'BlueZ startup shortened discovery'
         peer, = {sender for sender, _, _ in calls}
         deadline = time.monotonic() + 1
         while daemon('NameHasOwner', V('(s)', (peer,))):

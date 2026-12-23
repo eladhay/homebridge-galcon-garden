@@ -115,39 +115,51 @@ def observe(bus, cancelled, seconds):
     need(not cancelled(), 'cancelled')
     bus.call('SetDiscoveryFilter')
     need(not cancelled(), 'cancelled')
-    deadline = None
+    phase = 'subscribing'
 
     def receive(event, path, body):
-        if deadline is None:
+        if phase == 'finished':
+            return
+        if event == 'PropertiesChanged' and path == ADAPTER:
+            # An explicit stop retires ownership even at the report cutoff.
+            reports.accept(event, path, body)
+        elif phase == 'subscribing':
             # A queued report predating the search can only exclude an identity.
             if event == 'InterfacesAdded' and DEVICE in body:
                 reports.known.add(path)
                 reports.excluded.add(identifier(body[DEVICE]))
             else:
                 reports.accept(event, path, body)
-        elif time.monotonic() < deadline and not cancelled():
+        elif (phase == 'starting' or time.monotonic() < deadline) and not cancelled():
             reports.accept(event, path, body)
 
     # BlueZ can create the new object before StartDiscovery returns. Register
     # first so it cannot be lost and then mistaken for a cached-only sighting.
     bus.listen(receive)
+    need(not reports.stopped, 'permission-or-busy')
     need(not cancelled(), 'cancelled')
-    deadline = time.monotonic() + seconds
     # A failed or uncertain start never grants permission to stop a scan.
     # Dropping our dedicated connection releases only our filter and session.
+    phase = 'starting'
     bus.call('StartDiscovery')
     try:
-        while not cancelled():
+        # Retain early sightings with their original timestamps. Only a
+        # successful reply starts the full search within the caller's budget.
+        deadline = time.monotonic() + seconds
+        phase = 'observing'
+        while not reports.stopped and not cancelled():
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 break
             bus.poll(remaining)
     finally:
+        phase = 'finished'
         if not reports.stopped:
             bus.call('StopDiscovery')
     need(not reports.stopped, 'permission-or-busy')
     need(not cancelled(), 'cancelled')
     bus.verify_owner()
+    need(not cancelled(), 'cancelled')
     return reports.results()
 
 

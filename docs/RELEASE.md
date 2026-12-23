@@ -6,7 +6,7 @@ This source preview targets one Galcon GL7001A per Linux bridge. The package is 
 
 | Area | Evidence | Remaining limit |
 | --- | --- | --- |
-| Initial setup | Simulated terminal tests cover a second Linux scanner, hidden prompts, cancellation, stale results and a successful idle check. An interrupted direct scan discards the selection. | A complete transfer between two physical Linux hosts still needs verification. |
+| Initial setup | Simulated terminal tests cover a second Linux scanner, hidden prompts, cancellation, stale results and a successful idle check. An interrupted direct scan discards the selection. A simulated slow BlueZ startup still leaves a full search window to catch conflicting identifiers. | A complete transfer between two physical Linux hosts still needs verification. |
 | Bluetooth and valve | The [one-minute test](#one-minute-test-on-a-real-timer) confirmed Start, a falling countdown and early Stop with a GL7001A. Earlier tests also covered automatic expiry. | These checks cover one controller. The latest test did not measure water flow or exercise the Apple Home tile. |
 | Programs | The [Weekly draft check](#weekly-draft-check) verified the fields displayed after reading a GL7001A and copying the result into the packaged editor. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. The native dashboard still needs a separate check. The preview does not write schedules. |
 | Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. A separate manual test used the Homebridge API and real Bluetooth. | The restart and fault tests use simulated radio responses. A paired Home installation can behave differently. |
@@ -20,6 +20,12 @@ For supported software ranges, see the [package engines](../package.json). A com
 The HOOBS Mac app 5.1.8 listed the plugin on a running bridge. **Plugin Configuration** showed only a heading. A separate catalog check returned no result for the package.
 
 In an offline replay, a missing catalog result stopped the page before the client requested details about the installed plugin. With sample catalog details and a simulated ready signal, the client opened an editor frame. We did not capture the app’s catalog response during the visit. The cause of the blank pane and native Save behavior remain unverified. [Keep an existing pairing](INSTALL.md#if-plugin-config-is-missing-or-blank).
+
+### Rain off timing
+
+A separate read of an idle GL7001A matched the original program twice. After connection and profile checks, the first status took about 1.7 seconds from the start of the refresh step. The final status after both program reads arrived about 3.8 seconds from that same starting point. The reader sent no suspension or watering command.
+
+The experimental rain checker requires controller evidence less than 1.5 seconds old. The comparison tool waits 1.2 seconds after a refresh and another 1.4 seconds between program reads. This sequence cannot meet the study limit, even with an open connection. The measurements cover one visit. They establish neither a suspension nor a release time. [Rain advice](WEATHER.md) remains a manual decision.
 
 ### Weekly draft check
 

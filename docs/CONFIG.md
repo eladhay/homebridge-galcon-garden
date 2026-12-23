@@ -39,7 +39,7 @@ Guided terminal setup on the same ordinary account needs the same discovery acce
 ### Link in Plugin Config
 
 1. Leave **Private status result** empty. Independently verify the timer’s full Bluetooth name. Enter `GL7001A--` followed by its seven hexadecimal characters, including both dashes in the prefix. A nickname or address suffix is insufficient.
-2. Choose **Find and check idle** once. Allow 90 seconds. The server checks access, scans for 12 seconds, connects to a unique fresh match and requests status. BlueZ may retain nearby device details.
+2. Choose **Find and check idle** once. Allow 90 seconds. The server checks access, scans for 12 seconds, connects to a unique fresh match and requests status. With BlueZ the 12 seconds begin after the service confirms startup. BlueZ may retain nearby device details.
 3. Continue only after **Idle verified**. Check the displayed address ending. Choose **Discard this link** if uncertain. For a slow check, [review placement](INSTALL.md#read-the-idle-check-time) before considering control.
 4. Keep **Refresh status over Bluetooth** on and **Allow manual watering** off. Enter a short valve name and verify **Status only**. Apply within five minutes, then save and follow the host’s restart prompt.
 5. Reopen the editor to check the saved selection. [Verify Home twice](INSTALL.md#check-the-home-tile-after-an-update) before considering manual access.
