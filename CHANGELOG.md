@@ -6,6 +6,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- After the bridge sees manual access removed from a controlled valve, restoring permission also requires **Enable Zone** in Home before Start. [Check the saved settings and valve cache](SECURITY.md#old-settings-windows).
 - The Homebridge plugin card uses the name **Galcon Garden**. The package name stays `homebridge-galcon-garden`.
 - Choose a day count or date without a time to keep the Weekly forecast visible and replace any one-start example with **Suspension end unknown**. Restoring changed settings in the browser clears outdated advice without another forecast or timer request.
 - Recheck idle after two matching Weekly or Cyclic samples. If the final check fails, Garden discards both samples. This adds one status read with no extra refresh or change to the timer.

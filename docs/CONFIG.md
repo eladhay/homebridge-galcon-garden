@@ -164,6 +164,12 @@ The example below shows the initial five-minute maximum. Lower it before the one
 
 **Enable Zone** gates new manual starts. Switching it off does not end a run or suspend a program. With manual permission, Garden still accepts Stop for a recognized manual run while the zone is disabled. Some clients hide disabled controls.
 
+### Restoring manual access
+
+If the bridge has seen you remove manual access, turning it back on in settings leaves **Enable Zone** off in Home. This also applies after turning Bluetooth off on a previously controlled valve. Check the saved timer, limits and fresh idle status. If you intend to restore Start, turn on **Enable Zone** in Home as a separate step. This action starts no water. A new status-only link keeps its zone setting on the first grant.
+
 ### Return to status only
 
 Verify the water has stopped first. Leave status refresh checked and clear **Allow manual watering**. Check **Status only**, apply, save and restart as prompted. Verify the saved setting. This removes both Start and Stop. No configuration change closes an open valve.
+
+Close old settings windows before saving. An older window can overwrite the bridge configuration. Verify that the bridge restarted with manual access off. The extra [protection against stale settings](../SECURITY.md#old-settings-windows) depends on that restart and the saved valve cache.

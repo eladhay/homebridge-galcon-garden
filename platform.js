@@ -121,7 +121,7 @@ function diagnostics(log,valve) {
   return {status,due,warn,failedStartup,unknown,missedStop}
 }
 
-function bind(api, accessory, io, preferences, clock, log) {
+function bind(api, accessory, io, preferences, clock, log, persist) {
   const { duration, maximumDuration } = preferences
   const { Characteristic: C, Service, HAPStatus: H, HapStatusError } = api.hap
   const service = accessory.getService(Service.Valve) || accessory.addService(Service.Valve, accessory.displayName)
@@ -1014,6 +1014,12 @@ function bind(api, accessory, io, preferences, clock, log) {
     }))
   const durationGuard=observeDuration(setting,editGroup,api)
   if (!durationGuard()) void report(log,'warn','Duration validation unavailable. Start is disabled.')
+  if (persist && !saveCache(api,accessory,log) && io.binding?.control===true) {
+    // Refuse Start without disturbing status and a permitted early Stop.
+    enabled=false
+    accessory.context.gardenZoneEnabled=false
+    zone.updateValue(0)
+  }
   return valve
 }
 
@@ -1038,6 +1044,33 @@ function observeDuration(setting,editGroup,api) {
   return installed
 }
 
+// A host can save its old configuration even when this editor never
+// submitted it. Remember observed revocation in the accessory cache, outside
+// that form. This history can close the zone, never open it. An initial
+// status-only link still permits the ordinary first manual grant.
+function rememberAccess(accessory,manual,restored) {
+  const context=accessory.context
+  const previous=context.gardenManualAccess
+  const next=manual?'manual':(!restored || previous==='status')?'status':'revoked'
+  if (next===previous) return false
+  // A pre-upgrade cache has no history. Keep an existing manual installation
+  // working, but treat a disabled permission observed on it as revoked.
+  if (manual && restored && previous!==undefined && previous!=='status')
+    context.gardenZoneEnabled=false
+  context.gardenManualAccess=next
+  return true
+}
+
+function saveCache(api,accessory,log) {
+  try {
+    api.updatePlatformAccessories([accessory])
+    return true
+  } catch {
+    void report(log,'warn','Garden could not save the valve cache. Check manual access and Enable Zone after restart.')
+    return false
+  }
+}
+
 function register(api, connect, clock) {
   class GardenPlatform {
     constructor(log, config) {
@@ -1052,6 +1085,8 @@ function register(api, connect, clock) {
           if (typeof HapStatusError === 'function') throw new HapStatusError(code)
           throw code
         }
+        const prior=this.cached.length===1 ? this.cached[0] : null
+        let inactive=config?.enabled!==true || config?.enableControl!==true
         try {
           for (const cached of this.cached) {
             const svc = cached.getService(S.Valve)
@@ -1074,7 +1109,10 @@ function register(api, connect, clock) {
             return
           }
           const io = connect(config)
-          if (io === null) return
+          if (io === null) {
+            inactive=true
+            return
+          }
           if (!io || !io.identity || typeof io.sample !== 'function' || typeof io.request !== 'function') {
             throw new Error('Controller unavailable')
           }
@@ -1092,12 +1130,18 @@ function register(api, connect, clock) {
             !cachedService.testCharacteristic(C.RemainingDuration) ||
             cachedService.getCharacteristic(C.SetDuration).props.maxValue!==preferences.maximumDuration ||
             cachedService.getCharacteristic(C.RemainingDuration).props.maxValue!==MAX_MANUAL_SECONDS
-          this.valve = bind(api, accessory, io, preferences, clock, log)
-          if (!this.cached.length) api.registerPlatformAccessories(ID, ALIAS, [accessory])
-          else if (limitsChanged) api.updatePlatformAccessories([accessory])
+          const accessChanged=typeof io.binding?.control==='boolean' &&
+            rememberAccess(accessory,io.binding.control,!!prior)
+          this.valve = bind(api,accessory,io,preferences,clock,log,!!prior && (limitsChanged || accessChanged))
+          if (!prior) api.registerPlatformAccessories(ID, ALIAS, [accessory])
         } catch {
           this.valve?.close()
           void report(log,'error','Galcon initialization failed. Check the adapter, timer identity and duration.')
+        } finally {
+          // An invalid name, duration or binding can prevent normal startup.
+          // Still record a denial on the sole cached valve. Never grant here.
+          if (!this.valve && inactive && prior && rememberAccess(prior,false,true))
+            saveCache(api,prior,log)
         }
       })
     }

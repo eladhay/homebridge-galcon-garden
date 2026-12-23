@@ -16,6 +16,14 @@ The discovery and status JSON both contain the timer’s Bluetooth address. An e
 2. With water confirmed off, disable affected automations and manual watering. Review who has access to Apple Home and bridge settings. **Enable Zone** alone cannot stop a run or pause a native program.
 3. Follow the [recovery guide](docs/INSTALL.md#troubleshooting-and-rollback). Recheck the intended timer in status-only mode before restoring control.
 
+## Old settings windows
+
+A dashboard can save an old copy of the bridge configuration. Close other editors, check the saved settings after restarting and restrict access to both Home and the dashboard. A success message alone cannot confirm the change.
+
+On a previously controlled valve, Garden records a loss of manual access when it starts with manual permission or Bluetooth off. After a later grant, it requires [a separate Enable Zone action](docs/CONFIG.md#restoring-manual-access) for Start. A recognized manual run can still be stopped with manual permission while the zone is off. Disabling manual permission removes Stop too.
+
+This safeguard depends on the bridge seeing the change and retaining its accessory cache. It cannot detect a revocation that was overwritten before startup or recover history from a missing, older or unwritten cache. A host can defer disk writes or report no error. If the saved permission or zone is unexpected, keep manual watering off and review access before proceeding.
+
 ## Private schedule access
 
 Anyone with Plugin Config access can [read a stored program](docs/CONFIG.md#read-the-stored-program) on a linked, enabled timer, including while manual control is enabled. This can reveal household routines. The manual-access view allows one session refresh and checks for idle before and after two matching program reads. It issues no copy or change authorization. It can occupy Bluetooth briefly. Use it between runs.

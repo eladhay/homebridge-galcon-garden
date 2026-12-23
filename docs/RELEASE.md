@@ -21,6 +21,10 @@ The HOOBS Mac app 5.1.8 listed the plugin on a running bridge. **Plugin Configur
 
 In an offline replay, a missing catalog result stopped the page before the client requested details about the installed plugin. With sample catalog details and a simulated ready signal, the client opened an editor frame. We did not capture the app’s catalog response during the visit. The cause of the blank pane and native Save behavior remain unverified. [Keep an existing pairing](INSTALL.md#if-plugin-config-is-missing-or-blank).
 
+### Manual access after a restart
+
+An isolated host test with simulated Bluetooth reproduced an old form restoring manual permission after the bridge had seen it revoked. The updated plugin kept **Enable Zone** off on reload, refused Start and still accepted Stop for a simulated manual run with permission. This did not prevent the host from saving the stale form. If the bridge never saw revocation, it could not distinguish the old form from an ordinary restart. See [cache limitations](../SECURITY.md#old-settings-windows). A paired hardware check remains open.
+
 ### Rain off comparison
 
 On one GL7001A, the connected Galcon BT app showed a day picker before a pause. During a one-day pause, it displayed an **Until** date without a time and a **Cancel Rain Off** button. The owner used that button and reported that the picker returned to zero and the expected next irrigation reappeared.

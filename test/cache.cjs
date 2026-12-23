@@ -13,9 +13,9 @@ async function main(){
  const hb=new HomebridgeAPI().serverVersion
  const session=Object.freeze({})
  let restored=0
- function launch({state,factory=register,remaining=0,ready=true,offline=false,control=true,enabled=true,duration=60,maximumDuration=300,other=false}={}){
+ function launch({state,factory=register,remaining=0,ready=true,offline=false,control=true,enabled=true,duration=60,maximumDuration=300,other=false,config={},failCache=false}={}){
    const api=new HomebridgeAPI(),p=api.platformAccessory,{Characteristic:C,Service:S}=api.hap
-   let staged
+   let staged,warnings=0
    let Type,device,samples=0,registered=0,failed=0,now=5000
    const sent=[]
    const io={ready,homeSession:true,identity:other?'elsewhere':'fixture',localCountdown:control,binding:{control},
@@ -35,11 +35,12 @@ async function main(){
      a.equal(list.length,1)
      a.equal(list[0],device)
      a.equal(staged,undefined)
+     if(failCache)throw Error("cache unavailable")
      staged=copy(p.serialize(device))
    })
    api.on('unregisterPlatformAccessories',()=>a.fail('deleted cached valve'))
    factory(api,()=>enabled?io:null,()=>now)
-   const plugin=new Type({info(){},warn(){},error(){failed++}},{name:'Garden',duration,maximumDuration})
+   const plugin=new Type({info(){},warn(){warnings++},error(){failed++}},{name:'Garden',duration,maximumDuration,enabled,enableControl:control,...config})
    if(state){
      device=p.deserialize(copy(state))
      plugin.configureAccessory(device)
@@ -52,9 +53,90 @@ async function main(){
    const c=k=>device.getService(S.Valve).getCharacteristic(C[k])
    const get=k=>c(k).handleGetRequest(session)
    const set=(k,v)=>c(k).handleSetRequest(v,session)
-   return {c,get,set,io,sent,failed,get staged(){ return staged },samples:()=>samples,snapshot:()=>copy(p.serialize(device)),
+   return {c,get,set,io,sent,failed,get warnings(){return warnings},get staged(){ return staged },samples:()=>samples,snapshot:()=>copy(p.serialize(device)),
      close:()=>api.emit('shutdown')}
  }
+
+ // A status-only start on a new link is different from revocation. Its first
+ // deliberate manual grant keeps the original zone preference.
+ const initial=launch({control:false})
+ const fresh=initial.snapshot()
+ initial.close()
+ const first=launch({state:fresh})
+ a.equal(await first.get('IsConfigured'),1)
+ a.deepEqual(first.sent,[])
+ const granted=first.snapshot()
+ first.close()
+ // A stale host window can save the old manual settings after the owner
+ // revoked them. A restored setting alone must not authorize a new Start.
+ for(const revoke of [{control:false},{enabled:false}]){
+   const off=launch({state:granted,...revoke})
+   a.equal(off.failed,0)
+   await a.rejects(off.set('Active',1))
+   a.deepEqual(off.sent,[])
+   const revoked=off.staged
+   a.equal(revoked.context.gardenManualAccess,'revoked')
+   off.close()
+   const replay=launch({state:revoked})
+   a.equal(await replay.get('IsConfigured'),0)
+   await a.rejects(replay.set('Active',1))
+   a.equal(replay.samples(),0)
+   a.equal(await replay.get('Active'),0)
+   a.deepEqual(replay.sent,[])
+   a.equal(replay.staged.context.gardenZoneEnabled,false)
+   const guarded=replay.staged
+   replay.close()
+   const reopened=launch({state:guarded,remaining:29})
+   a.equal(await reopened.get('IsConfigured'),0)
+   a.equal(await reopened.get('RemainingDuration'),29)
+   await a.rejects(reopened.set('Active',1))
+   await a.rejects(reopened.set('IsConfigured',1))
+   await reopened.set('Active',0)
+   a.equal(await reopened.get('Active'),0)
+   a.deepEqual(reopened.sent,[{action:'stop'}])
+   await reopened.set('IsConfigured',1)
+   a.deepEqual(reopened.sent,[{action:'stop'}])
+   const confirmed=reopened.staged
+   reopened.close()
+   const armed=launch({state:confirmed})
+   a.equal(await armed.get('IsConfigured'),1)
+   await armed.set('Active',1)
+   await armed.set('Active',0)
+   a.deepEqual(armed.sent,[{action:'start',seconds:60},{action:'stop'}])
+   armed.close()
+ }
+ // A disabled configuration remains a revocation even when another field
+ // prevents this particular boot from making it as far as a valid adapter.
+ for(const invalid of [
+   {enabled:false,config:{name:''}},{enabled:false,duration:3600},
+   {control:false,config:{name:'x'.repeat(49)}},{control:false,other:true}
+ ]){
+   const off=launch({state:granted,...invalid})
+   a.equal(off.staged.context.gardenManualAccess,'revoked')
+   a.deepEqual(off.sent,[])
+   off.close()
+   const stale=launch({state:off.staged})
+   a.equal(await stale.get('IsConfigured'),0)
+   await a.rejects(stale.set('Active',1))
+   a.equal(stale.samples(),0)
+   a.deepEqual(stale.sent,[])
+   stale.close()
+ }
+ // A synchronous cache failure during the first grant must not leave
+ // Start enabled. Stopping a confirmed manual run remains possible.
+ const failedSave=launch({state:fresh,failCache:true,remaining:29})
+ a.equal(failedSave.warnings,1)
+ a.equal(await failedSave.get('IsConfigured'),0)
+ a.equal(failedSave.snapshot().context.gardenZoneEnabled,false)
+ await a.rejects(failedSave.set('Active',1))
+ a.equal(failedSave.samples(),0)
+ a.equal(await failedSave.get('RemainingDuration'),29)
+ await failedSave.set('Active',0)
+ a.equal(await failedSave.get('Active'),0)
+ await a.rejects(failedSave.set('IsConfigured',1))
+ a.equal(await failedSave.get('IsConfigured'),0)
+ a.deepEqual(failedSave.sent,[{action:'stop'}])
+ failedSave.close()
  const seed=launch({factory:before})
  a.equal(await seed.get('Active'),0)
  await seed.set('SetDuration',300)
@@ -156,7 +238,13 @@ async function main(){
  ro.close()
  // An instance-only duration guard must be installed afresh on a
  // deserialized valve, with the same accessory UUID and no stale handler.
- const combined=launch({state:current,duration:10800,maximumDuration:10800})
+ const guard=launch({state:current,duration:10800,maximumDuration:10800})
+ a.equal(guard.staged.context.gardenZoneEnabled,false)
+ guard.close()
+ const combined=launch({state:guard.staged,duration:10800,maximumDuration:10800})
+ a.equal(await combined.get('IsConfigured'),0)
+ await combined.set('IsConfigured',1)
+ await new Promise(resolve=>setImmediate(resolve))
  const invalid=await Promise.allSettled([combined.set('Active',1),combined.set('SetDuration',59)])
  a.ok(invalid.every(r=>r.status==='rejected'))
  a.deepEqual(combined.sent,[])

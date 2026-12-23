@@ -3157,7 +3157,7 @@ function weekly(snapshot){
     if(!validName(record.name)||record.enabled===undefined||record.enableControl===undefined)
       return 'Check the saved name and permissions in the host before editing.'
     if(!record.enabled)return 'Bluetooth status is off in the saved settings. To check Apple Home again, save status only while the water is off.'
-    if(record.enableControl)return 'Saved settings allow manual watering. Check status in Apple Home and flow at the valve. Keep access unchanged during a run.'
+    if(record.enableControl)return 'Saved settings allow manual watering. After restoring access, check Enable Zone in Apple Home. Verify status in Home and flow at the valve. Keep access unchanged during a run.'
     return 'Saved for status only. Confirm a fresh idle reading at the bridge and check Apple Home twice before enabling manual watering.'
   }
   async function setup(){
