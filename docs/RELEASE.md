@@ -42,8 +42,9 @@ The experimental rain checker requires controller evidence less than 1.5 seconds
 In a test dashboard, the packaged editor in Chrome used a temporary copy of the packaged settings server on HOOBS. The server used a real GL7001A link. The dashboard supplied a sample **Status only** profile.
 
 1. **Time one idle check** reported idle. **Read stored program** obtained two matching samples in a separate request.
-2. **Review as draft → Replace preview** used the existing reading. The selected weekdays, numbered start, time and duration matched the reference. Rain advice stayed off.
-3. Switching from a fixed pause example to the [day-count view](WEATHER.md#check-pause-coverage) cleared the earlier estimates and showed the next two draft starts.
+2. The editor warned that the synthetic forecast would expire before the next Weekly start and advised checking again. The warning stayed visible when switching to the day-count view and back. The browser made no weather request.
+3. **Review as draft → Replace preview** used the existing reading. The selected weekdays, numbered start, time and duration matched the reference. Rain advice was off in the copied draft.
+4. Switching from a fixed pause example to the [day-count view](WEATHER.md#check-pause-coverage) cleared the earlier estimates and showed the next two draft starts.
 
 No settings were saved. This check did not exercise the native HOOBS form, suspend irrigation or verify when watering would resume.
 
