@@ -3,6 +3,7 @@
 // Explicit first link only. The host, never a request field, chooses one
 // discovery helper. Only its private fourth pipe may carry a selection.
 const {join}=require('node:path')
+const {pythonSpec}=require('../transport')
 const {attempt,candidate,sessionClock}=require('../setup/status.cjs')
 const linkLifetime=90000
 const state=state=>({state})
@@ -20,7 +21,7 @@ function identifier(request){
 function scan(name,direct,endMs,start,signal){
   return new Promise(resolve=>{
     const script=join(__dirname,'..','setup',direct?'find_timer.py':'bluez_select.py')
-    const child=start('/usr/bin/python3',[direct?'-ISB':'-IB',script,'--match-status'],{
+    const child=start(...pythonSpec([direct?'-ISB':'-IB',script,'--match-status']),{
       cwd:'/',shell:false,stdio:['pipe','pipe','pipe','pipe'],
       env:{PATH:'/usr/bin:/bin',LC_ALL:'C',GARDEN_SETUP_END_MS:String(endMs)}
     })

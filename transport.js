@@ -32,8 +32,31 @@ with open(3,'rb') as worker:
     if hashlib.sha256(source).hexdigest()!='${workerHash}': raise SystemExit(1)
     exec(compile(source,'transport.py','exec'),{'__name__':'__main__','_worker':worker})
 `
+// A Linux service can pass capabilities to its children even under a
+// regular account. Only skip setpriv when every relevant mask is clear.
+// Check the calling thread at launch. CapBnd alone grants no privileges.
+function masksAreClear() {
+  let status
+  try { status=fs.readFileSync('/proc/thread-self/status','latin1') }
+  catch { return false }
+  const seen=new Set()
+  for(const row of status.split('\n')) {
+    const key=row.slice(0,row.indexOf(':'))
+    if(!['CapInh','CapPrm','CapEff','CapAmb'].includes(key))continue
+    if(seen.has(key)||!/^0+$/.test(row.slice(key.length+1).trim()))return false
+    seen.add(key)
+  }
+  return seen.size===4
+}
+function pythonSpec(args) {
+  if(process.platform!=='linux'||masksAreClear())return ['/usr/bin/python3',args]
+  // Keep this user's groups and file descriptors. Never retry a failed
+  // reduction by running Python directly. The child still checks itself.
+  return ['/usr/bin/setpriv',['--no-new-privs','--inh-caps=-all','--ambient-caps=-all',
+    '--','/usr/bin/python3',...args]]
+}
 function workerSpec(root) {
-  if(!root) return ['/usr/bin/python3',['-ISBu','-c',loader]]
+  if(!root) return pythonSpec(['-ISBu','-c',loader])
   return ['/usr/bin/setpriv',['--reuid=nobody','--regid=nogroup','--clear-groups',
     '--no-new-privs','--inh-caps=-all','--ambient-caps=-all','--bounding-set=-all',
     '--','/usr/bin/python3','-ISBu','-c',loader]]
@@ -429,4 +452,4 @@ class Adapter {
     else this.detach()
   }
 }
-module.exports={Adapter,normalize,workerSpec,withVerifiedWorkerFile}
+module.exports={Adapter,normalize,workerSpec,withVerifiedWorkerFile,pythonSpec}

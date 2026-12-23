@@ -11,15 +11,31 @@ const {compileFunction}=require('node:vm')
 const {EventEmitter}=require('node:events')
 const {PassThrough}=require('node:stream')
 
+// Simulate Linux permissions on Linux and macOS alike. Keep all file
+// descriptor and digest checks on the installed files themselves.
+function serviceFiles(fs,mask) {
+  return Object.assign(Object.create(fs),{
+    readFileSync(path,encoding){
+      if(path!=='/proc/thread-self/status')return fs.readFileSync(path,encoding)
+      assert.equal(encoding,'latin1')
+      return ['CapInh','CapEff','CapPrm','CapAmb'].map(k=>k+':\t'+mask).join('\n')
+    }
+  })
+}
+
 module.exports=function install(root,api,seconds,timer,control) {
   const events={workers:0,profiles:0,samples:0,startChecks:0,commands:[],closed:0,killed:0}
   const previous=createHash('sha256').update(readFileSync(join(root,'transport.js'))).digest('hex')===
     '14fc2a34b91d37af1643f2820ae22512c1908bfe50e05cb92b8645cb3a88eff3'
   function start(program,args,options) {
-    assert.equal(program,'/usr/bin/python3')
     // The pinned preview.4 fixture used the old pathname during rollback.
-    if(previous)assert.deepEqual(args,['-ISBu',join(root,'transport.py')])
-    else{
+    if(previous){
+      assert.equal(program,'/usr/bin/python3')
+      assert.deepEqual(args,['-ISBu',join(root,'transport.py')])
+    }else{
+      assert.equal(program,'/usr/bin/setpriv')
+      assert.deepEqual(args.slice(0,5),['--no-new-privs','--inh-caps=-all','--ambient-caps=-all','--','/usr/bin/python3'])
+      args=args.slice(5)
       assert.deepEqual(args.slice(0,2),['-ISBu','-c'])
       assert.equal(args.length,3)
       assert.match(args[2],/open\(3,'rb'\)/)
@@ -74,6 +90,7 @@ module.exports=function install(root,api,seconds,timer,control) {
     const filename=join(root,name+'.js'), local=createRequire(filename)
     const module={exports:{}}
     const link=key=>{
+      if(key==='node:fs')return serviceFiles(local(key),'2400')
       if(key==='node:child_process')return {spawn:start}
       if(key==='./transport')return load('transport')
       assert.ok(['./platform','./valve','node:fs','node:crypto','node:path'].includes(key))
@@ -98,7 +115,8 @@ module.exports.pending=function pending(now,trace,lossMs,hold,recovery,second) {
   const host={platform:'linux',getuid:()=>1000,env:{}}
   const load=compileFunction(readFileSync(file,'utf8'),
     ['module','require','__dirname','process','performance'],{filename:file})
-  load(mod,createRequire(file),require('node:path').dirname(file),host,{now})
+  const local=createRequire(file)
+  load(mod,key=>key==='node:fs'?serviceFiles(local(key),'0000'):local(key),require('node:path').dirname(file),host,{now})
   function start(){
     // Let the adapter observe a real startup failure, with no idle sample.
     if(recovery && !trace.length){

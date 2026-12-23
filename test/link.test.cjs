@@ -104,6 +104,28 @@ function fixture(t,options={}){
   return f
 }
 
+test('Linux service host check and both discovery routes run without inherited capabilities',
+  {skip:process.platform!=='linux'},async t=>{
+  const read=fs.readFileSync
+  t.mock.method(fs,'readFileSync',function(file,...args){
+    if(file==='/proc/thread-self/status')return 'CapInh:\t0400\nCapPrm:\t0400\nCapEff:\t0400\nCapAmb:\t0400\n'
+    return read.call(this,file,...args)
+  })
+  clock(t)
+  for(const direct of [true,false]){
+    const f=fixture(t,{host:direct?'check-discovery':'selection-needed'})
+    a.equal((await f.run()).state,'verified')
+    a.equal(f.calls.length,2)
+    for(const [i,call] of f.calls.entries()){
+      a.equal(call.command,'/usr/bin/setpriv')
+      a.deepEqual(call.args.slice(0,6),['--no-new-privs','--inh-caps=-all','--ambient-caps=-all','--',
+        '/usr/bin/python3',i===1&&!direct?'-IB':'-ISB'])
+      a.equal(call.args.at(-1),i===0?'--editor-access':'--match-status')
+      a.equal(call.settings.stdio.length,i===0?3:4)
+    }
+  }
+})
+
 test('first link uses only the selected host route, canonical pipes and one confirmed idle check',async t=>{
   const time=clock(t)
   for(const direct of [true,false]){

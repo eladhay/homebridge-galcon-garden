@@ -6,6 +6,7 @@ const fs = require('node:fs')
 const {randomBytes} = require('node:crypto')
 const {join, isAbsolute} = require('node:path')
 const {spawn} = require('node:child_process')
+const {pythonSpec}=require('../transport')
 const {initial,validName} = require('./public/editor.js')
 const {link,linkLifetime}=require('./link')
 
@@ -194,7 +195,7 @@ function inspect(binding,signal,start=spawn,kind='weekly') {
   const [script,flag,decode]=commands.get(kind)
   return new Promise(resolve=>{
     // Only the explicit bindings check needs the system Python site here.
-    const child=start('/usr/bin/python3',[bindings?'-IB':'-ISB',script,flag],{
+    const child=start(...pythonSpec([bindings?'-IB':'-ISB',script,flag]),{
       cwd:'/', env:{PATH:'/usr/bin:/bin', LC_ALL:'C'},shell:false,
       stdio:['pipe','pipe','pipe']
     })

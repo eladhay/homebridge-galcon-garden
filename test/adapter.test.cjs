@@ -7,7 +7,7 @@ const fs=require('node:fs')
 const {join,dirname}=require('node:path')
 const {createRequire}=require('node:module')
 const {compileFunction}=require('node:vm')
-const {normalize,workerSpec}=require('../transport')
+const {normalize}=require('../transport')
 const {Valve}=require('../valve')
 const cfg={address:Array(6).fill('C2').join(':'),addressType:'public',enableControl:true}
 const defer=async()=>new Promise(r=>setImmediate(r))
@@ -16,13 +16,63 @@ const defer=async()=>new Promise(r=>setImmediate(r))
 // or requiring a root-owned checkout. Never launch a real radio process.
 const file=require.resolve('../transport')
 const local=createRequire(file)
-function linuxAdapter(uid,files=fs,time=performance,directory=dirname(file)){
+const clean='CapInh:\t0000\nCapPrm:\t0000\nCapEff:\t0000\nCapBnd:\tffff\nCapAmb:\t0000\n'
+function linuxTransport(uid,files=fs,time=performance,directory=dirname(file),status=()=>clean){
   const mod={exports:{}}
   const load=compileFunction(fs.readFileSync(file,'utf8'),['module','require','__dirname','process','performance'],{filename:file})
-  load(mod,key=>key==='node:fs'?files:local(key),directory,{platform:'linux',getuid:()=>uid,env:{}},time)
-  return mod.exports.Adapter
+  const sys=new Proxy(files,{get(target,key){
+    if(key!=='readFileSync')return target[key]
+    return (name,encoding)=>{
+      assert.equal(name,'/proc/thread-self/status')
+      assert.equal(encoding,'latin1')
+      return status()
+    }
+  }})
+  load(mod,key=>key==='node:fs'?sys:local(key),directory,{platform:'linux',getuid:()=>uid,env:{}},time)
+  return mod.exports
 }
-const OrdinaryAdapter=linuxAdapter(1000)
+const linuxAdapter=(...args)=>linuxTransport(...args).Adapter
+
+test('a service worker drops inherited capabilities before executing the same verified Python loader',()=>{
+  const files=workerFile()
+  let current=clean
+  const bridge=linuxTransport(1000,files,performance,dirname(file),()=>{
+    if(!current)throw Error('proc unavailable')
+    return current
+  })
+  const plain=bridge.workerSpec(false)
+  assert.equal(plain[0],'/usr/bin/python3')
+  for(const status of ['CapInh','CapPrm','CapEff','CapAmb'].map(k=>clean.replace(k+':\t0000',k+':\t0000000000002400')).concat([
+    null,clean.replace('CapPrm:','Other:'),clean+'CapInh:\t0000\n',clean.replace('0000','garbled')
+  ])){
+    current=status
+    bridge.withVerifiedWorkerFile((exe,args,opts)=>{
+      assert.equal(exe,'/usr/bin/setpriv')
+      assert.deepEqual(args,['--no-new-privs','--inh-caps=-all','--ambient-caps=-all','--',plain[0],...plain[1]])
+      assert.deepEqual(opts.stdio,['pipe','pipe','pipe',49])
+      assert.equal(opts.shell,false)
+    })
+    current='Name:\t\xffworker\n'+clean
+    assert.deepEqual(bridge.workerSpec(false),plain)
+  }
+  assert.equal(files.closed,8)
+  const root=linuxTransport(0,files,performance,dirname(file),()=>assert.fail('root already drops capabilities'))
+  assert.deepEqual(root.workerSpec(true),workerSpec(true))
+})
+
+test('a failed permission drop stops the only launch before any command or fallback',async()=>{
+  const files=workerFile()
+  const {Adapter}=linuxTransport(1000,files,performance,dirname(file),()=>clean.replace('0000','0040'))
+  const calls=[]
+  const io=new Adapter(cfg,(exe,args)=>{calls.push(exe);throw Error('no setpriv')})
+  try{
+    await assert.rejects(io.warm(),/no setpriv/)
+    assert.deepEqual(calls,['/usr/bin/setpriv'])
+    assert.equal(files.closed,1)
+    assert.equal(io.child,undefined)
+  }finally{io.close()}
+})
+const {Adapter:OrdinaryAdapter,workerSpec}=linuxTransport(1000)
 test('cold display preparation only hands off to the original live worker',async()=>{
   for(const why of ['live','lost','closed']){
     const {io,v,release,calls}=mock({cold:true})

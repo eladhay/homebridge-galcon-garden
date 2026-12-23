@@ -13,6 +13,8 @@ Already linked? Keep the existing bridge, configuration and pairing. Skip discov
 3. Run the setup checks as an ordinary user without extra capabilities. Keep Homebridge and its configuration private. Ensure Apple Home and the bridge can reach each other over the local network and discover services with Bonjour.
 4. Back up the working package, settings, pairing store and accessory cache. Check that you can restore them. Choose a time away from scheduled runs, disable competing automations and disconnect Galcon BT and other clients from the timer.
 
+Some Linux services pass extra network permissions to Homebridge or its dashboard even under an ordinary account. Garden uses [setpriv](https://man7.org/linux/man-pages/man1/setpriv.1.html) at `/usr/bin/setpriv` to remove inherited capabilities before starting the Bluetooth worker or Plugin Config helpers on those hosts. The helpers keep the service account and its groups. If the permission check or launch fails, check that setpriv is available on the host running Garden. Keep the service configuration unchanged. Do not grant extra permissions to Python.
+
 For an existing managed service that runs as root, the worker drops privileges through `/usr/bin/setpriv` to `nobody:nogroup`. It requires a regular, root-owned `transport.py` with no group or other write access. Keep the matching `transport.js` alongside it. Never elevate the setup tools to solve a radio problem.
 
 ### Check the bridge location
