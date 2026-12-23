@@ -36,6 +36,10 @@ The upgrade and Linux checks use a reduced, checksummed preview.4 fixture. They 
 
 The upgrade saves a three-hour duration. The next boot lowers **Maximum per run** to one minute. Using the same pairing, a fresh test client reads the new limit and sends the old duration together with Start in both field orders. The test checks that neither request reaches the simulated valve. It then starts a one-minute run and stops it early. A further boot restores the three-hour limit and checks the same accessory and characteristic IDs. Apple Home display and Bluetooth timing need separate checks.
 
+### Paired expiry check
+
+The paired controls check keeps an authenticated client subscribed only to **Active**. It advances the simulated timer past a one-minute run and holds the background status reply. The test fails if the service publishes Off before that reply. After verified idle it requires an Off event, cleared valve fields and no additional client read or Stop. Run this case locally with `node tools/paired/check.cjs --controls`.
+
 ### Diagnosing a failed paired check
 
 The Verify workflow hides command output to protect pairing data. For `node tools/paired/check.cjs`, use the failing step’s exit code. Each run stops at the first failure and attempts cleanup. A cleanup failure takes priority. The codes identify where the check stopped. They do not establish a cause on a real bridge.

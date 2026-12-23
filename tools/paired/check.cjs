@@ -102,7 +102,7 @@ function run() {
 
   function report(mode,overviewOnly) {
     // Only report a passed scenario once its private directory has been removed.
-    if (mode==='controls') console.log('Homebridge '+hb.version+' · paired controls · both field orders and lost acknowledgments passed with a simulated timer')
+    if (mode==='controls') console.log('Homebridge '+hb.version+' · paired controls · both field orders, lost acknowledgments and expiry without a client read passed with a simulated timer')
     else if (mode==='pending' || mode==='pending-listener') console.log('Homebridge '+hb.version+
       ' · pending connection lost at '+(mode==='pending'?2:3.6)+' s · one paired GET received a fresh simulated countdown · 3 expected slow-read warnings · no commands')
     else if (mode==='pending-second') console.log('Homebridge '+hb.version+' · subscribed second GET recovered a simulated countdown after the first opening failed · 3 expected slow-read warnings · no commands')

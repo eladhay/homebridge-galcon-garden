@@ -211,7 +211,10 @@ async function run() {
     subscribed=connection
   })
   s.on('get-characteristics',connection=>{
-    if (controls) return assert.ok(connection.isAuthenticated() && connection!==subscribed)
+    if (controls) {
+      ++visits
+      return assert.ok(connection.isAuthenticated() && connection!==subscribed)
+    }
     if (late) {
       assert.ok(connection.isAuthenticated() && (returning ? connection===subscribed : !subscribed))
       assert.equal(++visits,1)
@@ -413,6 +416,43 @@ async function run() {
       assert.equal(reads,before+4)
       await check(target?60:0)
     }
+    // Keep the same authenticated Active-only listener open. Advance the
+    // simulated clock, but let the real background watcher ask for status.
+    phase='expiry'
+    io.followManual=true
+    const before=reads, visitsBefore=visits
+    assert.deepEqual(await put({[on]:1}),{[on]:0})
+    await receive(1)
+    assert.equal(reads,before+2)
+    assert.equal(remaining,60)
+    assert.deepEqual(commands,[{action:'start',seconds:60}])
+    // Hold the final sample after the simulated minute has passed. The
+    // deadline alone must never tell a subscriber that flow has stopped.
+    let release,waiting=false
+    const hold=new Promise(resolve=>{release=resolve})
+    const sample=io.sample
+    io.sample=async(...args)=>{
+      waiting=true
+      await hold
+      return sample.apply(io,args)
+    }
+    offset+=61000
+    remaining=0
+    const until=performance.now()+12000
+    while(!waiting && performance.now()<until)await sleep(25)
+    assert.ok(waiting)
+    await sleep(350)
+    assert.equal(reads,before+2)
+    assert.deepEqual(events,[])
+    assert.equal(service.getCharacteristic(h.Characteristic.Active).value,1)
+    release()
+    await receive(0)
+    assert.equal(visits,visitsBefore)
+    assert.equal(reads,before+3)
+    assert.equal(p.valve.latest?.mode,'idle')
+    const state=['Active','InUse','RemainingDuration','StatusFault']
+    assert.deepEqual(state.map(key=>service.getCharacteristic(h.Characteristic[key]).value),[0,0,0,0])
+    assert.deepEqual(commands.splice(0),[{action:'start',seconds:60}])
   }
   async function overview(pairing) {
     const keys=['RemainingDuration','InUse','Active','StatusFault']

@@ -7,7 +7,7 @@ This source preview targets one Galcon GL7001A per Linux bridge. The package is 
 | Area | Evidence | Remaining limit |
 | --- | --- | --- |
 | Initial setup | Simulated terminal tests cover a second Linux scanner, hidden prompts, cancellation, stale results and a successful idle check. An interrupted direct scan discards the selection. A simulated slow BlueZ startup still leaves a full search window to catch conflicting identifiers. | A complete transfer between two physical Linux hosts still needs verification. |
-| Bluetooth and valve | The [one-minute test](#one-minute-test-on-a-real-timer) confirmed Start, a falling countdown and early Stop with a GL7001A. Earlier tests also covered automatic expiry. | These checks cover one controller. The latest test did not measure water flow or exercise the Apple Home tile. |
+| Bluetooth and valve | Two [one-minute tests](#one-minute-test-on-a-real-timer) on a GL7001A covered Start, a falling countdown, early Stop and automatic expiry. | These checks cover one controller. Neither test measured water flow or used the Apple Home tile. |
 | Programs | The [Weekly draft check](#weekly-draft-check) verified the fields displayed after reading a GL7001A and copying the result into the packaged editor. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. The native dashboard still needs a separate check. The preview does not write schedules. |
 | Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. A separate manual test used the Homebridge API and real Bluetooth. | The restart and fault tests use simulated radio responses. A paired Home installation can behave differently. |
 | Dashboard | Browser tests exercise saved drafts, simulated forecasts and one-time countdowns with manual access on and off. | A host may display a simpler form. The [HOOBS configuration page](#hoobs-configuration) opened without settings. |
@@ -96,7 +96,11 @@ An isolated plugin instance on Linux used Homebridge 1.8.4 and the same five val
 | Early Stop | The timer reported idle twice, more than four seconds apart, well before the minute expired. |
 | Stored program | Two reads before the test and two after it matched the original program in full. |
 
-These are observations from one run. Reply times include the checks around each command. The test did not restart the paired bridge, establish how quickly Home will update or exercise a lost reply. To check your own setup, follow the [supervised manual test](CONFIG.md#enable-manual-watering).
+Those results cover early Stop. Reply times include the checks around each command.
+
+**Automatic expiry on the same timer.** A separate instance sent one Start with a one-minute limit and no Stop. Homebridge reported 60 then 55 seconds remaining. The test client stopped reading. The plugin continued to receive a falling countdown and then verified idle. Before the next client read, the service showed Off, zero seconds remaining and no fault. The first independent reconnect failed. A new read-only connection confirmed idle and two full matches to the starting program.
+
+Both trials used isolated plugin instances. Timer reports cannot establish the duration of physical flow or how quickly Apple Home will update. A [separate paired test](../DEVELOPMENT.md#paired-expiry-check) uses a simulated timer to check delivery of the Off event while the client stays subscribed. For your own setup, follow the [supervised manual test](CONFIG.md#enable-manual-watering).
 
 ## Review without a timer
 
