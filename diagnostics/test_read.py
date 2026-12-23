@@ -7,6 +7,7 @@ from pathlib import Path
 
 if __name__ == '__main__':
     sys.path.insert(0, str(Path(__file__).resolve().parent))
+import read_status
 from read_status import SERVICE, select_one, read_once
 pack = struct.pack
 def key(n):
@@ -105,6 +106,25 @@ class ReaderTests(unittest.TestCase):
         self.assertEqual(r['candidate_seconds'],116)
         self.assertFalse(r['verified'])
         self.assertNotIn('candidate_seconds',read_once(Peer(b'\x0b'+bytes(7))))
+
+    def test_nonzero_tail_cannot_describe_a_valve_or_countdown(self):
+        for prefix in ((88,0,0,0,0), (89,1,0,1,0), (89,0,0,0,9)):
+            for opaque, tail in ((0,1), (255,255)):
+                peer=Peer(b'\x0b'+bytes((*prefix,opaque,tail)))
+                report=read_once(peer)
+                self.assertFalse(report['valid_shape'] or report['verified'])
+                self.assertFalse(any(key.startswith('candidate_') for key in report))
+                self.assertEqual([p for p in peer.sent if p[0]==10],[b'\x0a\x10\0'])
+
+    def test_only_an_exact_status_prefix_with_an_unexpected_tail_has_its_own_refusal(self):
+        raw=bytes((88,0,0,0,0,37,219))
+        others=[raw[:i]+bytes([raw[i]^1])+raw[i+1:] for i in range(5)]
+        for status in [raw,raw[:-1],raw+b'\x00',*others]:
+            peer=Peer(b'\x0b'+status)
+            with self.assertRaisesRegex(ValueError,'^busy$') as caught:
+                read_status.read_weekly(peer,day_bits=tuple(range(7)))
+            self.assertIs(type(caught.exception),read_status.UnconfirmedStatus if status==raw else ValueError)
+            self.assertEqual([p for p in peer.sent if p[0]==10],[b'\x0a\x10\0'])
 
 if __name__=='__main__':
     unittest.main()

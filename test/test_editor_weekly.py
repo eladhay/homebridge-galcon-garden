@@ -83,7 +83,8 @@ class EditorWeekly(unittest.TestCase):
         self.scan.assert_not_called()
         self.unexpected.assert_not_called()
 
-    def check(self, data=REQUEST, *, args=ARGS, output=None, opened=False, busy=False, lost=False):
+    def check(self, data=REQUEST, *, args=ARGS, output=None, opened=False, busy=False, lost=False,
+              unconfirmed=False):
         self.link.reset_mock()
         self.link.return_value.__enter__.return_value = self.device
         self.connect.reset_mock()
@@ -93,7 +94,8 @@ class EditorWeekly(unittest.TestCase):
         with redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
             code = editor.main(args)
         self.assertEqual((out.getvalue(), err.getvalue()), ('', ''))
-        self.assertEqual(code, 75 if busy else 76 if lost else int(output is None))
+        expected = 75 if busy else 76 if lost else int(output is None)
+        self.assertEqual(code, 77 if unconfirmed else expected)
         if args in REQUESTED:
             self.assertLessEqual(self.refresh.call_count, 1)
             if output is not None:
@@ -162,7 +164,7 @@ class EditorWeekly(unittest.TestCase):
                 (dict(sent=4), []), (dict(ack=b'\x01\x12\x21\x00\x05'), []),
                 (dict(status=bytes(7)), [STATUS]), (dict(status=UNCLASSIFIED), [STATUS]),
                 (dict(status=bytes((89, 1, 0, 0, 1, 12, 0))), [STATUS]),
-                (dict(status=bytes((88, 0, 0, 0, 0, 12, 1))), [STATUS]),
+                (dict(status=bytes((88, 0, 0, 1, 0, 12, 1))), [STATUS]),
                 (dict(status=bytes(6)), [STATUS]),
                 (dict(second=frame[:-1]), READS), (dict(second=frame[:1]+b'\x17'+frame[2:]), READS),
                 (dict(first=other, second=other), READS[:2] if args == WEEKLY_STATUS else READS),
@@ -172,6 +174,47 @@ class EditorWeekly(unittest.TestCase):
                     self.device = RequestDevice(**{'first': frame, 'second': frame, **options})
                     self.check(args=args, opened=True)
                     self.assertEqual(self.device.values, [SESSION] + expected)
+
+    def test_unconfirmed_status_is_distinct_only_for_program_reads(self):
+        self.status_clock()
+        for args in ACTIONS:
+            for opaque, tail in ((0, 1), (29, 137), (255, 255)):
+                with self.subTest(args=args, opaque=opaque, tail=tail):
+                    self.now = 0
+                    status = bytes((88, 0, 0, 0, 0, opaque, tail))
+                    program = args not in (IDLE, COUNTDOWN)
+                    self.device = RequestDevice() if program else Gapped()
+                    self.device.status = status
+                    self.sleep.reset_mock()
+                    self.check(args=args, opened=True, unconfirmed=program)
+                    if program:
+                        self.link.return_value.__exit__.assert_called_once_with(None, None, None)
+                    sent = [p for p in self.device.sent if p[0] not in (8, 16)]
+                    if args in (ARGS, CYCLE):
+                        self.assertEqual(sent, [STATUS])
+                        self.sleep.assert_not_called()
+                    else:
+                        self.assertEqual(sent, [SESSION if program else REFRESH, STATUS])
+                        self.sleep.assert_called_once_with(1.2)
+
+    def test_unconfirmed_status_requires_normal_close_and_a_live_editor(self):
+        self.status_clock()
+        status = bytes((88, 0, 0, 0, 0, 17, 3))
+        for args in (ARGS, CYCLE, *REQUESTED):
+            for fault in ('close', 'busy', 'client'):
+                with self.subTest(args=args, fault=fault):
+                    self.now = 0
+                    self.device = RequestDevice(status=status)
+                    self.pipe.poll.return_value = [(1, select.POLLOUT)]
+                    def finish(kind, error, trace):
+                        if fault == 'busy':
+                            raise weekly.ReaderBusy()
+                        if fault == 'close':
+                            raise OSError('private')
+                        self.pipe.poll.return_value = [(1, select.POLLERR)]
+                    self.link.return_value.__exit__.side_effect = finish
+                    self.check(args=args, opened=True)
+                    self.assertEqual(self.device.values, ([SESSION] if args in REQUESTED else []) + [STATUS])
 
     def test_program_status_decodes_only_the_one_pair_on_this_link(self):
         self.status_clock()
@@ -761,7 +804,7 @@ class EditorWeekly(unittest.TestCase):
         self.device = WeeklyDevice(frame, frame, wrong=True)
         self.check(args=CYCLE, opened=True)
         self.assertEqual(self.device.values, [])
-        for status in (bytes(7), bytes((89, 1, 0, 1, 0, 12, 0)), bytes((88, 0, 0, 0, 0, 12, 1))):
+        for status in (bytes(7), bytes((89, 1, 0, 1, 0, 12, 0)), bytes((88, 1, 0, 0, 0, 12, 1))):
             self.device = WeeklyDevice(frame, frame, status=status)
             self.check(args=CYCLE, opened=True)
             self.assertEqual(self.device.values, READS[:1])
@@ -884,7 +927,7 @@ class EditorWeekly(unittest.TestCase):
         self.check(opened=True)
         self.assertEqual(self.device.values, [])
         for status in (bytes(7), bytes([89, 1, 0, 1, 0, 64, 0]),
-                       bytes([88, 0, 0, 0, 0, 64, 1]), bytes(6)):
+                       bytes([89, 0, 0, 0, 0, 64, 1]), bytes(6)):
             self.device = WeeklyDevice(week(), week(), status=status)
             self.check(opened=True)
             self.assertEqual(self.device.values, READS[:1])

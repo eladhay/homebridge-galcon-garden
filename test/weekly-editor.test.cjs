@@ -2402,6 +2402,29 @@ test('a conflicting day count holds weather and pause advice in either order wit
   }
 })
 
+test('a day count can repeat its own failed check but cannot clear a Rain off warning',async()=>{
+  const ui=await forecastEditor(currentCycle),{$,state}=ui
+  const check=async reply=>{
+    state.answer=()=>reply
+    await checkDays(ui)
+  }
+  const count={state:'interval',days:currentCycle.plan.every}
+  await check(count)
+  a.match($('occurrences').innerHTML,/Threshold met/)
+  await check({state:'unavailable'})
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
+  await check(count)
+  a.match($('occurrences').innerHTML,/Threshold met/)
+  await check({state:'check-rain'})
+  await check({state:'unavailable'})
+  await check(count)
+  a.match($('differenceText').textContent,/Rain off/)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
+  await check(cycleSettings)
+  a.match($('occurrences').innerHTML,/Threshold met/)
+  a.equal(state.writes,0)
+})
+
 test('a matching day count cannot support hourly rain advice, even with the same number',async()=>{
   for(const source of ['Timer','Pasted']){
     const ui=await open(),{$,panel,state}=ui
@@ -2790,6 +2813,40 @@ test('a superseded interval or settings read cannot replace the next review',asy
     await work
     a.ok($('cycleReadResult').hidden,change)
     a.equal(state.calls.length,1)
+    a.equal(state.writes,0)
+  }
+})
+
+test('Weekly and Cyclic retire matching timer advice on a refused status, with or without a refresh',async()=>{
+  for(const cyclic of [true,false])for(const refresh of [true,false]){
+    const ui=await forecastEditor(cyclic?currentCycle:friday)
+    const {$,state,panel}=ui,before=panel.encode()
+    const run=()=>{
+      const action=cyclic?'refreshCycleDays':'refreshWeekly'
+      if(!refresh)return cyclic?checkDays(ui):ui.read()
+      $(action+'Option').open=true
+      if(cyclic){
+        $('confirmCycleDays').checked=true
+        $('confirmCycleDays').oninput()
+      }
+      return $(action).onclick()
+    }
+    const reply=cyclic?cycleSettings:{...estimate,line:fridayLine('00:30')}
+    state.answer=()=>reply
+    await run()
+    a.match($('occurrences').innerHTML,/Threshold met/)
+    state.answer=()=>({state:'check-rain'})
+    await run()
+    a.match($(cyclic?'cycleReadMessage':'estimateMessage').textContent,/Rain off.*Next irrigation/)
+    a.match($('differenceText').textContent,/Rain off/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
+    a.doesNotMatch($('pauseRain').textContent,/at threshold/)
+    a.ok($(cyclic?'cycleReadResult':'estimateReview').hidden)
+    a.equal(panel.encode(),before)
+    state.answer=()=>reply
+    await run()
+    a.match($('occurrences').innerHTML,/Threshold met/)
+    a.equal(state.calls.length,3)
     a.equal(state.writes,0)
   }
 })

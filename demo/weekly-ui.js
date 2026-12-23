@@ -724,6 +724,7 @@ function weekly(snapshot){
   // Remember each comparison in this panel only. A match covers just the
   // fields the estimate can report. It cannot authorize or change anything.
   const comparisons={weekly:new Map(),cyclic:new Map()}
+  const rainCheck='Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.'
   let pastedCycle
   function planKey({mode,zone,plan,minutes}){
     return JSON.stringify([mode,zone,plan,minutes])
@@ -737,11 +738,22 @@ function weekly(snapshot){
   // A focused read can contradict a match even if its tab closed. A
   // superseded reply cannot establish a new match on either tab. Keep
   // independent pasted warnings and leave draft-only tabs alone.
-  function focusedReading(pattern){
+  function focusedReading(pattern,refusal){
     let redraw=false
     for(const [type,checks] of Object.entries(comparisons)){
       if(type===pattern||(!checks.has('Stored')&&!checks.has('Timer')))continue
-      checks.set('Stored',pattern?{focused:true}:{interrupted:true})
+      const prior=checks.get('Timer')
+      if(refusal==='unavailable'){
+        // Keep a more specific refusal or conflict. A day-only reader
+        // can retry its own check but cannot settle a full comparison.
+        if(checks.get('Stored')?.refusal==='check-rain')continue
+        if(type==='cyclic'&&!checks.has('Stored')&&!prior.cycleKey){
+          if(!prior.text)checks.set('Timer',{refusal})
+          if(type===mode)redraw=true
+          continue
+        }
+      }
+      checks.set('Stored',refusal?{refusal}:pattern?{focused:true}:{interrupted:true})
       if(type===mode)redraw=true
     }
     if(redraw)example(true)
@@ -909,6 +921,8 @@ function weekly(snapshot){
   }
   function showDifference(key,timing){
     const message=Array.from(comparisons[mode],([origin,item])=>{
+      if(item.refusal==='check-rain')return rainCheck+' Compare the program again before using rain advice.'
+      if(item.refusal)return 'The latest check could not confirm the program. Compare this draft with the timer again.'
       if(item.interrupted)return 'The stored program check closed before comparison. Read the program again.'
       if(item.focused)return 'A newer timer reading suggests a different program type. Compare this draft with the timer again.'
       if(item.pattern){
@@ -1512,6 +1526,7 @@ function weekly(snapshot){
       try{return files.encode()===draft&&Plan.localDate(preview.zone,Date.now())===day}catch{return false}
     }
     const failures={
+      'check-rain':rainCheck,
       busy:'The timer reader is busy. Wait for the other check to finish.',
       unsupported:'The timer reader is unavailable on this host.',
       configuration:'Check the saved settings. Close without saving and reopen Plugin Config.',
@@ -1572,6 +1587,7 @@ function weekly(snapshot){
     }
     busyReader(true)
     const issues={
+      'check-rain':rainCheck,
       busy:'The timer reader is busy. Wait for the other check to finish.',
       unsupported:'The timer reader is unavailable on this host. You can still paste a Weekly estimate.',
       configuration:'Settings changed or could not be verified. Close without saving and reopen Plugin Config.',

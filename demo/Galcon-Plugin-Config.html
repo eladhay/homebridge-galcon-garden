@@ -2015,6 +2015,7 @@ function weekly(snapshot){
   // Remember each comparison in this panel only. A match covers just the
   // fields the estimate can report. It cannot authorize or change anything.
   const comparisons={weekly:new Map(),cyclic:new Map()}
+  const rainCheck='Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.'
   let pastedCycle
   function planKey({mode,zone,plan,minutes}){
     return JSON.stringify([mode,zone,plan,minutes])
@@ -2028,11 +2029,22 @@ function weekly(snapshot){
   // A focused read can contradict a match even if its tab closed. A
   // superseded reply cannot establish a new match on either tab. Keep
   // independent pasted warnings and leave draft-only tabs alone.
-  function focusedReading(pattern){
+  function focusedReading(pattern,refusal){
     let redraw=false
     for(const [type,checks] of Object.entries(comparisons)){
       if(type===pattern||(!checks.has('Stored')&&!checks.has('Timer')))continue
-      checks.set('Stored',pattern?{focused:true}:{interrupted:true})
+      const prior=checks.get('Timer')
+      if(refusal==='unavailable'){
+        // Keep a more specific refusal or conflict. A day-only reader
+        // can retry its own check but cannot settle a full comparison.
+        if(checks.get('Stored')?.refusal==='check-rain')continue
+        if(type==='cyclic'&&!checks.has('Stored')&&!prior.cycleKey){
+          if(!prior.text)checks.set('Timer',{refusal})
+          if(type===mode)redraw=true
+          continue
+        }
+      }
+      checks.set('Stored',refusal?{refusal}:pattern?{focused:true}:{interrupted:true})
       if(type===mode)redraw=true
     }
     if(redraw)example(true)
@@ -2200,6 +2212,8 @@ function weekly(snapshot){
   }
   function showDifference(key,timing){
     const message=Array.from(comparisons[mode],([origin,item])=>{
+      if(item.refusal==='check-rain')return rainCheck+' Compare the program again before using rain advice.'
+      if(item.refusal)return 'The latest check could not confirm the program. Compare this draft with the timer again.'
       if(item.interrupted)return 'The stored program check closed before comparison. Read the program again.'
       if(item.focused)return 'A newer timer reading suggests a different program type. Compare this draft with the timer again.'
       if(item.pattern){
@@ -2803,6 +2817,7 @@ function weekly(snapshot){
       try{return files.encode()===draft&&Plan.localDate(preview.zone,Date.now())===day}catch{return false}
     }
     const failures={
+      'check-rain':rainCheck,
       busy:'The timer reader is busy. Wait for the other check to finish.',
       unsupported:'The timer reader is unavailable on this host.',
       configuration:'Check the saved settings. Close without saving and reopen Plugin Config.',
@@ -2863,6 +2878,7 @@ function weekly(snapshot){
     }
     busyReader(true)
     const issues={
+      'check-rain':rainCheck,
       busy:'The timer reader is busy. Wait for the other check to finish.',
       unsupported:'The timer reader is unavailable on this host. You can still paste a Weekly estimate.',
       configuration:'Settings changed or could not be verified. Close without saving and reopen Plugin Config.',
@@ -3777,6 +3793,7 @@ function weekly(snapshot){
           }catch{panel.holdAdvice()}
         }
         const messages={
+          'check-rain':'Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.',
           busy:'Bluetooth is busy. Wait for the other check to finish.',
           unsupported:'This check needs an ordinary Linux account.',
           configuration:'Settings changed or could not be verified. Reopen Plugin Config.',
@@ -3886,7 +3903,7 @@ function weekly(snapshot){
         if(!mounted())return {state:'changed'}
         // Capture the reply before yielding to the host a second time.
         const noLink=timing&&noLinkReply(result)
-        if(program||countdown)result=programFields(result)
+        if(!timing)result=programFields(result)
         const {state,pattern,days,delay,at,minutes,line,elapsedMs,kind,seconds,reviewId}=result??{}
         if(state==='configuration')return rejectSaved()
         const keys=Object.keys(result??{}).sort().join('|')
@@ -3898,6 +3915,12 @@ function weekly(snapshot){
         if(state!==expected){
           if(noLink&&state==='no-link')return unverified(attached&&active()?'no-link':'changed')
           if(keys==='state'&&state==='expired')return unverified('expired')
+          // A failed program check can invalidate a previous comparison even
+          // if the user closed the card. A busy reply alone cannot establish a refusal.
+          if(!timing&&!countdown&&keys==='state'&&(state==='check-rain'||state==='unavailable')){
+            if(mounted())panel.focusedReading(null,state)
+            return {state:attached&&active()?state:'changed'}
+          }
           if(keys==='state'&&['busy','unavailable'].includes(state))return {state}
           return unverified(state==='unsupported'?'unsupported':'unavailable')
         }

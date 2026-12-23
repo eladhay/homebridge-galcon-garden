@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- If a program check cannot confirm idle and asks you to [check Rain off](docs/CONFIG.md#read-the-stored-program), Garden withdraws the earlier timer comparison and keeps your draft. A new matching reading can restore the advice.
+
 - Start the full 12-second [BlueZ search](docs/INSTALL.md#optional-bluez-discovery) after the service confirms startup. A slow reply could hide a second timer with the same identifier. The direct setup tool also checks local access before offering to search.
 
 - When **Rain off** shows days or an **Until** date without a time, use [**Days or date · no time**](docs/WEATHER.md#check-pause-coverage) to review the next draft starts. The guide shows where to find **Cancel Rain Off** during an active pause.

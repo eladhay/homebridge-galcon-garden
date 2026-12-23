@@ -145,7 +145,10 @@ function channel(name,state){
           const body={...state.weeklyBinding,confirm:'program-status'}
           assert.deepEqual(packet,['request',{action:'request',path:'/program-status',body,requestId}])
           const data=await state.reader.programStatus(body)
-          assert.equal(data.state,'program')
+          if(state.refuseProgram){
+            assert.deepEqual(data,{state:'check-rain'})
+            state.refuseProgram=false
+          }else assert.equal(data.state,'program')
           send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
           continue
         }
@@ -1022,6 +1025,26 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.ok(await field('gg-stored-delay-row').isHidden() && await save.isDisabled())
   await field('gg-review-copy').click()
   assert.equal(await field('gg-copy-heading').textContent(),'Weekly · 24 min · UTC')
+  // A failed recheck must retire the open review and the previous comparison.
+  assert.ok(await field('gg-copy-draft').isVisible())
+  const lookupsBeforeRefusal=state.lookups
+  state.refuseProgram=true
+  await field('gg-read-program').click()
+  await field('gg-stored-note').filter({hasText:/Could not confirm idle.*Rain off.*Next irrigation/}).waitFor()
+  assert.match(await field('differenceText').textContent(),/Rain off.*Next irrigation/)
+  for(const id of ['gg-stored-card','gg-stored-copy','gg-copy-draft'])assert.ok(await field(id).isHidden(),id)
+  for(const id of ['gg-stored-time','gg-copy-heading','gg-copy-calendar'])assert.equal(await field(id).textContent(),'',id)
+  assert.deepEqual(state.probes,['program-status','program-status'])
+  assert.equal(await field('planMinutes').inputValue(),'10')
+  assert.ok(!await control.isChecked() && await save.isDisabled())
+  assert.deepEqual(await fs.readFile(store.configPath),before)
+  await field('gg-read-program').click()
+  await field('gg-stored-kind').filter({hasText:'Weekly pattern'}).waitFor()
+  assert.equal(await field('gg-stored-note').textContent(),'')
+  assert.doesNotMatch(await field('differenceText').textContent(),/Rain off/)
+  assert.equal(state.lookups,lookupsBeforeRefusal)
+  await field('gg-review-copy').click()
+  assert.equal(await field('gg-copy-heading').textContent(),'Weekly · 24 min · UTC')
   await field('gg-copy-cancel').click()
   assert.ok(await field('gg-copy-draft').isHidden() && await save.isDisabled())
   assert.deepEqual(await fs.readFile(store.configPath),before)
@@ -1142,7 +1165,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.ok(await save.isDisabled())
   await field('unit').selectOption('hours')
   assert.ok(await field('cycleReadResult').isHidden() && await confirmDays.isDisabled())
-  // Copy the second reading without another visit to the timer. The
+  // Copy the Cyclic reading without another visit to the timer. The
   // saved Weekly draft must survive a Cyclic preview in the same modal.
   await field('gg-stored > summary').click()
   await field('gg-read-program').click()
@@ -1175,7 +1198,8 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.equal(state.confirmations,2)
   assert.equal(await field('planMinutes').inputValue(),'23')
   assert.ok(await review.isHidden() && await apply.isDisabled() && await save.isDisabled())
-  assert.deepEqual(state.probes,['program-status','weekly','weekly-status','program-status','weekly'])
+  assert.deepEqual(state.probes,['program-status','program-status','program-status',
+    'weekly','weekly-status','program-status','weekly'])
   await field('planMinutes').selectOption('22')
   assert.ok(await apply.isDisabled() && await save.isDisabled())
   await close()
@@ -1206,7 +1230,8 @@ module.exports=async function dashboard(options){
     }))
   state.reviewFile=join(tmp,'weekly-review.json')
   state.probes=[]
-  state.openReader=(path=state.reviewFile)=>require(join(options.publicPath,'..','weekly.js')).reader(path,{
+  const installed=require(join(options.publicPath,'..','weekly.js'))
+  state.openReader=(path=state.reviewFile)=>installed.reader(path,{
     allowed:()=>true,
     probe:async(binding,signal,kind)=>{
       state.probes.push(kind)
@@ -1215,8 +1240,21 @@ module.exports=async function dashboard(options){
         return {kind:'manual',seconds:95}
       }
       if(kind==='program-status'){
+        if(state.refuseProgram){
+          // Exercise the installed exit-code decoder without spawning a helper.
+          await require('node:timers/promises').setTimeout(1250,null,{signal})
+          return installed.inspect(binding,signal,(_file,args)=>{
+            assert.equal(args.at(-1),'--program-status')
+            const {PassThrough}=require('node:stream')
+            const child=Object.assign(new (require('node:events').EventEmitter)(),{
+              stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()
+            })
+            child.stdin.once('finish',()=>child.emit('close',77,null))
+            return child
+          },kind)
+        }
         await require('node:timers/promises').setTimeout(2650,null,{signal})
-        if(state.probes.length>1)return {days:4,delay:1,at:'08:00',minutes:13}
+        if(state.probes.includes('weekly-status'))return {days:4,delay:1,at:'08:00',minutes:13}
       }
       if(kind==='weekly'||kind==='program-status')return 'Garden Weekly estimate | Mon Wed Fri | Start 4 | 06:37 | 24 min'
       assert.equal(kind,'weekly-status')

@@ -10,6 +10,11 @@ import re
 import struct
 import time
 
+
+class UnconfirmedStatus(ValueError):
+    """An unexpected status tail blocked a program read. Its meaning is unknown."""
+
+
 def check(ok, reason):
     if not ok:
         raise ValueError(reason)
@@ -309,7 +314,11 @@ def _read(link, *, program, day_bits=None, before_status=None, observe_pair=None
                 r.update(layout=True,step='hold-study',reads=4)
                 return
             if day_bits is not None or observe_pair is not None:
-                check(len(prior)==7 and prior[:5]==bytes([88,0,0,0,0]) and prior[6]==0,'busy')
+                check(len(prior)==7 and prior[:5]==bytes([88,0,0,0,0]),'busy')
+                if prior[6]!=0:
+                    # Keep the generic refusal for existing callers. Neither a
+                    # pause nor its duration can be inferred from this field.
+                    raise UnconfirmedStatus('busy')
             req=struct.pack('<BH',10,schedule)
             first=att(link,req,deadline)
             if observe_pair is not None:
@@ -334,7 +343,7 @@ def _read(link, *, program, day_bits=None, before_status=None, observe_pair=None
         val=att(link,struct.pack('<BH',10,status),deadline)
         r.update(size=len(val),all_zero=not any(val),valid_shape=False)
         # Candidate interpretation only. Never emit raw values or import them into Home.
-        if len(val)==7 and any(val):
+        if len(val)==7 and val[6]==0 and any(val):
             flags,mode,h,m,s,_,_=val
             secs=h*3600+m*60+s
             if mode in (0,1) and h<24 and m<60 and s<=60 and (flags&1)==int(secs>0):

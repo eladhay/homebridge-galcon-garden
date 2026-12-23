@@ -70,6 +70,8 @@ Wait for updates to finish before reading. If an update interrupts a check, clos
 2. Garden requests status once. If idle, it reads the program twice. Busy, unsupported or conflicting replies cannot confirm a pattern.
 3. Compare the [recognized fields](PROGRAM.md#what-the-reader-recognizes) with Galcon BT. The stored delay cannot establish the next actual watering date. Close the section to clear the snapshot.
 
+If you see **Could not confirm idle** with a reminder to check **Rain off**, open Galcon BT, connect and check **Rain off** and **Status → Next irrigation**. Garden could not verify the timer state. The reminder cannot tell you whether a pause is active or when it ends. Leave any intended pause in place.
+
 With **Allow manual watering** enabled, this panel is read-only. You can check the program and keep Stop available in Home. **Review as draft** appears only on a saved **Status only** link.
 
 ![Fictional Weekly reading with manual watering enabled. Start 4 runs at 06:37 on Monday, Wednesday and Friday for 24 minutes.](images/weekly-view.png)

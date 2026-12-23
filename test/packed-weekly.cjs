@@ -365,7 +365,15 @@ async function visit(tmp,dest,settings,missing,manual=false){
     assert.deepEqual(days.data,interval.data)
     assert.deepEqual(fs.readFileSync(settings),original)
     assert.deepEqual((await request(30,'/confirm-weekly',{reviewId})).data,{state:'configuration'})
-    assert.deepEqual((await request(31,'/confirm-weekly',{reviewId:week.data.reviewId})).data,{state:'current'})
+    // The Cyclic check supersedes both Weekly estimates. Only a fresh
+    // review can be copied, and only once.
+    assert.deepEqual((await request(31,'/confirm-weekly',{reviewId:week.data.reviewId})).data,{state:'configuration'})
+    const fresh=await request(53,'/weekly',peer)
+    assert.match(fresh.data.reviewId,/^[0-9a-f]{32}$/)
+    assert.deepEqual(fresh.data,{...result.data,reviewId:fresh.data.reviewId})
+    const ticket={reviewId:fresh.data.reviewId}
+    assert.deepEqual((await request(54,'/confirm-weekly',ticket)).data,{state:'current'})
+    assert.deepEqual((await request(55,'/confirm-weekly',ticket)).data,{state:'configuration'})
     const again=await request(32,'/weekly',peer)
     assert.match(again.data.reviewId,/^[0-9a-f]{32}$/)
     const storedWeek=await request(39,'/program-status',programStatus)
@@ -435,6 +443,7 @@ async function visit(tmp,dest,settings,missing,manual=false){
   const program='Incoming Request: /program-status\n'
   const copy='Incoming Request: /confirm-program\n'
   assert.equal(logs,(routine+program).repeat(3)+'Incoming Request: /time-idle\n'+routine+confirm.repeat(2)+
+    'Incoming Request: /weekly\n'+confirm.repeat(2)+
     'Incoming Request: /weekly\n'+program+confirm+copy.repeat(2)+program+copy.repeat(2)+program+copy+
     'Incoming Request: /weekly\n'+confirm+routine+program)
   return {host:true,weekly:true,cycleDays:true,programStatus:true,confirmProgram:true,

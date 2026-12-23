@@ -17,6 +17,8 @@ const requireMatch = ok => { if (!ok) throw Error('Unavailable') }
 const unavailable = () => ({state:'unavailable'})
 const readerBusy = Symbol('readerBusy')
 const noLink = Symbol('no-link')
+const checkRain = Symbol('check-rain')
+const programChecks = new Set(['weekly','cycle-days','weekly-status','cycle-days-status','program-status'])
 const programLifetime=5*60*1000
 
 // JSON.parse silently picks the final occurrence of a repeated field. After
@@ -217,6 +219,7 @@ function inspect(binding,signal,start=spawn,kind='weekly') {
       if(!failed && !signal.aborted && killed===null){
         if(!local && code===75 && output.length===0)return resolve(readerBusy)
         if(kind==='time-idle' && code===76 && output.length===0)return resolve(noLink)
+        if(programChecks.has(kind) && code===77 && output.length===0)return resolve(checkRain)
         if(code===0)try{return resolve(decode(output))}catch{}
       }
       resolve(null)
@@ -239,7 +242,7 @@ function supported(){
 function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   probe=(binding,signal,kind)=>inspect(binding,signal,start,kind)}={}) {
   const opening=openingRevision(file)
-  let active,review,pendingWeekly,program,pendingProgram,pendingView,linked,closed=false
+  let active,review,pendingWeekly,program,pendingProgram,pendingRead,linked,closed=false
   let selection,pendingLocal
   function freshSelection(ticket){
     if(!ticket)return false
@@ -251,7 +254,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   // let the older reply restore permission to copy after that happens.
   function retireProgram(){
     selection=pendingLocal=undefined
-    program=pendingProgram=pendingView=linked=undefined
+    program=pendingProgram=pendingRead=linked=undefined
   }
   function retireCopies(){
     review=pendingWeekly=undefined
@@ -294,7 +297,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   function confirmLink(request){
     const ticket=linked
     selection=pendingLocal=undefined
-    linked=pendingView=undefined
+    linked=pendingRead=undefined
     try{
       requireMatch(ticket?.linkId && !active && !closed && allowed() && request &&
         Object.getPrototypeOf(request)===Object.prototype && Reflect.ownKeys(request).length===1)
@@ -327,7 +330,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   // reference goes to the editor, never the config revision or binding.
   function confirmWeekly(request){
     selection=pendingLocal=undefined
-    linked=pendingView=undefined
+    linked=pendingRead=undefined
     if(pendingProgram)retireProgram()
     try {
       requireMatch(!closed && allowed() && !active && review && request &&
@@ -383,7 +386,11 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     if(budget<=0)return timedOut()
     const pending=active=new AbortController()
     if(local)pendingLocal=pending
-    if(viewing)pendingView=pending
+    // A Cyclic check that acquired the lock supersedes a Weekly review,
+    // including a reply still awaiting delivery. Even a failed check can
+    // have seen conflicting status before the worker reclaimed the link.
+    if(kind==='cycle-days'||kind==='cycle-days-status')review=pendingWeekly=undefined
+    if(viewing||programChecks.has(kind))pendingRead=pending
     if(weekly)pendingWeekly=pending
     if(operation==='program-status')pendingProgram=pending
     function stored(result){
@@ -402,7 +409,11 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     })
     const timer=setTimeout(()=>pending.abort(),budget)
     async function run(){
-      try{return await probe(saved?.binding,pending.signal,kind)}
+      try{
+        const value=await probe(saved?.binding,pending.signal,kind)
+        if(value===checkRain&&!programChecks.has(kind))return null
+        return value
+      }
       catch{return null}
       finally{active=null}
     }
@@ -414,7 +425,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       // Report it even when there is no reading to deliver to the editor.
       if(!local)try{
         requireMatch(snapshot(file,request,confirmation).revision===saved.revision)
-        if(viewing)requireMatch(pendingView===pending && allowed())
+        if(viewing||value===checkRain)requireMatch(pendingRead===pending && allowed())
       }catch{return {state:'configuration'}}
       const left=remaining()
       if(expired || !(left>0 && left<=timeout))return timedOut()
@@ -430,6 +441,12 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       if(value===readerBusy)return {state:'busy'}
       // Opening failed before the status request. There is no sample to settle or time.
       if(value===noLink)return kind==='time-idle'?{state:'no-link'}:unavailable()
+      if(value===checkRain){
+        // A status refusal precedes both program reads. Checking Rain off
+        // is only advice. Never infer a pause or issue a copy ticket.
+        const minimum=confirmation?1200:0
+        return timeout-left>=minimum && performance.now()-began>=minimum?{state:'check-rain'}:unavailable()
+      }
       if(confirmation){
         // Allow for status settling, plus the gap between program samples.
         // A wall-clock jump alone cannot attest to either delay.
@@ -452,7 +469,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     }catch{return unavailable()}
     finally {
       if(pendingLocal===pending)pendingLocal=undefined
-      if(pendingView===pending)pendingView=undefined
+      if(pendingRead===pending)pendingRead=undefined
       if(pendingWeekly===pending)pendingWeekly=undefined
       if(pendingProgram===pending)pendingProgram=undefined
       clearTimeout(timer)

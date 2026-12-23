@@ -28,6 +28,7 @@ ESTIMATES = {
     '--program-status': dict(stored=True, request_status=True),
 }
 PROGRAM_REPORT = dict(verified=False, layout=True, step='program', reads=2, matches=4, chars=10)
+UNCONFIRMED = object()
 
 
 def ordinary_account():
@@ -101,19 +102,34 @@ def estimate(weekly, data, fd, *, cycle_days=False, request_status=False, stored
                 return reply
 
     # The weekly module added the installed diagnostics directory.
+    from read_status import UnconfirmedStatus
     if stored:
         from read_status import read_stored_program
     elif cycle_days:
         from read_status import read_cycle_days
-    with weekly.channel(peer) as link:
-        if request_status:
-            link = RequestedLink(link.link, link.worker, link.reader)
-        if stored:
-            result = read_stored_program(link, day_bits=tuple(range(7)), before_status=refresh)
-        elif cycle_days:
-            result = read_cycle_days(link, before_status=refresh, details=True)
-        else:
-            result = weekly.read_weekly(link, day_bits=tuple(range(7)), before_status=refresh)
+    result = None
+    try:
+        with weekly.channel(peer) as link:
+            if request_status:
+                link = RequestedLink(link.link, link.worker, link.reader)
+            try:
+                if stored:
+                    result = read_stored_program(link, day_bits=tuple(range(7)), before_status=refresh)
+                elif cycle_days:
+                    result = read_cycle_days(link, before_status=refresh, details=True)
+                else:
+                    result = weekly.read_weekly(link, day_bits=tuple(range(7)), before_status=refresh)
+            except UnconfirmedStatus:
+                # Exit normally so the channel's final worker check and close
+                # still take precedence over this refusal.
+                result = UNCONFIRMED
+    except weekly.ReaderBusy:
+        # A final worker conflict can preempt an observed refusal. Keep
+        # yielding, but do not let a busy reply preserve stale advice.
+        weekly.require(result is not UNCONFIRMED)
+        raise
+    if result is UNCONFIRMED:
+        return UNCONFIRMED
     if request_status:
         check_client()
 
@@ -238,6 +254,9 @@ def main(args):
         try:
             if flag in ESTIMATES:
                 line = estimate(weekly, data, fd, **ESTIMATES[flag])
+                if line is UNCONFIRMED:
+                    client_guard(weekly, fd)
+                    return 77  # No output, timer state unconfirmed.
             else:
                 line = status_check(weekly, data, fd, countdown=flag == '--countdown')
         except weekly.ReaderBusy:

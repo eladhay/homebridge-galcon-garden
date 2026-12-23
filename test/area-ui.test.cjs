@@ -1204,3 +1204,76 @@ test('a late timer reply holds previous comparisons without applying a supersede
     a.equal(state.writes,0)
   }
 })
+
+test('an unconfirmed timer withdraws the previous comparison without changing the draft or claiming a pause',async()=>{
+  for(const manual of [true,false])for(const cyclic of [true,false])for(const state of ['check-rain','unavailable']){
+    const ui=await withWeather({manual,cyclic}),{field,panel,$}=ui
+    const before=panel.encode(),program=cyclic?storedCycle:storedWeek
+    await readSchedule(ui,program)
+    a.match(field('stored-rain-result').textContent,/Threshold met/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
+    await readSchedule(ui,{state})
+    a.ok(field('stored-card').hidden && field('stored-rain').hidden)
+    a.equal(field('stored-rain-result').textContent,'')
+    a.ok(field('stored-copy').hidden)
+    a.equal($('programDifference').hidden,false)
+    const notice=field('stored-note').textContent
+    if(state==='check-rain'){
+      a.match(notice,/Rain off.*Next irrigation/)
+      a.match($('differenceText').textContent,/Rain off/)
+    }else a.doesNotMatch(notice,/Rain off/)
+    a.doesNotMatch(notice,/is paused|days left|will resume|timer is idle/i)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
+    a.doesNotMatch($('pauseRain').textContent,/at threshold/)
+    a.ok($('rainOpt').checked)
+    a.equal(panel.encode(),before)
+    await readSchedule(ui,program)
+    a.equal(field('stored-note').textContent,'')
+    a.match(field('stored-rain-result').textContent,/Threshold met/)
+    a.match($('occurrences').innerHTML,/Threshold met/)
+    a.equal(ui.sent.length,1)
+    a.equal(ui.state.calls.length,3)
+    a.equal(ui.state.writes,0)
+  }
+})
+
+test('a refusal after closing the stored view reaches both timer comparisons, and busy alone preserves them',async()=>{
+  const ui=await withWeather(),{$,field,panel,state}=ui
+  await readSchedule(ui,storedWeek)
+  await readSchedule(ui,{state:'busy'})
+  a.match($('occurrences').innerHTML,/Threshold met/)
+  const reply=deferred(), pending=readSchedule(ui,reply.promise)
+  await settle()
+  field('stored').open=false
+  field('stored').ontoggle()
+  reply.resolve({state:'check-rain'})
+  await pending
+  a.ok(field('stored-card').hidden)
+  a.doesNotMatch(field('stored-note').textContent,/Rain off/)
+  for(const mode of ['weekly','cyclic']){
+    if(mode==='cyclic')$('cyclicMode').onclick()
+    a.match($('differenceText').textContent,/Rain off/)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
+  }
+  a.equal(state.writes,0)
+  a.ok(panel.encode())
+})
+
+test('Rain off guidance never comes from an extra field or an obsolete host, and standalone weather stays independent',async()=>{
+  const ui=await withWeather(),{state,field,$}=ui
+  await readSchedule(ui,{state:'check-rain'})
+  a.match(field('stored-note').textContent,/Rain off/)
+  a.match($('occurrences').innerHTML,/Threshold met/)
+  for(const value of [{state:'check-rain',extra:1},{state:'check-rain',line:'unexpected'}]){
+    await readSchedule(ui,value)
+    a.doesNotMatch(field('stored-note').textContent,/Rain off|unexpected/)
+  }
+  const reply=deferred(), pending=readSchedule(ui,reply.promise)
+  await settle()
+  state.blocks[0].enabled=false
+  reply.resolve({state:'check-rain'})
+  await pending
+  a.doesNotMatch(field('stored-note').textContent,/Rain off/)
+  a.match(field('stored-note').textContent,/Settings changed/)
+  a.equal(state.writes,0)
+})

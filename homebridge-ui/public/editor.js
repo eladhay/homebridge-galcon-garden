@@ -847,6 +847,7 @@
           }catch{panel.holdAdvice()}
         }
         const messages={
+          'check-rain':'Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.',
           busy:'Bluetooth is busy. Wait for the other check to finish.',
           unsupported:'This check needs an ordinary Linux account.',
           configuration:'Settings changed or could not be verified. Reopen Plugin Config.',
@@ -956,7 +957,7 @@
         if(!mounted())return {state:'changed'}
         // Capture the reply before yielding to the host a second time.
         const noLink=timing&&noLinkReply(result)
-        if(program||countdown)result=programFields(result)
+        if(!timing)result=programFields(result)
         const {state,pattern,days,delay,at,minutes,line,elapsedMs,kind,seconds,reviewId}=result??{}
         if(state==='configuration')return rejectSaved()
         const keys=Object.keys(result??{}).sort().join('|')
@@ -968,6 +969,12 @@
         if(state!==expected){
           if(noLink&&state==='no-link')return unverified(attached&&active()?'no-link':'changed')
           if(keys==='state'&&state==='expired')return unverified('expired')
+          // A failed program check can invalidate a previous comparison even
+          // if the user closed the card. A busy reply alone cannot establish a refusal.
+          if(!timing&&!countdown&&keys==='state'&&(state==='check-rain'||state==='unavailable')){
+            if(mounted())panel.focusedReading(null,state)
+            return {state:attached&&active()?state:'changed'}
+          }
           if(keys==='state'&&['busy','unavailable'].includes(state))return {state}
           return unverified(state==='unsupported'?'unsupported':'unavailable')
         }

@@ -1076,6 +1076,132 @@ test('a temporary conflict is distinct only on a clean, empty timer pipe',async 
     }
   }
 })
+const planReads=[
+  ['weekly',f=>f.read()],['cycle-days',f=>f.cycle()],
+  ['weekly-status',f=>f.refreshWeek()],['cycle-days-status',f=>f.refreshDays()],
+  ['program-status',f=>f.program()],['program-status',f=>f.handler.viewProgram(viewRequest),true]
+]
+test('only a clean empty program helper exit can suggest checking Rain off',async()=>{
+  const code=77
+  const {result,killed}=await stub([],{code})
+  a.equal(killed,0)
+  a.equal(typeof result,'symbol')
+  a.equal(Symbol.keyFor(result),undefined)
+  a.notEqual(result,(await stub([],{code:75})).result)
+  for(const kind of new Set(planReads.map(([kind])=>kind))){
+    a.deepEqual(await stub([],{kind,code}),{result,killed:0})
+    for(const opts of [{diagnostic:true},{disconnect:true},{signal:'SIGTERM'},{code:'77'},{code:78}])
+      a.equal((await stub([],{kind,code,...opts})).result,null)
+    for(const out of [' ','\0','check-rain','{"state":"check-rain"}\n','x'.repeat(129),...Object.values(lines)])
+      a.equal((await stub([out],{kind,code})).result,null)
+  }
+  for(const kind of ['time-idle','countdown','check-host','check-bluez'])
+    a.equal((await stub([],{kind,code})).result,null)
+})
+test('a real child closing with 77 returns a refusal and retires both kinds of review',async t=>{
+  const {spawn}=require('node:child_process')
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  for(const [kind,run,view] of planReads){
+    let reply=estimate,calls=0
+    const f=setup(t,(binding,signal,route)=>{
+      if(reply){now+=2600;return reply}
+      return inspect(binding,signal,(_file,argv,options)=>{
+        a.equal(argv[2],kind==='weekly'?'--estimate':'--'+kind)
+        calls++
+        // No helper script or socket. Exercise real pipe closure and exit status.
+        const child=spawn(process.execPath,['-e',
+          'process.stdin.resume(); process.stdin.once("end",()=>{process.exitCode=77})'],options)
+        child.once('close',()=>{if(kind.endsWith('-status'))now+=1200})
+        return child
+      },route)
+    },{},{platforms:[{...block,enableControl:!!view}]})
+    const saved=fs.readFileSync(f.file)
+    if(!view){
+      const ticket=expectReview(await f.read())
+      reply=null
+      a.deepEqual(await run(f),{state:'check-rain'})
+      a.deepEqual(f.handler.confirmWeekly(ticket),{state:'configuration'})
+      reply=estimate
+      a.deepEqual(await f.program(),weeklyProgram)
+    }
+    reply=null
+    a.deepEqual(await run(f),{state:'check-rain'})
+    a.equal(calls,view?1:2)
+    a.deepEqual(f.copy(),{state:'configuration'})
+    a.deepEqual(fs.readFileSync(f.file),saved)
+  }
+})
+test('a Cyclic refusal retires the Weekly ticket before releasing the modal lock',async t=>{
+  const refusal=(await stub([],{kind:'cycle-days',code:77})).result
+  let finish
+  const f=setup(t,(_peer,_signal,kind)=>kind==='weekly'?estimate:new Promise(done=>{finish=done}))
+  const ticket=expectReview(await f.read())
+  const pending=f.cycle()
+  finish(refusal)
+  // The probe can release the lock a microtask before the reply is delivered.
+  await Promise.resolve()
+  a.deepEqual(f.handler.confirmWeekly(ticket),{state:'configuration'})
+  a.deepEqual(await pending,{state:'configuration'})
+})
+test('an admitted Cyclic check retires both delivered and still pending Weekly reviews',async t=>{
+  const refusal=(await stub([],{kind:'cycle-days',code:77})).result
+  for(const value of [null,refusal])for(const delivered of [false,true]){
+    let finish
+    const f=setup(t,(_peer,_signal,kind)=>kind==='weekly'?new Promise(done=>{finish=done}):value)
+    const weekly=f.read()
+    finish(estimate)
+    // Let the probe release the lock without delivering the Weekly reply.
+    await Promise.resolve()
+    const ticket=delivered?expectReview(await weekly):null
+    const result=await f.cycle()
+    a.deepEqual(result,{state:value===refusal?'check-rain':'unavailable'})
+    if(delivered)a.deepEqual(f.handler.confirmWeekly(ticket),{state:'configuration'})
+    else a.deepEqual(await weekly,{state:'configuration'})
+  }
+})
+test('a refusal needs only status settling and is bound to this editor, access and deadline',async t=>{
+  const refusal=(await stub([],{code:77})).result
+  let mono=0,wall=0
+  t.mock.method(performance,'now',()=>mono)
+  t.mock.method(Date,'now',()=>wall)
+  for(const [kind,run,view] of planReads){
+    const minimum=kind.endsWith('-status')?1200:0
+    for(const [elapsed,delta,state,change] of [
+      [minimum,0,'check-rain'],[minimum-1,2600,'unavailable'],
+      [2600,2600,'check-rain'],[50000,1,'expired'],[1200,50000,'expired'],[1200,-1,'expired'],
+      [1200,1200,'configuration',f=>f.write({...block,enableControl:!view})],
+      [1200,1200,'configuration',f=>{f.allowed=false}],
+      [1200,1200,'configuration',f=>f.handler.retireProgram()],
+      [1200,1200,'configuration',async f=>a.deepEqual(await run(f),{state:'busy'})],
+      [1200,1200,'unavailable',f=>f.handler.close()]
+    ]){
+      let finish
+      const f=setup(t,()=>new Promise(done=>{finish=done}),{allowed:()=>f.allowed},
+        {platforms:[{...block,enableControl:!!view}]})
+      f.allowed=true
+      const pending=run(f)
+      mono+=elapsed
+      wall+=delta
+      if(change)await change(f)
+      finish(refusal)
+      a.deepEqual(await pending,{state})
+      a.deepEqual(f.history,[peer])
+      a.deepEqual(f.copy(),{state:'configuration'})
+    }
+  }
+})
+test('the refusal cannot be forged as a value or reused for timing, countdown or host checks',async t=>{
+  let mono=0,reply=(await stub([],{code:77})).result
+  t.mock.method(performance,'now',()=>mono)
+  const probe=()=>{mono+=2600;return reply}
+  const f=setup(t,probe),view=setup(t,probe,{},{platforms:[{...block,enableControl:true}]})
+  const unavailable={state:'unavailable'}
+  for(const run of [f.time,f.countdown,()=>view.handler.viewCountdown(viewCountdown),()=>f.handler.checkHost({})])
+    a.deepEqual(await run(),unavailable)
+  for(reply of [77,'check-rain',{state:'check-rain'},Symbol('check-rain'),Symbol.for('check-rain')])
+    for(const [,run,manual] of planReads)a.deepEqual(await run(manual?view:f),unavailable)
+})
 test('only a clean, empty timing pipe can report an opening failure',async()=>{
   const kind='time-idle',code=76
   const {result,killed}=await stub([],{kind,code})
