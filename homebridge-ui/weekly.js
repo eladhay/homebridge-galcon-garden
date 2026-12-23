@@ -442,7 +442,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       // Opening failed before the status request. There is no sample to settle or time.
       if(value===noLink)return kind==='time-idle'?{state:'no-link'}:unavailable()
       if(value===checkRain){
-        // A status refusal precedes both program reads. Checking Rain off
+        // Either status check can block the estimate. Checking Rain off
         // is only advice. Never infer a pause or issue a copy ticket.
         const minimum=confirmation?1200:0
         return timeout-left>=minimum && performance.now()-began>=minimum?{state:'check-rain'}:unavailable()

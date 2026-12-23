@@ -35,7 +35,7 @@ A reference stays in the editor. Where available, **Save both plans to file** pr
 
 ## What the reader recognizes
 
-A saved, enabled link in the full Linux editor supports [Read stored program](CONFIG.md#read-the-stored-program). Garden checks idle and compares two complete readings. It leaves an unknown record unresolved.
+A saved, enabled link in the full Linux editor supports [Read stored program](CONFIG.md#read-the-stored-program). Garden requires two complete, matching readings and an idle status before and after them. It leaves an unknown record unresolved.
 
 | Reading | Interpretation |
 | --- | --- |
@@ -62,6 +62,6 @@ Follow the private prompts. A busy or unavailable reader cannot confirm a plan. 
 
 [Rain advice](WEATHER.md) applies to one start at a time. A suspension could affect several starts. If **Rain off** in Galcon BT shows a day count or an **Until** date without a time, [treat the end as unknown](WEATHER.md#check-pause-coverage). Garden cannot verify that watering will resume automatically.
 
-On one timer the status changed during a pause while the stored program stayed identical. If Plugin Config sees a similar response, it stops before reading the program and suggests checking **Rain off** in Galcon BT. A later successful read verifies only the supported program fields.
+On one timer the status changed during a pause while the stored program stayed identical. If Plugin Config sees a similar response on the first check, it skips the program reads. If the response appears on the final check, it discards both samples. In either case, check **Rain off** in Galcon BT. A later successful read verifies only the supported program fields.
 
 Keep the schedule under the timer’s control. An idle report cannot establish that a future run is suspended. The planner’s pause choices are hypothetical. They send no suspension or resume command.

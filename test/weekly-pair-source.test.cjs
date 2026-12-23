@@ -14,6 +14,7 @@ const weekly=[
   ['reference',4,15,'Matches the reference'],
   ['preview',4,14,'Matches the preview'],
   ['row',3,14,'Matches neither plan'],
+  ['late-busy'],
   ['residue'],
   ['changing']
 ]
@@ -22,6 +23,7 @@ const weekly=[
 // refusals with valid replies to catch results left on screen after a failure.
 const cyclic=[
   ['original',3,'reference'],
+  ['late-busy'],
   ['mixed'],
   ['updated',4,'preview'],
   ['zero',3,'reference'],
@@ -49,7 +51,7 @@ if flag.startswith('--cycle-days'):
     after = before[:12] + bytes([4]) + before[13:]
     zero = before[:11] + bytes(1) + before[12:]
     first, second = {
-        'original': (before, before), 'updated': (after, after), 'zero': (zero, zero),
+        'late-busy': (before, before), 'original': (before, before), 'updated': (after, after), 'zero': (zero, zero),
         'mixed': (zero, before), 'reverse': (before, zero)
     }[kind]
 else:
@@ -63,7 +65,8 @@ class Recorder(RequestDevice):
     def send(self, packet):
         attempts.append(packet)
         return super().send(packet)
-device = Recorder(first=first, second=second)
+late = bytes((89, 1, 0, 0, 9, 64, 0)) if kind == 'late-busy' else None
+device = Recorder(first=first, second=second, final_status=late)
 @contextmanager
 def channel(*args):
     assert args == (31, 5, 0)
@@ -88,9 +91,10 @@ with tempfile.TemporaryDirectory() as markers:
     code = editor_weekly.main([flag])
 assert connections == [bytes([5,4,3,2,1,194,2]), 'closed']
 assert attempts == device.sent
-assert device.values == ([SESSION] if flag.endswith('-status') else []) + READS[:2 if kind == 'residue' else 3]
+count = 2 if kind == 'residue' else 3 if first != second else 4
+assert device.values == ([SESSION] if flag.endswith('-status') else []) + READS[:count]
 assert len(device.queue) == int(kind == 'residue')
-assert code == int(kind in ('residue','changing','mixed','reverse')), ('reader exit', kind, code)
+assert code == int(kind in ('residue','changing','mixed','reverse','late-busy')), ('reader exit', kind, code)
 raise SystemExit(code)
 `
 

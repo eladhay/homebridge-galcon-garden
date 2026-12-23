@@ -393,7 +393,7 @@ class WeeklyImport(unittest.TestCase):
             self.device=RequestDevice(second=frame)
             with self.assertRaisesRegex(ValueError,'inconsistent-program'):
                 self.requested()
-            self.assertEqual(self.device.values,[SESSION]+READS)
+            self.assertEqual(self.device.values,[SESSION]+READS[:3])
             self.assertEqual(len(self.entered),self.closed)
         self.device=RequestDevice(first=week(0))
         with self.assertRaises(ValueError):
@@ -552,12 +552,24 @@ class WeeklyImport(unittest.TestCase):
                 self.assertEqual(self.device.values,([SESSION] if flag=='--request-status' else [])+READS)
                 self.assertEqual(self.closed,before+1)
 
+    def test_cli_withholds_each_estimate_if_idle_is_lost_after_matching_programs(self):
+        raw=week(mask=0,hour=8,minute=0)[:11]+bytes((1,3,0,8))+bytes(5)
+        for frame, options, answer in ((week(), [], ANSWER), (raw, ['--cycle-days'], 'CYCLIC DAYS 04:05')):
+            for refresh in (False, True):
+                with self.subTest(options=options, refresh=refresh):
+                    self.device=RequestDevice(first=frame, second=frame, final_status=bytes((88,0,0,0,0,64,1)))
+                    code,transcript=self.cycle_check(options + ['--request-status' if refresh else '--read'],
+                                                     ('REFRESH ' if refresh else '') + answer)
+                    self.assertEqual(code,1)
+                    self.assertNotIn('estimate |',transcript)
+                    self.assertEqual(self.device.values,([SESSION] if refresh else [])+READS)
+
     def test_no_cycle_result_on_lost_ack_changed_layout_unknown_idle_or_other_program(self):
         raw=week(mask=0,hour=8,minute=0)[:11]+bytes((1,3,0,8))+bytes(5)
         hours=raw[:12]+bytes((0,3))+raw[14:]
         for opts,expected in ((dict(wrong=True),[]),(dict(ack=b''),[SESSION]),
                               (dict(status=bytes(7)),[SESSION,READS[0]]),
-                              (dict(first=raw,second=hours),[SESSION]+READS),
+                              (dict(first=raw,second=hours),[SESSION]+READS[:3]),
                               (dict(first=hours,second=hours),[SESSION]+READS),({},[SESSION]+READS)):
             self.device=RequestDevice(**opts)
             before=self.closed

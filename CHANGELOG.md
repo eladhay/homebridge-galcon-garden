@@ -6,6 +6,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- Recheck idle after two matching Weekly or Cyclic samples. If the final check fails, Garden discards both samples. This adds one status read with no extra refresh or change to the timer.
 - If a program check cannot confirm idle and asks you to [check Rain off](docs/CONFIG.md#read-the-stored-program), Garden withdraws the earlier timer comparison and keeps your draft. A new matching reading can restore the advice.
 
 - Start the full 12-second [BlueZ search](docs/INSTALL.md#optional-bluez-discovery) after the service confirms startup. A slow reply could hide a second timer with the same identifier. The direct setup tool also checks local access before offering to search.

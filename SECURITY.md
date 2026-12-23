@@ -18,7 +18,7 @@ The discovery and status JSON both contain the timer’s Bluetooth address. An e
 
 ## Private schedule access
 
-Anyone with Plugin Config access can [read a stored program](docs/CONFIG.md#read-the-stored-program) on a linked, enabled timer, including while manual control is enabled. This can reveal household routines. The manual-access view allows a single session refresh to check for idle before two program reads. It issues no copy or change authorization. It can occupy Bluetooth briefly. Use it between runs.
+Anyone with Plugin Config access can [read a stored program](docs/CONFIG.md#read-the-stored-program) on a linked, enabled timer, including while manual control is enabled. This can reveal household routines. The manual-access view allows one session refresh and checks for idle before and after two matching program reads. It issues no copy or change authorization. It can occupy Bluetooth briefly. Use it between runs.
 
 This package does not include a timer program writer. Status-only access can still reveal schedules. Restrict access to Plugin Config, local accounts and backups. Keep actual watering times, exact event dates and locations out of reports.
 

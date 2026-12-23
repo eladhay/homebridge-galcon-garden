@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from read_status import read_program, read_weekly, weekly_candidate
+from read_status import UnconfirmedStatus, _read, read_program, read_weekly, weekly_candidate
 from test_read import Peer
 
 
@@ -42,22 +42,25 @@ def accepted(frame):
 
 
 class WeeklyDevice(Scheduled):
-    def __init__(self, first, second, *, status=bytes([88,0,0,0,0,64,0]), **kw):
+    def __init__(self, first, second, *, status=bytes([88,0,0,0,0,64,0]), final_status=None, **kw):
         super().__init__(accepted(first), accepted(second), **kw)
         self.status=status
+        self.final_status=final_status
 
     def recv(self, size):
         if self.sent[-1]==bytes([10,16,0]):
+            if not self.queue and self.final_status is not None:
+                return accepted(self.final_status)
             return accepted(self.status)
         return super().recv(size)
 
 
 ORDER = tuple(range(7))
-READS = [bytes((10, 16, 0)), bytes((10, 13, 0)), bytes((10, 13, 0))]
+READS = [bytes((10, 16, 0)), bytes((10, 13, 0)), bytes((10, 13, 0)), bytes((10, 16, 0))]
 
 
 class Interrupted(WeeklyDevice):
-    """Replace one reply in the status, program, confirmation sequence."""
+    """Replace one reply in the status, program, confirmation, status sequence."""
     def __init__(self, step, fault):
         super().__init__(fixture(), fixture())
         self.step = step
@@ -87,7 +90,7 @@ class ProgramTests(unittest.TestCase):
                           minutes=24,starts=[None,'06:37',None,None],mode='weekly')
             self.assertEqual(result,dict(verified=False,program=expected,layout=True,
                                         chars=10,matches=4,step='program',reads=2))
-            self.assertEqual(peer.values,[bytes([10,16,0])]+[bytes([10,14,0])]*2)
+            self.assertEqual(peer.values,[READS[0]]+[bytes([10,14,0])]*2+[READS[-1]])
             self.assertTrue(all(frame[0] in (8,10,16) for frame in peer.sent))
 
     def test_calibrated_weekly_refuses_unknown_state_before_program(self):
@@ -115,7 +118,17 @@ class ProgramTests(unittest.TestCase):
             self.assertEqual(str(raised.exception), reason)
         self.assertEqual(peer.values, READS[:step])
         self.assertEqual(peer.sent[-step:], READS[:step])
-        self.assertEqual(self.wait.call_count, int(step == 3))
+        self.assertEqual(self.wait.call_count, int(step >= 3))
+
+    def test_pair_observer_receives_nothing_until_the_final_idle_check(self):
+        for tail in (1, 4, 255):
+            with self.subTest(tail=tail):
+                peer = WeeklyDevice(fixture(), fixture(), final_status=bytes((88, 0, 0, 0, 0, 63, tail)))
+                observed = []
+                with self.assertRaises(UnconfirmedStatus):
+                    _read(peer, program=True, observe_pair=observed.append)
+                self.assertEqual(peer.values, READS)
+                self.assertEqual(observed, [])
 
     def test_weekly_denied_discovery_or_wrong_profile_prevents_value_reads(self):
         peer = WeeklyDevice(fixture(), fixture())
@@ -170,8 +183,8 @@ class ProgramTests(unittest.TestCase):
                     self.assert_weekly_stops(Interrupted(step, fault), step, error, reason)
 
     def test_weekly_malformed_or_unrelated_replies_never_supply_a_sample(self):
-        for step in range(1, 4):
-            valid = accepted(bytes((88, 0, 0, 0, 0, 64, 0)) if step == 1 else fixture())
+        for step, request in enumerate(READS, 1):
+            valid = accepted(bytes((88, 0, 0, 0, 0, 64, 0)) if request == READS[0] else fixture())
             for bad in (b'\x01\x0a', b'\x01\x12\x10\x00\x05', b'\x1b\x10\x00',
                         bytes(24), valid[:-1], valid + b'\x00', bytearray(valid), None):
                 with self.subTest(step=step, kind=type(bad).__name__):
@@ -205,7 +218,7 @@ class ProgramTests(unittest.TestCase):
             peer.queue = [accepted(fixture(minute=41)), last]
             with self.assertRaises(ValueError):
                 read_weekly(peer, day_bits=ORDER)
-            self.assertEqual(peer.sent, trace * 2)
+            self.assertEqual(peer.sent, trace + trace[:-1])  # Mismatch stops before the last status.
 
     def test_weekly_deadline_during_wait_prevents_another_request(self):
         peer = WeeklyDevice(fixture(), fixture())
@@ -264,6 +277,19 @@ class ProgramTests(unittest.TestCase):
                 return reply
             peer.recv = delayed
             self.assert_weekly_stops(peer, 3, ValueError, 'transaction-timeout')
+
+    def test_final_status_shares_the_original_deadline(self):
+        peer = WeeklyDevice(fixture(), fixture())
+        receive = peer.recv
+        with patch('read_status.time.monotonic', return_value=0) as clock:
+            self.wait.side_effect = lambda _: setattr(clock, 'return_value', 19.99)
+            def delayed(size):
+                reply = receive(size)
+                if peer.values == READS:
+                    clock.return_value = 20
+                return reply
+            peer.recv = delayed
+            self.assert_weekly_stops(peer, 4, ValueError, 'transaction-timeout')
 
     def test_synthetic_read_has_no_control_path(self):
         good = accepted(fixture())

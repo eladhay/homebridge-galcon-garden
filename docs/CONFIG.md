@@ -67,7 +67,7 @@ Use one installation for the bridge and editor. A running bridge may still use a
 Wait for updates to finish before reading. If an update interrupts a check, close the editor, confirm that the bridge is back and the timer is idle, then reopen the editor for a fresh reading.
 
 1. Disconnect other timer apps. Open **Program on the timer** and choose **Read stored program** once. Allow up to 55 seconds.
-2. Garden requests status once. If idle, it reads the program twice. Busy, unsupported or conflicting replies cannot confirm a pattern.
+2. Garden sends one status refresh. If the timer reports idle, Garden reads the program twice. When those samples match, Garden reads status again without another refresh. Both status replies must indicate idle. If the final check fails, Garden discards the samples.
 3. Compare the [recognized fields](PROGRAM.md#what-the-reader-recognizes) with Galcon BT. The stored delay cannot establish the next actual watering date. Close the section to clear the snapshot.
 
 If you see **Could not confirm idle** with a reminder to check **Rain off**, open Galcon BT, connect and check **Rain off** and **Status → Next irrigation**. Garden could not verify the timer state. The reminder cannot tell you whether a pause is active or when it ends. Leave any intended pause in place.
@@ -130,7 +130,7 @@ Only if the timer already uses **Cyclic** in **Days**, open the Cyclic draft on 
 
 ### Request status first
 
-If the cached reading is inconclusive, confirm idle independently and open **Request status first** in the appropriate section. Choose **Refresh status and read Weekly** or **Refresh status and read days**. Allow up to 55 seconds. The helper can send one Bluetooth session request before comparing the two program reads. This refresh cannot establish the age of the stored program.
+If the cached reading is inconclusive, confirm idle independently and open **Request status first** in the appropriate section. Choose **Refresh status and read Weekly** or **Refresh status and read days**. Allow up to 55 seconds. The helper can send one Bluetooth session request before comparing the two program reads. Both the cached and refreshed paths check for idle before and after matching samples. The timer can still return stale values.
 
 ### Check weather here
 

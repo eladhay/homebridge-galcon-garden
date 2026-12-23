@@ -12,12 +12,21 @@ import time
 
 
 class UnconfirmedStatus(ValueError):
-    """An unexpected status tail blocked a program read. Its meaning is unknown."""
+    """An unexpected status tail blocked a program estimate. Its meaning is unknown."""
 
 
 def check(ok, reason):
     if not ok:
         raise ValueError(reason)
+
+
+def _require_idle(status):
+    # Byte 5 may vary between idle observations. A nonzero tail alone
+    # cannot establish a pause, its duration or when watering will resume.
+    check(len(status)==7 and status[:5]==bytes([88,0,0,0,0]),'busy')
+    if status[6]!=0:
+        raise UnconfirmedStatus('busy')
+
 
 SERVICE=bytes.fromhex('e86801009c4b11e4b5f70002a5d5c51b')[::-1]
 def galcon_service(ads):
@@ -95,7 +104,7 @@ def _check_day_bits(day_bits):
 def read_weekly(link, *, day_bits, before_status=None):
     """Read a known weekly setup using an independently calibrated day order.
 
-    By default this only reads the cached status and, if idle, two program
+    By default this checks cached status before and after two matching
     samples. For an explicitly requested refresh in setup or Plugin Config,
     call its status hook once with the discovered session handle and deadline.
     The hook supplies the earlier deadline for the immediate status reply.
@@ -288,7 +297,8 @@ def _read(link, *, program, day_bits=None, before_status=None, observe_pair=None
         check(status and r['chars']==10,'status-handle')
         if program:
             check(schedule and schedule<status,'program-handle')
-            if observe_hold is not None or day_bits is not None or observe_pair is not None:
+            needs_idle = day_bits is not None or observe_pair is not None
+            if observe_hold is not None or needs_idle:
                 check(control and session and status<control<session,'layout')
                 status_req=struct.pack('<BH',10,status)
                 status_by=deadline
@@ -313,12 +323,8 @@ def _read(link, *, program, day_bits=None, before_status=None, observe_pair=None
                 observe_hold(((first,second),(prior,after)))
                 r.update(layout=True,step='hold-study',reads=4)
                 return
-            if day_bits is not None or observe_pair is not None:
-                check(len(prior)==7 and prior[:5]==bytes([88,0,0,0,0]),'busy')
-                if prior[6]!=0:
-                    # Keep the generic refusal for existing callers. Neither a
-                    # pause nor its duration can be inferred from this field.
-                    raise UnconfirmedStatus('busy')
+            if needs_idle:
+                _require_idle(prior)
             req=struct.pack('<BH',10,schedule)
             first=att(link,req,deadline)
             if observe_pair is not None:
@@ -335,6 +341,11 @@ def _read(link, *, program, day_bits=None, before_status=None, observe_pair=None
             getattr(link,'settle',time.sleep)(1.4)
             second=att(link,req,deadline)
             check(second==first,'inconsistent-program')
+            if needs_idle:
+                # A hold can leave both program samples unchanged. Recheck
+                # before releasing either sample, without another refresh
+                # or extending the original deadline. Status may be cached.
+                _require_idle(att(link,status_req,deadline))
             if observe_pair is not None:
                 observe_pair((first, second))
             r.update(candidate,layout=True,step='program',reads=2)

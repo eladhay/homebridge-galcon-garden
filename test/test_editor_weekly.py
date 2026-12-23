@@ -126,7 +126,7 @@ class EditorWeekly(unittest.TestCase):
             else:
                 self.assertTrue(all(packet[0] in (8, 10, 16) for packet in self.device.sent))
 
-    def test_random_one_cached_idle_and_two_equal_program_samples(self):
+    def test_random_cached_idle_before_and_after_two_equal_program_samples(self):
         self.check(output=LINE, opened=True)
         self.assertEqual(self.device.values, READS)
         self.sleep.assert_called_once_with(1.4)
@@ -148,7 +148,7 @@ class EditorWeekly(unittest.TestCase):
                     self.device = RequestDevice(first=frame, second=frame, moved=moved)
                     self.sleep.reset_mock()
                     self.check(data, args=args, opened=True, output=line)
-                    self.assertEqual([p[0] for p in self.device.sent], [16]*5 + [8]*11 + [18, 10, 10, 10])
+                    self.assertEqual([p[0] for p in self.device.sent], [16]*5 + [8]*11 + [18, 10, 10, 10, 10])
                     self.assertEqual([call.args for call in self.sleep.call_args_list], [(1.2,), (1.4,)])
                     self.assertFalse(self.device.queue)
 
@@ -166,7 +166,7 @@ class EditorWeekly(unittest.TestCase):
                 (dict(status=bytes((89, 1, 0, 0, 1, 12, 0))), [STATUS]),
                 (dict(status=bytes((88, 0, 0, 1, 0, 12, 1))), [STATUS]),
                 (dict(status=bytes(6)), [STATUS]),
-                (dict(second=frame[:-1]), READS), (dict(second=frame[:1]+b'\x17'+frame[2:]), READS),
+                (dict(second=frame[:-1]), READS[:3]), (dict(second=frame[:1]+b'\x17'+frame[2:]), READS[:3]),
                 (dict(first=other, second=other), READS[:2] if args == WEEKLY_STATUS else READS),
             ):
                 with self.subTest(args=args, options=options):
@@ -196,6 +196,27 @@ class EditorWeekly(unittest.TestCase):
                     else:
                         self.assertEqual(sent, [SESSION if program else REFRESH, STATUS])
                         self.sleep.assert_called_once_with(1.2)
+
+    def test_estimates_require_idle_after_the_pair_even_when_the_program_never_changes(self):
+        self.status_clock()
+        # Only the opaque field may drift. A busy or malformed status never
+        # identifies a suspension, even if its last byte is also nonzero.
+        for args, frame, line in ((ARGS, week(), LINE), (CYCLE, cycle(), CYCLIC_LINE), *ESTIMATES):
+            for final, ok, unconfirmed in (
+                (bytes((88, 0, 0, 0, 0, 63, 0)), True, False),
+                (bytes((88, 0, 0, 0, 0, 64, 1)), False, True),
+                (bytes((88, 0, 0, 0, 0, 31, 255)), False, True),
+                (bytes((89, 1, 0, 0, 8, 64, 0)), False, False),
+                (bytes((89, 0, 0, 0, 8, 64, 1)), False, False),
+                (bytes((88, 0, 0, 0, 0, 64)), False, False),
+                (bytes((88, 0, 0, 0, 0, 64, 1, 0)), False, False),
+            ):
+                with self.subTest(args=args, line=line, final=final):
+                    self.now = 0
+                    self.device = RequestDevice(first=frame, second=frame, final_status=final)
+                    self.check(args=args, opened=True, output=line if ok else None, unconfirmed=unconfirmed)
+                    self.assertEqual(self.device.values, ([SESSION] if args in REQUESTED else []) + READS)
+                    self.assertFalse(self.device.queue)
 
     def test_unconfirmed_status_requires_normal_close_and_a_live_editor(self):
         self.status_clock()
@@ -253,7 +274,7 @@ class EditorWeekly(unittest.TestCase):
                 self.now = 0
                 self.device = RequestDevice(first=first, second=second)
                 self.check(args=PROGRAM_STATUS, opened=True)
-                self.assertEqual(self.device.values, [SESSION] + (READS if len(first) == 20 else READS[:2]))
+                self.assertEqual(self.device.values, [SESSION] + READS[:3 if len(first) == 20 else 2])
 
     def test_program_status_refuses_overlapping_decoders(self):
         self.status_clock()
@@ -735,7 +756,7 @@ class EditorWeekly(unittest.TestCase):
         for args, frame, line in ((ARGS, week(), LINE), (CYCLE, cycle(), 'Garden Cyclic estimate | 3 days | Delay 1 | 08:00 | 24 min')):
             self.device = Table(frame)
             self.check(args=args, output=line, opened=True)
-            self.assertEqual([p[0] for p in self.device.sent], [16]*6 + [8]*11 + [10]*3)
+            self.assertEqual([p[0] for p in self.device.sent], [16]*6 + [8]*11 + [10]*4)
             self.assertEqual(self.device.values, READS)
             self.device = Table(frame)
             self.device.table = Separate()
@@ -766,12 +787,12 @@ class EditorWeekly(unittest.TestCase):
                         self.sleep.side_effect = lambda t: setattr(clock, 'return_value', t)
                         def paused(value):
                             result = original(value)
-                            if self.device.values == READS:
+                            if self.device.values == READS[:3]:
                                 clock.return_value += 5.1
                             return result
                         with patch.object(self.device, operation, paused):
                             self.check(args=args, opened=True)
-                    self.assertEqual(self.device.values, READS)
+                    self.assertEqual(self.device.values, READS[:3])
                     self.assertEqual(len(self.device.queue), int(operation == 'send'))
 
     def test_public_and_each_start_row(self):
@@ -812,7 +833,7 @@ class EditorWeekly(unittest.TestCase):
         peer = WeeklyDevice(frame, frame, relocated=True)
         self.assertEqual(read_status.read_cycle_days(peer), dict(
             verified=False, matches=4, chars=10, layout=True, step='program', reads=2, cycle_days=3))
-        self.assertEqual(peer.values, READS[:1] + [bytes((10, 14, 0))] * 2)
+        self.assertEqual(peer.values, [STATUS] + [bytes((10, 14, 0))] * 2 + [STATUS])
 
     def test_cyclic_refuses_unsupported_patterns_or_disagreement_without_fallback(self):
         for bad in (week(), week(mask=0), cycle(0, 4), cycle(0, 6), cycle(2, 3),
@@ -824,13 +845,13 @@ class EditorWeekly(unittest.TestCase):
         for second in (frame[:-1], cycle(1, 4), cycle(0, 3), cycle(duration=23)):
             self.device = WeeklyDevice(frame, second)
             self.check(args=CYCLE, opened=True)
-            self.assertEqual(self.device.values, READS)
+            self.assertEqual(self.device.values, READS[:3])
         self.device = WeeklyDevice(frame, frame)
         self.check(args=ARGS, opened=True)
         self.assertEqual(self.device.values, READS[:2])
 
     def test_cyclic_interrupted_timeout_and_close_failure_are_silent(self):
-        for step in (1, 2, 3):
+        for step in (1, 2, 3, 4):
             self.device = Interrupted(step, TimeoutError('private'))
             self.check(args=CYCLE, opened=True)
             self.assertEqual(self.device.values, READS[:step])
@@ -939,7 +960,7 @@ class EditorWeekly(unittest.TestCase):
             self.device = WeeklyDevice(first, second)
             self.check(opened=True)
             self.assertEqual(self.device.values, READS[:2 if first != week() else 3])
-        for step in (1, 2, 3):
+        for step in (1, 2, 3, 4):
             self.device = Interrupted(step, TimeoutError('private'))
             self.check(opened=True)
             self.assertEqual(self.device.values, READS[:step])

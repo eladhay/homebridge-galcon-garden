@@ -27,7 +27,7 @@ On one GL7001A, the connected Galcon BT app showed a day picker before a pause. 
 
 The reader took two matching status samples and two matching program samples on each visit. All 20 program bytes matched the starting record before, during and after the pause. Of the three status positions compared against the normal idle signature, only the last byte differed during the pause. It returned to zero after cancellation. The comparison excluded a possible battery field.
 
-Offline tests use synthetic status replies to verify that program checks stop before reading a schedule and the editor withdraws the previous comparison. The **Rain off** reminder is a troubleshooting step. The field comparison used a separate reader.
+Offline tests use synthetic replies to verify that a status refusal stops a program check before the first sample or discards both matching samples at the final check. The final read uses the same connection and deadline and sends no additional refresh. The **Rain off** reminder is a troubleshooting step. The field comparison used a separate reader.
 
 One comparison cannot establish the meaning of that byte. No scheduled start or natural expiry was observed during this check. Garden cannot yet detect a pause reliably, cancel one or enable automatic rain skips.
 
