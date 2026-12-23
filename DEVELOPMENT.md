@@ -106,6 +106,8 @@ python3 -ISB tools/stage_package.py --check "$archive"
 
 An npm version record can include the absolute path to a tarball in `_resolved`, even when you supply a relative filename. Keep the workspace path out of that record. The check above verifies the archive against the checkout, copies it into a neutral, owner-only temporary directory, reads the staged file metadata with the selected npm CLI’s bundled reader and removes the copy. The packed installation test runs the same check offline in CI.
 
+The check also compares the author and funding fields with the manifest inside the archive. Keep the handle in the visible author badge. A handle in parentheses in the package author name can replace the profile URL when npm reads the archive.
+
 For an independent review, use the reviewed SHA-256 digest to retain a verified copy with a neutral filename.
 
 ```sh

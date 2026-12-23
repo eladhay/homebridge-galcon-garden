@@ -33,7 +33,8 @@ def check_metadata(record, archive, meta):
             or archive.name != filename or record.get('_resolved') != str(archive)
             or record.get('_from') != 'file:' + str(archive)
             or record.get('private') is not True
-            or any(record.get(k) != meta[k] for k in ('name', 'version'))):
+            or any(not meta.get(k) or record.get(k) != meta[k]
+                   for k in ('name', 'version', 'author', 'funding'))):
         raise audit.Finding('unexpected npm package origin or identity')
     rest = {k: v for k, v in record.items() if k not in ('_resolved', '_from')}
     decoded = unquote(json.dumps(rest, ensure_ascii=False))

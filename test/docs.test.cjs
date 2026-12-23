@@ -16,12 +16,13 @@ test('the private package, README and GitHub name the same author and three supp
     ['kofi','Ko-fi','https://ko-fi.com/eladhay']
   ]
   assert.equal(pkg.private,true)
-  assert.deepEqual(pkg.author,{name:'Elad Hayun (eladhay)',url:profile})
+  assert.deepEqual(pkg.author,{name:'Elad Hayun',url:profile})
+  const badge='Author · '+pkg.author.name+' (eladhay)'
   assert.equal(pkg.funding.length,providers.length)
   assert.deepEqual(Object.fromEntries(pkg.funding.map(({type,url})=>[type,url])),
     Object.fromEntries(providers.map(([type,,url])=>[type,url])))
   const readme=text('README.md')
-  assert.equal(readme.split('\n')[2],'[<kbd>Author · '+pkg.author.name+'</kbd>]('+profile+') · [Sponsor](#support-development)')
+  assert.equal(readme.split('\n')[2],'[<kbd>'+badge+'</kbd>]('+profile+') · [Sponsor](#support-development)')
   const support=readme.split('\n## Support development\n')[1]
   for(const [,label,url] of providers)assert.ok(support.includes('['+label+']('+url+')'),label)
   // GitHub has native provider keys for Sponsors and Ko-fi. PayPal is a custom URL.
@@ -31,7 +32,7 @@ test('the private package, README and GitHub name the same author and three supp
     const row=text(file).split('id="gg-project"')[1].split('</section>')[0]
     const links=Array.from(row.matchAll(/<a href="([^"]+)" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">([^<]+)<\/a>/g),
       ([,url,label])=>[label,url])
-    assert.deepEqual(links,[['Author · '+pkg.author.name,profile],...providers.map(([,label,url])=>[label,url])],file)
+    assert.deepEqual(links,[[badge,profile],...providers.map(([,label,url])=>[label,url])],file)
     assert.equal(row.match(/<a\b/g).length,4)
     assert.doesNotMatch(row,/<(?:img|script|iframe|form|button|link)\b|\bon\w+\s*=/i)
   }

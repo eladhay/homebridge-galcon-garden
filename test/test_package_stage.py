@@ -12,11 +12,16 @@ import stage_package as stage
 
 
 class PackageStage(unittest.TestCase):
+    def setUp(self):
+        self.archive = Path('/tmp/garden-abcdefgh/homebridge-galcon-garden-0.3.0-preview.5.tgz')
+        self.meta = dict(name='homebridge-galcon-garden', version='0.3.0-preview.5', private=True,
+                         author=dict(name='Sample', url='https://github.com/example'),
+                         funding=[dict(type='github', url='https://github.com/sponsors/example')])
+        self.good = dict(self.meta, _resolved=str(self.archive), _from='file:' + str(self.archive),
+                         description='Profile: watering timer')
+
     def test_version_record(self):
-        archive = Path('/tmp/garden-abcdefgh/homebridge-galcon-garden-0.3.0-preview.5.tgz')
-        meta = dict(name='homebridge-galcon-garden', version='0.3.0-preview.5', private=True)
-        good = dict(meta, _resolved=str(archive), _from='file:' + str(archive),
-                    description='Profile: watering timer')
+        archive, meta, good = self.archive, self.meta, self.good
         stage.check_metadata(good, archive, meta)
         unexpected = '/' + 'Users/example/work/' + archive.name
         for changes in ({'_resolved': unexpected}, {'_from': 'file:' + unexpected},
@@ -31,6 +36,14 @@ class PackageStage(unittest.TestCase):
         with self.assertRaises(stage.audit.Finding):
             stage.check_metadata(dict(good, _resolved=unexpected, _from='file:' + unexpected),
                                  Path(unexpected), meta)
+
+    def test_npm_must_keep_the_profile_and_funding(self):
+        author, funding = self.meta['author'], self.meta['funding']
+        for changes in ({'author': dict(author, url='example')}, {'author': None},
+                        {'author': dict(author, name='Other')}, {'funding': []},
+                        {'funding': [dict(funding[0], url=author['url'])]}):
+            with self.subTest(changes=changes), self.assertRaises(stage.audit.Finding):
+                stage.check_metadata(dict(self.good, **changes), self.archive, self.meta)
 
     def test_check_cleans_up_and_stage_requires_digest(self):
         with tempfile.TemporaryDirectory() as tmp:
