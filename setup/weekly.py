@@ -96,15 +96,20 @@ def check_worker(reference):
     fcntl.flock(reference, fcntl.LOCK_UN)
 
 
+def _same_installation(reader, worker):
+    # An upgrade can leave both descriptors usable but pointing to old files.
+    for reference in (reader, worker):
+        if not os.path.samefile(reference.name, reference.fileno()):
+            raise ReaderBusy()
+
+
 def check_reader(reader, worker):
     if reader is not None:
-        # An upgrade can replace a locked path while the old fd remains
-        # valid. Do not accept a result spanning two installations.
-        for reference in (reader, worker):
-            if not os.path.samefile(reference.name, reference.fileno()):
-                raise ReaderBusy()
+        _same_installation(reader, worker)
         reserve(reader)
     check_worker(worker)
+    if reader is not None:
+        _same_installation(reader, worker)
 
 
 class ProgramLink:

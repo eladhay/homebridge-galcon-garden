@@ -143,6 +143,44 @@ class PacketWait(unittest.TestCase):
         self.peer.setblocking(False)
         self.link.settimeout(1)
 
+    def test_worker_replaced_during_last_probe_blocks_ready_send(self):
+        self.replace_during_probe(self.link.worker, 2, lambda: self.link.send(SESSION))
+        with self.assertRaises(BlockingIOError):
+            self.peer.recv(64)
+
+    def test_reader_replaced_during_last_probe_leaves_reply_queued(self):
+        self.peer.send(b'reply')
+        self.replace_during_probe(self.link.reader, 2, lambda: self.link.recv(64))
+        self.assertIn(self.raw, select.select([self.raw], [], [], 0)[0])
+        self.assertEqual(self.raw.recv(64), b'reply')
+
+    def test_replacement_during_final_reply_check_discards_result(self):
+        self.peer.send(b'reply')
+        self.replace_during_probe(self.link.worker, 3, lambda: self.link.recv(64))
+        with self.assertRaises(BlockingIOError):
+            self.raw.recv(64)
+
+    def replace_during_probe(self, reference, when, action):
+        # A ready packet passes an initial check and another after select.
+        # A receive has one more check after the bytes leave the socket.
+        path = Path(reference.name)
+        replacement = path.with_suffix('.new')
+        replacement.touch()
+        original = weekly.check_worker
+        calls = 0
+
+        def check(worker):
+            nonlocal calls
+            original(worker)
+            calls += 1
+            if calls == when:
+                replacement.replace(path)
+
+        with patch.object(weekly, 'check_worker', check), self.assertRaises(weekly.ReaderBusy):
+            action()
+        self.assertEqual(calls, when)
+        self.assertFalse(replacement.exists())
+
     def test_new_worker_has_priority_even_when_the_packet_is_ready(self):
         for sending in (False, True):
             for ready in (False, True):

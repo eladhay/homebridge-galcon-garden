@@ -62,6 +62,8 @@ Garden’s display budget is 8,750 ms. If the check reaches that limit, keep man
 
 A saved, enabled link can show a supported pattern even with manual access enabled. **Keep existing Stop access.** Use this check only when idle and nobody is about to run water. The reader briefly occupies Bluetooth. Closing a panel can hide a result while the check finishes.
 
+Use one installation for the bridge and editor. A second copy can miss the running bridge’s lock. Wait for updates to finish before reading. If an update interrupts a check, close the editor, confirm that the bridge is back and the timer is idle, then reopen the editor for a fresh reading.
+
 1. Disconnect other timer apps. Open **Program on the timer** and choose **Read stored program** once. Allow up to 55 seconds.
 2. Garden requests status once. If idle, it reads the program twice. Busy, unsupported or conflicting replies cannot confirm a pattern.
 3. Compare the [recognized fields](PROGRAM.md#what-the-reader-recognizes) with Galcon BT. The stored delay cannot establish the next actual watering date. Close the section to clear the snapshot.

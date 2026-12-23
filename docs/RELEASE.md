@@ -15,6 +15,10 @@ This source preview targets one Galcon GL7001A per Linux bridge. The package is 
 
 For supported software ranges, see the [package engines](../package.json). A compatible dashboard can impose additional requirements. Use the [Linux setup guide](INSTALL.md) for the radio and account checks.
 
+### Program reads during an update
+
+Local socket tests replaced the reader or Bluetooth worker file during a lock check. The reader stopped before sending a ready request, left an unread reply on the socket and discarded a reply already received. These checks cover file replacement within one installation. Separate installations can hold different locks.
+
 ## Apple Home availability
 
 **No Response remains an open issue.** A timer can report idle to the bridge while a paired client still shows a warning. Conversely, Home can show a cached **Off** while the bridge reconnects. Opening details can result in another read.

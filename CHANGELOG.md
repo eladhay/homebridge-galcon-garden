@@ -6,6 +6,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- The [program reader](docs/CONFIG.md#read-the-stored-program) rechecks both files after testing the bridge lock. If an update replaces either file during the check, the reader stops and discards the result.
 - Clear the [stored rain comparison](docs/CONFIG.md#compare-a-forecast-with-the-stored-program) if the forecast will expire before the first start. This also clears the proposed pause without changing the saved program.
 - A HomeKit irrigation valve with status-only setup and separately enabled timed manual watering.
 - A local Bluetooth access check, a separate Python check for optional BlueZ discovery and confirmation of idle before linking.
