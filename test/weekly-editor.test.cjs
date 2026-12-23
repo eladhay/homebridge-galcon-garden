@@ -678,7 +678,7 @@ test('an older settings page without the server checker still supports an unlink
 })
 
 test('cached pages without the optional Python check retain direct setup and never assume BlueZ is available',async()=>{
-  for(const missing of ['bluez-check','bluez-help','check-bluez']){
+  for(const missing of ['bluez-check','bluez-help','check-bluez','scanner-help']){
     const {field,state}=await open({blocks:[],missing})
     const run=field('check-host')
     a.equal(field('check-bluez').onclick,undefined)

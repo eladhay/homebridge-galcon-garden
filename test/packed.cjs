@@ -18,6 +18,7 @@ async function check(tmp) {
   const {HomebridgeAPI} = await import(pathToFileURL(
     ['dist/api.js','lib/api.js'].map(k=>join(hb,k)).find(existsSync)))
   assert.equal(manifest.name,'homebridge-galcon-garden')
+  assert.equal(manifest.displayName,'Galcon Garden')
   const npm = (...args) => execFileSync('npm', [...args, '--offline', '--no-audit',
     '--no-fund','--ignore-scripts','--no-update-notifier'], {
     cwd:tmp, timeout:30000, encoding:'utf8',
@@ -70,7 +71,11 @@ async function check(tmp) {
   assert.equal(schema.singular,true)
   // Catch packaging regressions even when the source guide still looks right.
   const installed=file=>readFileSync(join(dest,file),'utf8')
-  const listing=JSON.parse(installed('package.json')).description
+  const installedManifest=JSON.parse(installed('package.json'))
+  assert.equal(installedManifest.displayName,manifest.displayName)
+  assert.equal(installedManifest.private,true)
+  for(const tag of ['homebridge-plugin','supports-hap'])assert.ok(installedManifest.keywords.includes(tag))
+  const listing=installedManifest.description
   const panel=installed('homebridge-ui/public/index.html').split('<fieldset')[0]
   for(const notice of [listing,schema.headerDisplay,panel,installed('README.md').split('## Plugin Config')[0],
     installed('docs/INSTALL.md').split('## 1.')[0],installed('docs/CONFIG.md').split('## Practice offline')[0]]){

@@ -1,5 +1,6 @@
 {
   "name": "homebridge-galcon-garden",
+  "displayName": "Galcon Garden",
   "version": "0.3.0-preview.5",
   "description": "Requires Bluetooth LE on a Linux Homebridge server or compatible HOOBS box in range of one Galcon GL7001A irrigation timer. Source preview. Manual control is optional. Schedule comparisons are read-only.",
   "private": true,

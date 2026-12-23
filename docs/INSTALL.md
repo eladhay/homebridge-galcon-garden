@@ -106,7 +106,22 @@ The helper checks local access before showing the search prompt. If it reports t
 
 Use this route only for a **new** link after `selection-needed`. A working status socket can coexist with restricted discovery. Keep any existing link intact.
 
-In the full editor, choose **Check Python support**. For a terminal check, run the following as the ordinary account that will search. The command uses system Python with its installed packages, just like the BlueZ search. It loads the libraries without contacting the bus or starting discovery.
+In the full editor choose **Check BlueZ support**. For the same check from a terminal, use the ordinary account that will search.
+
+~~~sh
+/usr/bin/python3 -IB setup/bluez_select.py --check-discovery-support
+~~~
+
+The command checks the Python libraries first. If they load, it asks the local system bus whether BlueZ is registered. It never starts BlueZ, starts a scan or contacts a timer.
+
+- `bluez-registered` means both prerequisites are present. Only a separate search can check discovery permission and range.
+- `bluez-absent` means the libraries loaded and BlueZ is currently unregistered. It may still be installed.
+- `bindings-unavailable` means Python could not load the libraries. Registration was not checked.
+- An error or no result leaves support unknown. Keep any existing link and repeat **Check this server** when ready.
+
+If a prerequisite is missing, use [a second Linux scanner](#use-a-second-linux-scanner) or ask the host administrator to check the missing component. Keep Homebridge unprivileged.
+
+For a separate import check, this command loads the libraries without contacting the bus or starting discovery.
 
 ~~~sh
 /usr/bin/python3 -IB setup/bluez_select.py --check-bindings

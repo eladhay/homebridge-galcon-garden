@@ -35,7 +35,7 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     'import calendar_reader, schedule_evidence, find_timer, check_host, transport',
     'modules=(weekly,editor_weekly,read_status,calendar_reader,schedule_evidence,find_timer,check_host,transport)',
     'assert all(root in pathlib.Path(m.__file__).resolve().parents for m in modules)',
-    'if sys.argv[3]=="--check-bindings":',
+    'if sys.argv[3]=="--check-discovery-support":',
     '    assert not sys.stdin.buffer.read()',
     '    import bluez_select',
     '    assert pathlib.Path(bluez_select.__file__).resolve()==root/"setup"/"bluez_select.py"',
@@ -44,8 +44,13 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     '    check_host._editor_identity=lambda:(1000,1000)',
     '    sys.modules["gi"]=types.ModuleType("gi")',
     '    sys.modules["gi.repository"]=None',
-    '    if sys.argv[4]=="ready":',
-    '        sys.modules["gi.repository"]=types.SimpleNamespace(Gio=object(),GLib=object())',
+    '    if sys.argv[4]!="missing":',
+    '        gio,glib=object(),object()',
+    '        sys.modules["gi.repository"]=types.SimpleNamespace(Gio=gio,GLib=glib)',
+    '    def registration(identity,g,l):',
+    '        assert identity==(1000,1000) and g is gio and l is glib and sys.argv[4] in ("ready","absent")',
+    '        return sys.argv[4]=="ready"',
+    '    bluez_select._bluez_registered=registration',
     '    bluez_select.main()',
     '    raise SystemExit(0)',
     'if sys.argv[3]=="--editor-access":',
@@ -138,7 +143,7 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
   // Only the simulated timer selects a pattern. A busy reader never sees it.
   const storedPrograms=['weekly','cyclic','weekly']
   let launches=0,hostChecks=0
-  const imports=['missing','ready']
+  const imports=['missing','absent','ready']
   const start=(cmd,args,options)=>{
     launches++
     assert.equal(cmd,'/usr/bin/python3')
@@ -148,7 +153,7 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
       const reply=hostChecks++?'selection':'multiple'
       return spawn(process.env.PYTHON,['-ISB','-c',harness,root,join(__dirname,'..','diagnostics'),flag,reply],options)
     }
-    if(flag==='--check-bindings'){
+    if(flag==='--check-discovery-support'){
       // Verify the installed launch contract but never load the machine's
       // optional modules. The harness runs without site and supplies its own.
       assert.deepEqual(args,['-IB',join(root,'setup/bluez_select.py'),flag])
@@ -263,7 +268,7 @@ async function visit(tmp,dest,settings,missing,manual=false){
       const local=await request(9,'/check-host',{})
       assert.equal(local.success,true)
       assert.deepEqual(local.data,{state:'host',result:'one-adapter-needed'})
-      const bindings={confirm:'check-bluez'}
+      const bindings={confirm:'check-bluez-service'}
       const denied=async(id,body)=>{
         assert.deepEqual((await request(id,'/check-bluez',body)).data,{state:'configuration'})
       }
@@ -274,7 +279,7 @@ async function visit(tmp,dest,settings,missing,manual=false){
       await optional(64)
       await denied(65,{...bindings,...peer})
       await denied(66,bindings)
-      for(const [id,result] of [[67,'bindings-unavailable'],[70,'bindings-ready']]){
+      for(const [id,result] of [[67,'bindings-unavailable'],[70,'bluez-absent'],[73,'bluez-registered']]){
         await optional(id)
         const reply=await request(id+1,'/check-bluez',bindings)
         assert.equal(reply.success,true)
@@ -431,7 +436,7 @@ async function visit(tmp,dest,settings,missing,manual=false){
       'Incoming Request: /confirm-program\n')
     if(!failed && missing)assert.equal(logs,'Incoming Request: /check-host\n'.repeat(2)+
       'Incoming Request: /check-bluez\n'+
-      ('Incoming Request: /check-host\n'+'Incoming Request: /check-bluez\n'.repeat(2)).repeat(3)+
+      ('Incoming Request: /check-host\n'+'Incoming Request: /check-bluez\n'.repeat(2)).repeat(4)+
       'Incoming Request: /link-timer\nIncoming Request: /confirm-link\n'+
       'Incoming Request: /time-idle\nIncoming Request: /countdown\nIncoming Request: /program-status\n'+
       'Incoming Request: /confirm-program\nIncoming Request: /weekly\n')

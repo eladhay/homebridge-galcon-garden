@@ -1,11 +1,11 @@
 """Synthetic BlueZ events. Nothing opens a real bus or a radio."""
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from types import SimpleNamespace
 import sys
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import Mock, call, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'setup'))
 import bluez_select as b
@@ -84,6 +84,133 @@ class SlowStart(Fake):
         self.now += min(remaining, 1)
         if self.now == 13 and self.events:
             self.callback(*self.events.pop(0))
+
+
+class Registration(unittest.TestCase):
+    """Only the synthetic bus daemon can answer these editor probes."""
+    flag = '--check-discovery-support'
+    identity = (1000, 1000)
+
+    def probe(self, *, args=(flag,), ids=None, platform='linux', binding=None,
+              reply=(True,), signature='(b)', elapsed=.1, fault='', **flags):
+        self.gio, self.glib = Mock(), Mock()
+        self.gio.DBusConnectionFlags = SimpleNamespace(AUTHENTICATION_CLIENT=1, MESSAGE_BUS_CONNECTION=8)
+        self.gio.DBusCallFlags = SimpleNamespace(NO_AUTO_START=2)
+        self.connect = self.gio.DBusConnection.new_for_address_sync
+        self.conn = self.connect.return_value
+        self.conn.is_closed.return_value = fault == 'disconnect'
+        self.conn.close_sync.return_value = fault != 'cleanup'
+        answer = self.conn.call_sync.return_value
+        answer.unpack.return_value = reply
+        answer.get_type_string.return_value = signature
+        for name, method in [('connect', self.connect), ('setup', self.conn.set_exit_on_close),
+                             ('call', self.conn.call_sync), ('unpack', answer.unpack),
+                             ('close', self.conn.close_sync)]:
+            if fault == name:
+                method.side_effect = OSError('private')
+        self.stops = [Mock() for _ in range(3)]
+        for stop, stage in zip(self.stops, ('connecting', 'query', 'closing')):
+            stop.is_cancelled.return_value = fault == stage
+        self.gio.Cancellable.new.side_effect = self.stops
+        options = dict(isolated=1, no_site=0, dont_write_bytecode=1, optimize=0)
+        self.account = Mock(side_effect=ids or [self.identity]*4)
+        self.imports = []
+        original = __import__
+
+        def load(name, *a, **kw):
+            if name != 'gi.repository':
+                return original(name, *a, **kw)
+            self.imports.append(self.account.call_count)
+            if isinstance(binding, Exception):
+                raise binding
+            return binding or SimpleNamespace(Gio=self.gio, GLib=self.glib)
+
+        timers = [Mock() for _ in range(3)]
+        with patch.object(sys, 'platform', platform), patch.object(sys, 'argv', ['tool', *args]), \
+             patch.object(sys, 'flags', SimpleNamespace(**{**options, **flags})), \
+             patch.object(b.check_host, '_editor_identity', self.account), \
+             patch.object(b, 'discover_bus') as discovery, patch.object(b.raw, 'select_timer') as select, \
+             patch.object(b.threading, 'Timer', side_effect=timers) as watchdog, \
+             patch.object(b.time, 'monotonic', side_effect=[10, 10+elapsed]), \
+             patch('builtins.__import__', side_effect=load), \
+             redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+            try:
+                b.raw.run(b.main)
+                result = out.getvalue()
+            except SystemExit as error:
+                self.assertEqual(error.code, 1)
+                self.assertEqual(out.getvalue(), '')
+                result = None
+        discovery.assert_not_called()
+        select.assert_not_called()
+        self.assertEqual(err.getvalue(), '')
+        self.alarms = watchdog.call_args_list
+        for timer in timers[:len(self.alarms)]:
+            timer.start.assert_called_once_with()
+            timer.cancel.assert_called_once_with()
+            timer.join.assert_called_once_with()
+        return result
+
+    def test_only_typed_daemon_ownership_reply_is_published(self):
+        for value, name in [(True, 'bluez-registered'), (False, 'bluez-absent')]:
+            self.assertEqual(self.probe(reply=(value,)), name+'\n')
+            self.assertEqual(self.imports, [1])
+            self.assertEqual(self.account.call_count, 4)
+            start, query, close = self.stops
+            self.assertEqual(self.alarms, [call(2,start.cancel),call(2,query.cancel),call(1,close.cancel)])
+            self.connect.assert_called_once_with('unix:path=/run/dbus/system_bus_socket', 9, None, start)
+            self.glib.Variant.assert_called_once_with('(s)', ('org.bluez',))
+            self.glib.VariantType.new.assert_called_once_with('(b)')
+            self.assertEqual(self.conn.method_calls, [
+                call.set_exit_on_close(False),
+                call.call_sync('org.freedesktop.DBus', '/org/freedesktop/DBus', 'org.freedesktop.DBus',
+                               'NameHasOwner', self.glib.Variant.return_value,
+                               self.glib.VariantType.new.return_value, 2, 1500, query),
+                call.is_closed(), call.close_sync(close)])
+
+    def test_bindings_failure_is_distinct_from_an_unconfirmed_query(self):
+        for binding in [ImportError('private'), ValueError('private'), OSError('private'),
+                        SimpleNamespace(Gio=None, GLib=object()), SimpleNamespace(Gio=object(), GLib=None)]:
+            self.assertEqual(self.probe(binding=binding), 'bindings-unavailable\n')
+            self.assertEqual(self.imports, [1])
+            self.assertEqual(self.account.call_count, 2)
+            self.connect.assert_not_called()
+        self.assertIsNone(self.probe(binding=RuntimeError('private')))
+        self.connect.assert_not_called()
+
+    def test_registration_rejects_argument_and_account_changes(self):
+        for bad in [dict(no_site=1), dict(isolated=0), dict(optimize=1), dict(dont_write_bytecode=0),
+                    dict(platform='other'), dict(args=[self.flag, '--find']),
+                    dict(args=['--match-status', self.flag]), dict(args=[self.flag, '--check-bindings']),
+                    dict(args=[self.flag, self.flag]), dict(args=[self.flag, 'unix:path=/dev/null']),
+                    dict(args=[self.flag+'=other'])]:
+            self.assertIsNone(self.probe(**bad))
+            self.assertEqual(self.imports, [])
+            self.account.assert_not_called()
+            self.connect.assert_not_called()
+        for count in range(4):
+            self.assertIsNone(self.probe(ids=[self.identity]*count+[None if not count else (1000, 1001)]))
+            self.assertEqual(self.imports, [1] if count else [])
+            self.assertEqual(self.connect.call_count, int(count >= 2))
+            self.assertEqual(self.conn.call_sync.call_count, int(count >= 3))
+            self.assertEqual(self.conn.close_sync.call_count, int(count >= 2))
+
+    def test_malformed_reply_never_means_absent_or_registered(self):
+        for bad in [None, 1, True, (), (False, True), [True], (1,), (0,), ('false',), (None,)]:
+            self.assertIsNone(self.probe(reply=bad))
+            self.conn.close_sync.assert_called_once()
+        self.assertIsNone(self.probe(signature='(s)'))
+        self.conn.close_sync.assert_called_once()
+
+    def test_bus_failures_timeout_or_uncertain_cleanup_never_publish(self):
+        for fault in ['connect', 'connecting', 'setup', 'call', 'query', 'unpack',
+                      'disconnect', 'close', 'cleanup', 'closing']:
+            with self.subTest(stage=fault):
+                self.assertIsNone(self.probe(fault=fault))
+                self.assertEqual(self.conn.close_sync.call_count, int(fault not in ('connect', 'disconnect')))
+        for elapsed in (-1, 7, 10):
+            self.assertIsNone(self.probe(elapsed=elapsed, reply=(False,)))
+            self.conn.close_sync.assert_called_once()
 
 
 class Bluez(unittest.TestCase):

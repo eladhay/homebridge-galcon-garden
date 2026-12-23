@@ -60,7 +60,7 @@ module.exports=async function checkUi(uiRoot, modules, name, onReopen) {
   const [plugin]=ui.installedPlugins
   assert.equal(plugin.name,name)
   assert.equal(plugin.installPath,modules)
-  assert.equal(plugin.displayName,'Homebridge Galcon Garden')
+  assert.equal(plugin.displayName,'Galcon Garden')
   const schema=await ui.getPluginConfigSchema(name)
   assert.equal(schema.customUi,true)
   assert.equal(schema.pluginAlias,'GalconGarden')

@@ -26,13 +26,13 @@ Do this once for a **new** link. Use the bridge in its final location. Confirm a
 
 Before pasting anything, choose **Check this server**. This tests local adapter and socket access for the editor account. It cannot discover the timer or measure range. If access fails, check the [result labels](INSTALL.md#local-check-only).
 
-If the editor offers **Check Python support**, Linux has restricted direct discovery. Choose it before entering a timer name. The editor uses system Python to load the libraries for the optional BlueZ route. This step does not scan or contact a timer.
+If the editor offers **Check BlueZ support**, choose it before entering a timer name. Linux has restricted direct discovery. This extra check loads the Python libraries and, if available, asks the local system bus whether the Bluetooth service is registered. It never starts a service, scans or contacts a timer.
 
-- **The libraries loaded.** Confirm with the host administrator that BlueZ is running and the editor may use it. Only the separate timer search can test range.
-- **System Python could not load the required libraries.** Stop local discovery and keep any existing link. Ask the host administrator to check [PyGObject (`gi`), Gio and GLib](INSTALL.md#optional-bluez-discovery). Once fixed, choose **Check this server** again.
-- **Python support could not be confirmed.** The result is inconclusive. Keep any existing link and choose **Check this server** again when ready. A timeout alone tells you nothing about installed libraries.
+- **BlueZ is registered and the libraries loaded.** Continue to [Link in Plugin Config](#link-in-plugin-config). Only a separate search can test discovery permission and range.
+- **The service is unregistered or the libraries are unavailable.** Keep existing links. For a new link open **Use a second Linux scanner** in the editor or ask the host administrator to check [BlueZ and its Python bindings](INSTALL.md#optional-bluez-discovery). After a fix choose **Check this server** again.
+- **BlueZ support could not be confirmed.** Leave the link unchanged. Try **Check this server** again when ready. A timeout does not tell you which prerequisite is missing.
 
-Guided terminal setup on the same ordinary account needs the same discovery access. If direct discovery is unavailable, both methods require working Python bindings and a running BlueZ service. Keep the editor unprivileged.
+Guided terminal setup on the same account also requires discovery access. An existing link may still work. Keep the editor unprivileged. If using [a second Linux scanner](INSTALL.md#use-a-second-linux-scanner), enter the scanner line only in the bridge terminal. Paste only the final private status result into the editor.
 
 ![Sample setup after a local Bluetooth check, with an empty name field and manual access unavailable](images/link-timer.png)
 

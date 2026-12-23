@@ -172,7 +172,7 @@ const hostCodes=['platform','account','inspect-unavailable','one-adapter-needed'
 function validateHost(bytes) {
   return hostCodes.find(code=>bytes.equals(Buffer.from(code+'\n'))) ?? null
 }
-const bindingCodes=['bindings-ready','bindings-unavailable']
+const bindingCodes=['bluez-registered','bluez-absent','bindings-unavailable']
 function validateBindings(bytes) {
   return bindingCodes.find(code=>bytes.equals(Buffer.from(code+'\n'))) ?? null
 }
@@ -188,7 +188,7 @@ const commands=new Map([
   ['time-idle',[helper,'--time-idle',bytes=>bytes.equals(Buffer.from('Garden idle verified\n'))?true:null,'idle-only']],
   ['countdown',[helper,'--countdown',validateCountdown,'countdown-only']],
   ['check-host',[join(__dirname,'..','setup','check_host.py'),'--editor-access',validateHost]],
-  ['check-bluez',[join(__dirname,'..','setup','bluez_select.py'),'--check-bindings',validateBindings]]
+  ['check-bluez',[join(__dirname,'..','setup','bluez_select.py'),'--check-discovery-support',validateBindings]]
 ])
 function inspect(binding,signal,start=spawn,kind='weekly') {
   const bindings=kind==='check-bluez', local=kind==='check-host'||bindings
@@ -196,7 +196,7 @@ function inspect(binding,signal,start=spawn,kind='weekly') {
   if(!commands.has(kind) || (local ? binding!==undefined : !binding))return Promise.resolve(null)
   const [script,flag,decode]=commands.get(kind)
   return new Promise(resolve=>{
-    // Only the explicit bindings check needs the system Python site here.
+    // Only the explicit BlueZ support check needs the system Python site here.
     const child=start(...pythonSpec([bindings?'-IB':'-ISB',script,flag]),{
       cwd:'/', env:{PATH:'/usr/bin:/bin', LC_ALL:'C'},shell:false,
       stdio:['pipe','pipe','pipe']
@@ -370,7 +370,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
           Object.getPrototypeOf(request)===Object.prototype && Reflect.ownKeys(request).length===(bindings?1:0))
         if(bindings){
           const confirm=Object.getOwnPropertyDescriptor(request,'confirm')
-          requireMatch(confirm?.enumerable && confirm.value==='check-bluez' && freshSelection(ticket))
+          requireMatch(confirm?.enumerable && confirm.value==='check-bluez-service' && freshSelection(ticket))
         }
       }
       else {

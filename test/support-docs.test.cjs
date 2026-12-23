@@ -54,7 +54,7 @@ test('basic form labels and values match a simulated status-only enrollment',asy
   }
 })
 
-test('the optional Python check precedes entering a name and stays out of the practice editor',()=>{
+test('the optional BlueZ check precedes entering a name and stays out of the practice editor',()=>{
   const config=text('docs/CONFIG.md'), template=text('demo/editor.html')
   const guideSection=guide.split('### Optional BlueZ discovery\n')[1].split('\n### ')[0]
   const check='/usr/bin/python3 -IB setup/bluez_select.py --check-bindings'
@@ -62,27 +62,32 @@ test('the optional Python check precedes entering a name and stays out of the pr
   assert.ok(guideSection.indexOf(check)<guideSection.indexOf('setup/bluez_select.py --find'))
   assert.match(guideSection,/bindings-ready.*Gio and GLib/)
   assert.match(guideSection,/bindings-unavailable.*stop new setup/)
-  assert.match(config,/Check Python support.*before entering a timer name/)
+  assert.match(config,/Check BlueZ support.*before entering a timer name/)
   assert.ok(template.indexOf('id="gg-check-host"')<template.indexOf('id="gg-check-bluez"'))
   for(const page of [template,text('homebridge-ui/public/index.html')]){
     assert.match(page,/<div id="gg-bluez-check" hidden>/)
-    assert.match(page,/id="gg-check-bluez" disabled[\s\S]*Check Python support/)
+    assert.match(page,/id="gg-check-bluez" disabled[\s\S]*Check BlueZ support/)
+    assert.match(page,/<details id="gg-scanner-help" hidden>/)
     assert.ok(page.indexOf('id="gg-check-bluez"')<page.indexOf('id="gg-identifier"'))
   }
-  assert.doesNotMatch(text('demo/Galcon-Plugin-Config.html'),/id="gg-(?:check-bluez|bluez-check|identifier)"/)
+  assert.doesNotMatch(text('demo/Galcon-Plugin-Config.html'),/id="gg-(?:check-bluez|bluez-check|scanner-help|identifier)"/)
 })
 
 test('the optional BlueZ check asks only the existing local bus about registration',()=>{
   const section=guide.split('### Optional BlueZ discovery\n')[1].split('\n### ')[0]
   const address=text('setup/bluez_select.py').match(/^BUS = '(unix:path=\/[^']+)'$/m)[1]
   const commands=Array.from(section.matchAll(/~~~sh\n([\s\S]*?)\n~~~/g),m=>m[1])
-  assert.equal(commands.length,3)
-  assert.ok(commands[0].endsWith(' --check-bindings'))
-  assert.equal(commands[1].replace(/\\\n/g,' ').replace(/\s+/g,' '),
+  assert.equal(commands.length,4)
+  assert.equal(commands[0],'/usr/bin/python3 -IB setup/bluez_select.py --check-discovery-support')
+  assert.match(section,/bluez-registered.*permission and range/)
+  assert.match(section,/bluez-absent.*unregistered/)
+  assert.match(section,/bindings-unavailable.*Registration was not checked/)
+  assert.ok(commands[1].endsWith(' --check-bindings'))
+  assert.equal(commands[2].replace(/\\\n/g,' ').replace(/\s+/g,' '),
     '[ -S '+address.slice('unix:path='.length)+' ] && /usr/bin/busctl --address='+address+
     ' --auto-start=no --allow-interactive-authorization=no --no-pager --timeout=2s'+
     ' call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus NameHasOwner s org.bluez')
-  assert.ok(commands[2].endsWith(' --find'))
+  assert.ok(commands[3].endsWith(' --find'))
   assert.match(section,/`b true`.*permission/)
   assert.match(section,/`b false`.*installed/)
 })

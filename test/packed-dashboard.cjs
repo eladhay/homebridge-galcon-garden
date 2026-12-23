@@ -96,11 +96,11 @@ function channel(name,state){
         assert.match(requestId,/^[1-9]\d*-[a-z0-9]+$/)
         if(packet[1]?.path==='/check-host'||packet[1]?.path==='/check-bluez'){
           const {path}=packet[1], local=path==='/check-host'
-          const body=local?{}:{confirm:'check-bluez'}
+          const body=local?{}:{confirm:'check-bluez-service'}
           assert.deepEqual(packet,['request',{action:'request',path,body,requestId}])
           const result=state.nextCheck
           state.nextCheck=undefined
-          assert.ok((local?['selection-needed','check-discovery']:['bindings-ready','bindings-unavailable']).includes(result),
+          assert.ok((local?['selection-needed','check-discovery']:['bluez-registered','bluez-absent','bindings-unavailable']).includes(result),
             'Each local check needs its own click')
           state.checks.push(path)
           const data={state:local?'host':'bluez',result}
@@ -650,10 +650,10 @@ async function walkthrough(page,state,store,onReopen,downloads){
   state.missing=false
   await open()
   assert.deepEqual(state.checks,[])
-  // No name or discovery until the optional imports are checked. A failed
+  // No name or discovery until the optional libraries and service are checked. A failed
   // attempt consumes this host result, even if the same editor stays open.
   const support=field('gg-check-bluez'), report=field('gg-host-report')
-  for(const result of ['bindings-unavailable','bindings-ready']){
+  for(const result of ['bindings-unavailable','bluez-absent','bluez-registered']){
     assert.ok(await field('gg-bluez-check').isHidden())
     state.nextCheck='selection-needed'
     await field('gg-check-host').click()
@@ -665,12 +665,14 @@ async function walkthrough(page,state,store,onReopen,downloads){
     await support.click()
     await field('gg-bluez-check').waitFor({state:'hidden'})
     assert.equal(state.nextCheck,undefined)
-    if(result==='bindings-unavailable'){
-      assert.match(await report.innerText(),/Gio and GLib/)
+    if(result!=='bluez-registered'){
+      assert.match(await report.innerText(),result==='bluez-absent'?/not registered/:/Gio and GLib/)
+      assert.ok(await field('gg-scanner-help').isVisible())
       assert.match(await report.innerText(),/Check this server/)
       assert.ok(await field('gg-identify').isHidden())
       assert.ok(await field('gg-link-timer').isHidden())
     }else{
+      assert.ok(await field('gg-scanner-help').isHidden())
       assert.match(await report.innerText(),/BlueZ/)
       assert.match(await report.innerText(),/range/i)
       assert.ok(await field('gg-identifier').isVisible())
@@ -681,12 +683,12 @@ async function walkthrough(page,state,store,onReopen,downloads){
     assert.deepEqual((await readJson(configPath)).platforms,[])
     assert.deepEqual(state.probes,[])
   }
-  assert.deepEqual(state.checks,['/check-host','/check-bluez','/check-host','/check-bluez'])
+  assert.deepEqual(state.checks,['/check-host','/check-bluez','/check-host','/check-bluez','/check-host','/check-bluez'])
   state.nextCheck='check-discovery'
   await field('gg-check-host').click()
   await field('gg-host-report').filter({hasText:/passed the local check.*range/i}).waitFor()
   assert.equal(state.nextCheck,undefined)
-  assert.equal(state.checks.length,5)
+  assert.equal(state.checks.length,7)
   assert.ok(await field('gg-bluez-check').isHidden())
   assert.ok(await save.isDisabled() && await field('gg-apply').isDisabled())
   assert.equal(await field('gg-result').inputValue(),'')
@@ -816,7 +818,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   await field('gg-check-host').click()
   await field('gg-identifier').waitFor()
   assert.equal(state.nextCheck,undefined)
-  assert.deepEqual(state.checks,['/check-host','/check-bluez','/check-host','/check-bluez','/check-host','/check-host'])
+  assert.deepEqual(state.checks,['/check-host','/check-bluez','/check-host','/check-bluez','/check-host','/check-bluez','/check-host','/check-host'])
   assert.ok(await field('gg-bluez-check').isHidden())
   const timerName='GL7001A--'+'C'.repeat(7),linkId='6e'.repeat(16)
   await field('gg-identifier').fill(timerName)

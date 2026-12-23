@@ -33,7 +33,7 @@ function expectReview(result) {
 const interval=days=>'Garden Cyclic estimate | '+days+' days\n'
 const hostCodes=['platform','inspect-unavailable','one-adapter-needed','radio-unavailable',
   'worker-unavailable','selection-needed','check-discovery','account']
-const bindingsRequest=Object.freeze({confirm:'check-bluez'})
+const bindingsRequest=Object.freeze({confirm:'check-bluez-service'})
 
 const samples={'time-idle':true,'cycle-days':3,weekly:estimate,countdown:manual,
   'weekly-status':estimate,'cycle-days-status':3,'program-status':estimate}
@@ -602,9 +602,9 @@ test('the local action caps its deadline at nine seconds even when the timer bud
   elapsed=9000
   a.deepEqual(await handler.checkHost({}),{state:'unavailable'})
 })
-test('the optional import needs one selection result in this child and exact consent',async()=>{
+test('the optional service check needs one selection result in this child and exact consent',async()=>{
   const calls=[]
-  let host,reply='bindings-ready',allowed=true
+  let host,reply='bluez-registered',allowed=true
   const make=()=>reader(undefined,{allowed:()=>allowed,probe:(binding,_,kind)=>{
     calls.push([binding,kind])
     return kind==='check-host'?host:reply
@@ -618,23 +618,24 @@ test('the optional import needs one selection result in this child and exact con
   }
   a.deepEqual(calls,hostCodes.map(()=>[undefined,'check-host']))
   host='selection-needed'
-  for(const body of [null,undefined,{},true,[],peer,{...bindingsRequest,...peer},{confirm:'check-host'},
+  for(const body of [null,undefined,{},true,[],peer,{...bindingsRequest,...peer},{confirm:'check-host'},{confirm:'check-bluez'},
     Object.create(bindingsRequest),{...bindingsRequest,[Symbol()]:true},
-    Object.defineProperty({},'confirm',{value:'check-bluez'})]){
+    Object.defineProperty({},'confirm',{value:'check-bluez-service'})]){
     await handler.checkHost({})
     a.deepEqual(await handler.checkBluez(body),denied)
     a.deepEqual(await check(),denied)
   }
   let accessed=false
   await handler.checkHost({})
-  a.deepEqual(await handler.checkBluez({get confirm(){accessed=true;return 'check-bluez'}}),denied)
+  a.deepEqual(await handler.checkBluez({get confirm(){accessed=true;return 'check-bluez-service'}}),denied)
   a.equal(accessed,false)
   a.ok(calls.every(([,kind])=>kind==='check-host'))
-  for(reply of ['bindings-ready','bindings-unavailable','check-discovery','selection-needed',null,'private']){
+  const permitted=['bluez-registered','bluez-absent','bindings-unavailable']
+  for(reply of [...permitted,'bindings-ready','check-discovery','selection-needed',null,'private']){
     calls.length=0
     await handler.checkHost({})
     a.deepEqual(await make().checkBluez(bindingsRequest),denied)
-    a.deepEqual(await check(),reply?.startsWith('bindings-')?{state:'bluez',result:reply}:{state:'unavailable'})
+    a.deepEqual(await check(),permitted.includes(reply)?{state:'bluez',result:reply}:{state:'unavailable'})
     a.deepEqual(await check(),denied)
     a.deepEqual(calls,[[undefined,'check-host'],[undefined,'check-bluez']])
   }
@@ -664,7 +665,7 @@ test('an older local check cannot grant or complete a bindings check after anoth
   await handler.checkHost({})
   const current=check()
   a.deepEqual(await handler.checkHost({}),{state:'busy'})
-  release('bindings-ready')
+  release('bluez-registered')
   a.deepEqual(await current,{state:'unavailable'})
   a.deepEqual(await check(),{state:'configuration'})
 })
@@ -676,7 +677,7 @@ test('both clocks bound the selection and the separate nine-second import',async
     if(kind==='check-host')return 'selection-needed'
     imports++
     tick+=delay
-    return 'bindings-ready'
+    return 'bluez-registered'
   }})
   for(const [ms,elapsed] of [[-1,0],[0,-1],[300000,0],[0,300000]]){
     await handler.checkHost({})
@@ -690,7 +691,7 @@ test('both clocks bound the selection and the separate nine-second import',async
     tick+=gap
     delay=time
     a.deepEqual(await handler.checkBluez(bindingsRequest),expected?
-      {state:'bluez',result:'bindings-ready'}:{state:'unavailable'})
+      {state:'bluez',result:'bluez-registered'}:{state:'unavailable'})
   }
   a.equal(imports,3)
 })
@@ -949,7 +950,7 @@ test('a cancelled or expired import stays busy until the helper closes and never
     const host=()=>handler.checkHost({})
     a.deepEqual(await host(),{state:'host',result:'selection-needed'})
     const result=handler.checkBluez(bindingsRequest)
-    child.stdout.write('bindings-ready\n')
+    child.stdout.write('bluez-registered\n')
     if(close)handler.close()
     a.deepEqual(await result,{state:'unavailable'})
     a.deepEqual(kills,['SIGKILL'])
@@ -980,7 +981,7 @@ test('the modal can close before a pending probe rejects without leaking its err
 function stub(reply,{code=0,signal=null,diagnostic=false,disconnect=false,kind='weekly'}={}){
   const controller=new AbortController()
   const bluez=kind==='check-bluez',host=kind==='check-host'||bluez
-  const flags={weekly:'--estimate','check-host':'--editor-access','check-bluez':'--check-bindings','cycle-days':'--cycle-days',
+  const flags={weekly:'--estimate','check-host':'--editor-access','check-bluez':'--check-discovery-support','cycle-days':'--cycle-days',
     'weekly-status':'--weekly-status','cycle-days-status':'--cycle-days-status','program-status':'--program-status',
     'time-idle':'--time-idle',countdown:'--countdown'}
   let killed=0
@@ -1006,14 +1007,14 @@ function stub(reply,{code=0,signal=null,diagnostic=false,disconnect=false,kind='
 }
 test('the isolated bindings pipe receives no identifier and accepts only exact, quiet replies',async()=>{
   const kind='check-bluez'
-  for(const code of ['bindings-ready','bindings-unavailable']){
+  for(const code of ['bluez-registered','bluez-absent','bindings-unavailable']){
     a.deepEqual(await stub([code,'\n'],{kind}),{result:code,killed:0})
     a.equal((await stub([code+'\n'],{kind:'check-host'})).result,null)
     for(const options of [{code:1},{signal:'SIGTERM'},{diagnostic:true},{disconnect:true}]){
       a.equal((await stub([code+'\n'],{kind,...options})).result,null)
     }
   }
-  for(const line of ['bindings-ready','bindings-ready\r\n','bindings-ready\nprivate\n','x'.repeat(129),
+  for(const line of ['bluez-registered','bluez-registered\r\n','bluez-registered\nprivate\n','bindings-ready\n','bluez-absent\nextra\n','x'.repeat(129),
     ...hostCodes.map(code=>code+'\n'),...Object.values(lines)]){
     a.equal((await stub([line],{kind})).result,null)
   }

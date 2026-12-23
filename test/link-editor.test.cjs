@@ -15,8 +15,9 @@ function type(field,text,trusted=true){
   target.oninput(event)
   field('fields').oninput(event)
 }
-const checkHost=['/check-host',{}],checkBluez=['/check-bluez',{confirm:'check-bluez'}]
-const ready={state:'bluez',result:'bindings-ready'}
+const checkHost=['/check-host',{}],checkBluez=['/check-bluez',{confirm:'check-bluez-service'}]
+const ready={state:'bluez',result:'bluez-registered'}
+const noService={state:'bluez',result:'bluez-absent'}
 const failedImport={state:'bluez',result:'bindings-unavailable'}
 async function selection(options={}){
   const ui=await open({blocks:[],...options})
@@ -99,15 +100,16 @@ test('optional BlueZ needs one trusted local check before entering a name or sea
   }
 })
 
-test('only a confirmed Python import failure gives library advice and never reveals host output',async()=>{
+test('only an explicit missing library or service offers a second scanner and never reveals host output',async()=>{
   let reads=0
-  const getter={state:'bluez',get result(){reads++;return 'bindings-ready'}}
+  const getter={state:'bluez',get result(){reads++;return 'bluez-registered'}}
   const failedGetter={state:'bluez',get result(){reads++;return 'bindings-unavailable'}}
-  for(const reply of [failedImport,null,{state:'busy'},
+  for(const reply of [failedImport,noService,null,{state:'busy'},{state:'bluez',result:'bindings-ready'},
+    {...noService,extra:name},{...noService,state:'host'},{...noService,result:[noService.result]},
     {state:'configuration'},{state:'unsupported'},{state:'expired'},{state:'unavailable'},new Error(name),
     {...failedImport,extra:name},{...failedImport,state:'host'},{...failedImport,result:[failedImport.result]},
     failedGetter,Object.defineProperty({...failedImport},'hidden',{value:name}),
-    {state:'host',result:'bindings-ready'},{...ready,result:[ready.result]},getter,
+    {state:'host',result:'bluez-registered'},{...ready,result:[ready.result]},getter,
     {...ready,extra:name},{...ready,[Symbol()]:name},Object.defineProperty({...ready},'hidden',{value:name})]){
     const {field,state,check,find,box}=await selection()
     const before=state.reads
@@ -118,11 +120,15 @@ test('only a confirmed Python import failure gives library advice and never reve
       a.equal(state.reads,before+2)
       a.match(message,/could not load.*PyGObject \(gi\), Gio and GLib/)
       a.match(message,/Optional BlueZ discovery/)
-      a.match(message,/use a second Linux scanner/)
+    }else if(reply===noService){
+      a.equal(state.reads,before+2)
+      a.match(message,/BlueZ service is not registered/)
+      a.doesNotMatch(message,/could not load|PyGObject/)
     }else{
       a.match(message,/could not be confirmed/)
       a.doesNotMatch(message,/could not load|PyGObject|Gio|GLib|second Linux scanner/)
     }
+    a.equal(field('scanner-help').hidden,reply!==noService&&reply!==failedImport)
     a.match(message,/Keep existing links/)
     a.match(message,/Check this server/)
     a.ok(!message.includes(name))
@@ -131,8 +137,10 @@ test('only a confirmed Python import failure gives library advice and never reve
     await find.onclick(click)
     a.deepEqual(state.calls,[checkHost,checkBluez])
     a.ok(!state.canSave&&!state.writes&&!field('paste').hidden)
+    field('scanner-help').open=true
     field('result').value=JSON.stringify(config)
     field('fields').oninput({type:'input',target:field('result')})
+    a.ok(field('scanner-help').hidden&&!field('scanner-help').open)
     a.ok(field('enabled').checked&&!field('apply').disabled&&!field('control').checked)
   }
   a.equal(reads,0)
@@ -140,18 +148,20 @@ test('only a confirmed Python import failure gives library advice and never reve
 
 test('recheck this server replaces a failed or successful optional check and clears any entered name',async()=>{
   const {field,check,state,find}=await selection()
-  for(const result of ['bindings-unavailable','bindings-ready']){
+  for(const result of ['bindings-unavailable','bluez-absent','bluez-registered']){
     state.answer=()=>({state:'bluez',result})
     await check.onclick(click)
-    if(result==='bindings-ready'){
+    if(result==='bluez-registered'){
       type(field,name)
       a.ok(!find.disabled)
     }
+    a.equal(field('scanner-help').hidden,result==='bluez-registered')
     state.answer=()=>({state:'host',result:'selection-needed'})
     await field('check-host').onclick()
+    a.ok(field('scanner-help').hidden)
     a.ok(!check.disabled&&find.disabled&&field('identify').hidden&&!field('identifier').value)
   }
-  a.deepEqual(state.calls,[checkHost,checkBluez,checkHost,checkBluez,checkHost])
+  a.deepEqual(state.calls,[checkHost,checkBluez,checkHost,checkBluez,checkHost,checkBluez,checkHost])
   state.answer=()=>({state:'host',result:'check-discovery'})
   await field('check-host').onclick()
   a.ok(check.disabled&&!field('identify').hidden&&field('bluez-check').hidden)
@@ -182,7 +192,7 @@ test('an expired or discarded optional check cannot send or make a timer searcha
   }
 })
 
-test('Python support cannot be confirmed beyond the original five minutes, including after sleep',async()=>{
+test('BlueZ support cannot be confirmed beyond the original five minutes, including after sleep',async()=>{
   for(const sleep of [false,true]){
     const {state,field,advance,check}=await selection()
     await advance(299999,sleep)
@@ -200,7 +210,7 @@ test('Python support cannot be confirmed beyond the original five minutes, inclu
 })
 
 test('replacing a support or link field invalidates a pending Python check',async()=>{
-  for(const id of ['check-bluez','bluez-check','bluez-help','identifier','identify','link-timer','result','host-report']){
+  for(const id of ['check-bluez','bluez-check','bluez-help','scanner-help','identifier','identify','link-timer','result','host-report']){
     const {field,check,document,state}=await selection()
     const gate=deferred()
     state.answer=()=>gate.promise
@@ -217,7 +227,7 @@ test('replacing a support or link field invalidates a pending Python check',asyn
 })
 
 test('a stale, racing or timed out BlueZ response cannot enable discovery or consume another check',async()=>{
-  for(const reply of [ready,failedImport])for(const cause of ['sleep','timeout','edit','paste','remount','host','config','method','name','hide','closed','retry']){
+  for(const reply of [ready,failedImport,noService])for(const cause of ['sleep','timeout','edit','paste','remount','host','config','method','name','hide','closed','retry']){
     const events={}
     const {field,state,check,find,advance,host,window,document}=await selection({pageEvents:events})
     const gate=deferred()
@@ -247,9 +257,10 @@ test('a stale, racing or timed out BlueZ response cannot enable discovery or con
     gate.resolve(reply)
     await inFlight
     a.ok(field('identify').hidden&&find.disabled&&!state.canSave&&!state.writes,cause)
+    a.ok(field('scanner-help').hidden,cause)
     a.equal(check.disabled,cause!=='retry',cause)
     a.equal(state.calls.length,cause==='retry'?3:2)
-    a.doesNotMatch(field('host-report').textContent,/can load|support is ready|could not load|PyGObject/i)
+    a.doesNotMatch(field('host-report').textContent,/can load|service is|support is ready|could not load|PyGObject/i)
   }
 })
 

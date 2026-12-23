@@ -175,7 +175,7 @@
   function describeHost(reply){
     const messages={
       'check-discovery':'Bluetooth LE is on. The editor passed the local check. To test range, link your timer from the server’s final location.',
-      'selection-needed':'Bluetooth LE is on. Direct discovery is unavailable to the editor. See Optional BlueZ discovery in the setup guide. Range is still unknown.',
+      'selection-needed':'Bluetooth LE is on. Direct discovery is unavailable to the editor. Check BlueZ support next. Range is still unknown.',
       'one-adapter-needed':'This preview needs exactly one adapter at hci0. Check the Linux guest or container as well.',
       'radio-unavailable':'Bluetooth LE is off or unsupported. Check power and LE support on the server.',
       'worker-unavailable':'The editor could not open the Bluetooth socket. Check access for the service account.',
@@ -323,13 +323,16 @@
     const named=()=>identified!==''&&identified===identifier.value&&/^GL7001A--[A-F0-9]{7}$/i.test(identified)
     const clearName=()=>{if(offerLink)identifier.value=identified=''}
     const bluez=$('bluez-check'),support=$('check-bluez'),help=$('bluez-help'),paste=$('result')
-    const offerBluez=offerLink&&bluez&&support&&help
+    // Older pages described an import-only check. Only the updated form
+    // offers the separate, explicit check of local service registration.
+    const scanner=$('scanner-help')
+    const offerBluez=offerLink&&bluez&&support&&help&&scanner
     const bluezHere=()=>offerBluez&&linkHere()&&canCheck()&&!box.hidden&&!document.hidden&&
-      bluez===$('bluez-check')&&support===$('check-bluez')&&help===$('bluez-help')&&paste===$('result')&&
+      bluez===$('bluez-check')&&support===$('check-bluez')&&help===$('bluez-help')&&paste===$('result')&&scanner===$('scanner-help')&&
       !identifier.value&&!help.hidden&&!support.hidden
     const retry='Choose Check this server again to retry.'
-    const unavailable='Python support could not be confirmed. Keep existing links. '+retry
-    let bluezOffer,bluezExpiry,hostVisit=0
+    const unavailable='BlueZ support could not be confirmed. Keep existing links. '+retry
+    let bluezOffer,bluezExpiry,hostVisit=0,showScanner=false
     function clearBluez(message=''){
       if(!offerBluez)return
       clearTimeout(bluezExpiry)
@@ -353,8 +356,8 @@
         const ask=hostDeadline()
         reading=true
         render()
-        report.textContent='Checking Python support…'
-        let message=unavailable
+        report.textContent='Checking BlueZ support…'
+        let message=unavailable,alternate=false
         try{
           // The server permits one check per selection-needed reply. Recheck
           // this modal on both sides, without sending it to the Python helper.
@@ -362,27 +365,32 @@
           valid(sameSetup(await ask(()=>linkRead.call(host))))
           if(!same())return
           offer.check()
-          const data=programFields(await ask(()=>linkRequest.call(host,'/check-bluez',{confirm:'check-bluez'})))
+          const data=programFields(await ask(()=>linkRequest.call(host,'/check-bluez',{confirm:'check-bluez-service'})))
           valid(data?.state==='bluez'&&Object.keys(data).length===2&&
-            (data.result==='bindings-ready'||data.result==='bindings-unavailable'))
+            ['bluez-registered','bluez-absent','bindings-unavailable'].includes(data.result))
           if(!same())return
           valid(sameSetup(await ask(()=>linkRead.call(host))))
           offer.check()
           if(!same())return
-          if(data.result==='bindings-unavailable'){
-            message='System Python could not load the required libraries. Keep existing links. '+
-              'Ask your host administrator to check PyGObject (gi), Gio and GLib. '+
-              'See Optional BlueZ discovery in the setup guide. Once fixed, choose Check this server. '+
-              'For a new link, the guide also explains how to use a second Linux scanner.'
+          if(data.result!=='bluez-registered'){
+            alternate=true
+            message=(data.result==='bluez-absent'?
+              'The Python libraries loaded, but the BlueZ service is not registered on this server. ':
+              'System Python could not load the required libraries. Ask your administrator to check PyGObject (gi), Gio and GLib. ')+
+              'Keep existing links. See Optional BlueZ discovery in the setup guide, then choose Check this server again.'
             return
           }
           searchReady=true
-          message='Python can load Gio and GLib. The BlueZ service must also be running. Timer range is still unknown.'
+          message='The BlueZ service is registered and the Python libraries loaded. Search permission and timer range still need a check.'
         }catch{
           // Do not display untrusted host diagnostics or retry automatically.
         }finally{
           reading=false
-          if(offer===bluezOffer)clearBluez(same()?message:'')
+          if(offer===bluezOffer){
+            const attached=same()
+            showScanner=attached&&alternate
+            clearBluez(attached?message:'')
+          }
           if(mounted())render()
         }
       }
@@ -469,7 +477,7 @@
       const started=revision,visit=hostVisit,check=hostDeadline(300000).check
       const attached=()=>canCheck()&&started===revision&&visit===hostVisit
       if(offerLink){
-        searchReady=false
+        searchReady=showScanner=false
         clearBluez()
         clearName()
         note('')
@@ -1037,6 +1045,9 @@
         if(offerBluez){
           bluez.hidden=!bluezOffer
           support.disabled=reading||!bluezOffer||!bluezHere()
+          if(!unbound||!canCheck())showScanner=false
+          scanner.hidden=!showScanner
+          if(scanner.hidden)scanner.open=false
         }
         if(!unbound&&!linked){
           searchReady=false

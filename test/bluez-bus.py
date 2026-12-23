@@ -3,11 +3,14 @@
 Always start a new session bus. The fake service and the selector use
 separate connections, with no dependency on a running desktop or radio.
 """
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
 import os
 from pathlib import Path
 import sys
 import threading
 import time
+from unittest.mock import patch
 
 
 ADAPTER = '/org/bluez/hci0'
@@ -33,7 +36,7 @@ XML = f"""<node>
 def exercise():
     from gi.repository import Gio, GLib
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'setup'))
-    from bluez_select import discover_bus
+    import bluez_select
 
     address = os.environ['DBUS_SESSION_BUS_ADDRESS']
     assert address.startswith('unix:') and ';' not in address
@@ -49,6 +52,22 @@ def exercise():
     def daemon(method, parameters):
         return bus.call_sync(DBUS, '/org/freedesktop/DBus', DBUS, method, parameters,
                              None, Gio.DBusCallFlags.NONE, 1000, None).unpack()[0]
+
+    def preflight(expected):
+        # The production flag cannot accept an address. Point only this test
+        # process at the bus created by dbus-run-session and use its real UID.
+        existing = set(daemon('ListNames', None))
+        count = len(calls)
+        with patch.object(bluez_select, 'BUS', address), \
+             patch.object(sys, 'argv', ['selector', '--check-discovery-support']), \
+             redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+            bluez_select.raw.run(bluez_select.main)
+        assert out.getvalue() == expected+'\n' and not err.getvalue()
+        deadline = time.monotonic() + 1
+        while set(daemon('ListNames', None)) != existing:
+            assert time.monotonic() < deadline, 'Preflight left its bus connection open'
+            time.sleep(.01)
+        assert len(calls) == count, 'Preflight contacted a BlueZ object'
 
     def advertise(*_):
         # An unrelated device appears before the matching fresh report.
@@ -90,13 +109,15 @@ def exercise():
             bus.register_object(path, info.lookup_interface(interface), handle, None, None)
     finally:
         context.pop_thread_default()
+    preflight('bluez-absent')
     owner = daemon('RequestName', V('(su)', ('org.bluez', 4)))
     assert owner == 1, 'Could not claim org.bluez on the private test bus'
     server = threading.Thread(target=loop.run, daemon=True)
     server.start()
     try:
+        preflight('bluez-registered')
         before = int(time.time())
-        reports = discover_bus(address, lambda: False, seconds=1)
+        reports = bluez_select.discover_bus(address, lambda: False, seconds=1)
         after = int(time.time())
         assert [(method, args) for _, method, args in calls] == [
             ('GetManagedObjects', ()),
@@ -114,6 +135,8 @@ def exercise():
         hit, = [row for row in reports if row[2]]
         assert hit[:3] == (NAME, (bytes.fromhex(ADDRESS.replace(':', '')), 'public'), True)
         assert len(hit) == 4 and type(hit[3]) is int and before <= hit[3] <= after
+        assert daemon('ReleaseName', V('(s)', ('org.bluez',))) == 1
+        preflight('bluez-absent')
     finally:
         loop.quit()
         server.join(2)

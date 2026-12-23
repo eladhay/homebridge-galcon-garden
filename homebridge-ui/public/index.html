@@ -16,6 +16,12 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg .gg-tick{display:flex;align-items:baseline;gap:10px}
 #gg small{opacity:.85}
 #gg textarea,#gg input[type=text],#gg select{display:block;border-radius:9px;border:1px solid #8ea399;font:inherit;max-width:100%;width:100%;padding:9px 12px;margin-top:6px;height:auto}
+#gg-scanner-help{margin-top:12px;padding:10px 12px;border-radius:10px;background:#eff6f1;color:#153e33;font-size:14px;overflow-wrap:anywhere}
+#gg-scanner-help summary{cursor:pointer;font-size:15px;font-weight:650}
+#gg-scanner-help ol{margin:9px 0 7px;padding-left:21px}
+#gg-scanner-help li{padding-left:3px;margin:6px 0}
+#gg-scanner-help li::marker{color:#176349;font-weight:700}
+#gg-scanner-help code{display:block;margin:6px 0;color:#123f32;font:13px/1.5 ui-monospace,monospace;background:#fff;border-radius:6px;padding:6px 9px;white-space:normal}
 #gg-identify{border-top:1px solid #98a89e88;margin-top:12px}
 #gg #gg-identifier{font-family:ui-monospace,monospace;text-transform:uppercase}
 #gg #gg-link-note:not(:empty){margin-top:9px}
@@ -90,9 +96,20 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
       <button type="button" id="gg-check-host" aria-describedby="gg-host-help">Check this server</button>
       <p role="status" id="gg-host-report"></p>
       <div id="gg-bluez-check" hidden>
-        <p id="gg-bluez-help">The optional BlueZ discovery method uses Python. Check whether the server’s system Python can load Gio and GLib. This does not scan or contact a timer.</p>
-        <button type="button" id="gg-check-bluez" disabled aria-describedby="gg-bluez-help">Check Python support</button>
+        <p id="gg-bluez-help">Check the Python libraries and ask Linux whether BlueZ is running. This won’t start the service, scan or contact a timer.</p>
+        <button type="button" id="gg-check-bluez" disabled aria-describedby="gg-bluez-help">Check BlueZ support</button>
       </div>
+      <details id="gg-scanner-help" hidden>
+        <summary>Use a second Linux scanner</summary>
+        <p>For a new link only. Both computers need Bluetooth range, matching clocks and the same Garden version. Use trusted private terminals. Leave manual watering off.</p>
+        <ol>
+          <li><strong>On the scanner</strong>, follow <strong>Use a second Linux scanner</strong> in the setup guide. Wait at the <strong>FIND</strong> prompt.</li>
+          <li><strong>On the bridge</strong>, run this in the plugin folder.<code>node setup/status.cjs --from-scanner</code></li>
+          <li>Wait for <strong>Ready for a fresh scan</strong> on the bridge. Type <strong>FIND</strong> on the scanner. Finish all checks within 90 seconds of the bridge prompt.</li>
+          <li>After the full 12-second scan, enter the scanner line only in the bridge terminal. Confirm the full timer name from your own record. Stop if unsure.</li>
+        </ol>
+        <p><strong>After Idle verified</strong>, paste only the resulting configuration below. Never paste a scanner line here.</p>
+      </details>
       <div id="gg-identify" hidden>
         <label for="gg-identifier">Timer Bluetooth name</label>
         <input class="form-control" id="gg-identifier" type="text" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" aria-describedby="gg-link-help" placeholder="GL7001A--XXXXXXX">

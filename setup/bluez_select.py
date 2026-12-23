@@ -279,8 +279,8 @@ def discover_bus(address, cancelled, seconds=12):
         context.pop_thread_default()
 
 
-def check_bindings():
-    """Import the optional system bindings only. No bus or adapter access."""
+def _editor_bindings():
+    """Import optional system bindings between ordinary account checks."""
     if (sys.platform != 'linux' or not sys.flags.isolated or sys.flags.no_site or
             not sys.flags.dont_write_bytecode or sys.flags.optimize):
         raise SystemExit(1)
@@ -289,12 +289,61 @@ def check_bindings():
         raise SystemExit(1)
     try:
         from gi.repository import Gio, GLib
-        loaded = Gio is not None and GLib is not None
     except (ImportError, ValueError, OSError):
-        loaded = False
+        Gio = GLib = None
     if check_host._editor_identity() != identity:
         raise SystemExit(1)
-    print('bindings-ready' if loaded else 'bindings-unavailable')
+    return identity, Gio, GLib
+
+
+def check_bindings():
+    """Import the optional system bindings only. No bus or adapter access."""
+    _, gio, glib = _editor_bindings()
+    print('bindings-ready' if gio is not None and glib is not None else 'bindings-unavailable')
+
+
+def _bluez_registered(identity, gio, glib):
+    # Talk only to the bus daemon on its fixed local socket. A registration
+    # says nothing about adapter availability or permission to discover.
+    flags = gio.DBusConnectionFlags
+    with bus_deadline(gio, 2) as connecting:
+        conn = gio.DBusConnection.new_for_address_sync(
+            BUS, flags.AUTHENTICATION_CLIENT | flags.MESSAGE_BUS_CONNECTION, None, connecting)
+    try:
+        conn.set_exit_on_close(False)
+        need(not connecting.is_cancelled() and check_host._editor_identity() == identity, 'account')
+        with bus_deadline(gio, 2) as query:
+            reply = conn.call_sync(DBUS, '/org/freedesktop/DBus', DBUS, 'NameHasOwner',
+                glib.Variant('(s)', ('org.bluez',)), glib.VariantType.new('(b)'),
+                gio.DBusCallFlags.NO_AUTO_START, 1500, query)
+        need(not query.is_cancelled() and reply.get_type_string() == '(b)', 'bluez')
+        values = reply.unpack()
+        need(type(values) is tuple and len(values) == 1 and type(values[0]) is bool, 'bluez')
+        return values[0]
+    finally:
+        # A disconnected bus or failed cleanup leaves the result unconfirmed.
+        need(not conn.is_closed(), 'bluez')
+        with bus_deadline(gio, 1) as closing:
+            need(conn.close_sync(closing) is True, 'bluez')
+        need(not closing.is_cancelled(), 'bluez')
+
+
+def check_discovery_support():
+    """Give the editor a confirmed result only. Never start discovery."""
+    try:
+        start = time.monotonic()
+        identity, gio, glib = _editor_bindings()
+        if gio is None or glib is None:
+            result = 'bindings-unavailable'
+        else:
+            registered = _bluez_registered(identity, gio, glib)
+            need(type(registered) is bool and check_host._editor_identity() == identity, 'account')
+            result = 'bluez-registered' if registered else 'bluez-absent'
+        # Leave time for interpreter startup and exit inside the editor's 9 s.
+        need(0 <= time.monotonic() - start < 7, 'bluez')
+        print(result)
+    except (Exception, KeyboardInterrupt):
+        raise SystemExit(1) from None
 
 
 def main():
@@ -302,6 +351,10 @@ def main():
         if sys.argv[1:] != ['--check-bindings']:
             raise SystemExit(1)
         return check_bindings()
+    if any(arg.split('=', 1)[0] == '--check-discovery-support' for arg in sys.argv[1:]):
+        if sys.argv[1:] != ['--check-discovery-support']:
+            raise SystemExit(1)
+        return check_discovery_support()
     if sys.argv[1:] == ['--match-status']:
         return raw.match_status(lambda stop: raw.choices(discover_bus(BUS, stop)), bluez=True)
     if sys.argv[1:] in ([], ['--help']):
