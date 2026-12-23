@@ -992,3 +992,60 @@ test('silently revoked link hides a forecast on return without changing manual c
     a.equal(ui.state.writes,0)
   }
 })
+
+for(const cyclic of [false,true])for(const wet of [false,true]){
+  test('stored '+(cyclic?'Cyclic':'Weekly')+' advice follows the first start across the '+(wet?'wet':'dry')+' forecast cutoff',async()=>{
+    for(const [lead,margin] of [[0,0],[1,0],[1000,1000],[2000,1999]]){
+      const manual=lead===1||lead===1000
+      const ui=await withWeather({manual,cyclic,wet,when:5*3600000+margin}),{field,$}=ui
+      await readSchedule(ui,cyclic?storedCycle:storedWeek)
+      const result=field('stored-rain-result').textContent
+      a.match(result,wet?/Threshold met/:/Below threshold/)
+      const draft=ui.panel.encode()
+      // The next timer tick sees the wall clock slightly behind elapsed time.
+      // The receipt is still recent, but it might expire by the first start.
+      await ui.advance(-lead,true)
+      await ui.advance(60000)
+      const first=$('occurrences').innerHTML.split('class="planRow"')[1]
+      a.equal(first.includes('Recheck'),lead>margin)
+      if(lead>margin){
+        noRainAfterVisit(ui,manual)
+        await ui.advance(lead,true)
+        await ui.advance(60000)
+        noRainAfterVisit(ui,manual)
+      }else{
+        a.equal(field('stored-rain').hidden,false)
+        a.equal(field('stored-rain-result').textContent,result)
+      }
+      a.equal(field('stored-time').textContent,'07:00')
+      a.equal(ui.panel.encode(),draft)
+      a.equal(ui.sent.length,1)
+      a.equal(ui.state.calls.length,1)
+      a.equal(ui.state.writes,0)
+    }
+  })
+}
+test('a small elapsed lead clears the stored pause on wake before its next timer tick',async()=>{
+  for(const wake of ['pageshow','focus','resume']){
+    const pageEvents={}
+    const ui=await withWeather({when:5*3600000,pageEvents})
+    await readSchedule(ui,storedWeek)
+    a.equal(ui.field('stored-rain-result').textContent,wetResult+fridayPreview)
+    await ui.advance(-1,true)
+    await ui.advance(100)
+    pageEvents[wake]()
+    noRainAfterVisit(ui)
+    a.equal(ui.field('stored-time').textContent,'07:00')
+  }
+})
+test('an existing forecast expiry warning remains a warning after a clock check',async()=>{
+  const ui=await withWeather({when:5*3600000-1})
+  await readSchedule(ui,storedWeek)
+  await ui.advance(60000)
+  a.equal(ui.field('stored-rain').hidden,false)
+  a.match(ui.field('stored-rain-result').textContent,/expire before the start/)
+  a.doesNotMatch(ui.field('stored-rain-result').textContent,pausePreview)
+  a.equal(ui.sent.length,1)
+  a.equal(ui.state.calls.length,1)
+  a.equal(ui.state.writes,0)
+})

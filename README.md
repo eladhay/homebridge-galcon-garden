@@ -33,7 +33,7 @@ Download the source ZIP, extract it and open `demo/Galcon-Plugin-Config.html` in
 | Apple Home | Check an irrigation valve and, where shown, remaining time. Manual access adds timed Start and early Stop. | A tile can be stale or show [**No Response**](docs/RELEASE.md#apple-home-availability). Check actual flow independently. |
 | [Plugin Config](docs/CONFIG.md) | Link a timer, check response time and [read time left once](docs/CONFIG.md#read-time-left-once) with manual access on or off. | The full editor needs Homebridge UI X. Other hosts may expose only basic fields. |
 | [Programs](docs/PROGRAM.md) | Read a supported stored pattern, compare drafts and preview upcoming starts. | Saving a draft changes Homebridge settings only. Use Galcon BT to change the timer’s program. |
-| [Rain advice](docs/WEATHER.md) | Compare a start with sample weather, a file or a forecast you request. [Preview skipping one Weekly start](docs/CONFIG.md#compare-a-forecast-with-the-stored-program). | “Threshold met” means enough rain is forecast. Garden leaves the timer running its saved program. |
+| [Rain advice](docs/WEATHER.md) | Compare a start with sample weather, a file or a forecast you request. [Preview skipping one Weekly start](docs/CONFIG.md#compare-a-forecast-with-the-stored-program). If you see **Recheck**, request a fresh forecast closer to the start. | “Threshold met” means enough rain is forecast. Garden leaves the timer running its saved program. |
 
 ## Connect a real timer
 

@@ -2737,6 +2737,10 @@ function weekly(snapshot){
     document.defaultView?.addEventListener?.('pageshow',resume)
     stopPreviewClock=stop
   }
+  // A forecast may already have aged on disk or while the page was asleep.
+  function ageOf(source,elapsed,latest){
+    return Math.max(latest,source.began+Math.ceil(elapsed-source.tick))-source.data.received
+  }
   function showForecast(from,elapsed,latest){
     const message=$('forecastMessage')
     // A draft import supersedes the earlier file even if the draft fails.
@@ -2752,7 +2756,7 @@ function weekly(snapshot){
     }
     const {began,tick}=forecastSource
     // Include the age on disk, then count the read and any time in the panel.
-    const age=Math.max(latest,began+Math.ceil(elapsed-tick))-data.received
+    const age=ageOf(forecastSource,elapsed,latest)
     const received=new Date(data.received).toISOString().slice(0,16).replace('T',' ')
     const fresh=Number.isSafeInteger(from)&&from>=data.received&&age<=maxForecastAge
     const clockChanged=fresh&&!Rain.clockOK(began,tick,from,elapsed,forecastSource.last)
@@ -3005,18 +3009,23 @@ function weekly(snapshot){
     // correction can invalidate the forecast before the card expires.
     if(rain){
       const source=forecastSource,record=observedProgram
-      rain.fresh=()=>{
+      rain.fresh=(now=Date.now(),elapsed=performance.now(),latest)=>{
         if(source!==forecastSource||record!==observedProgram||!$('rainOpt').checked)return false
         if(rain.utc===undefined)return true
-        if(!source?.data)return false
-        const now=Date.now(),elapsed=performance.now()
-        return Rain.clockOK(source.began,source.tick,now,elapsed,source.last)&&
-          Math.max(now,source.began+Math.ceil(elapsed-source.tick))-source.data.received<=maxForecastAge
+        if(!source?.data||!Rain.clockOK(source.began,source.tick,now,elapsed,source.last))return false
+        // Reuse the planner's projection through the original start. An
+        // earlier expiry warning may stay visible, but a changed decision
+        // needs a new comparison. Never move the card to a later start.
+        latest??=observedTime(now,elapsed,source.began,source.tick)
+        if(latest>=rain.utc)return false
+        const {forecast,chance,minimum}=firstRain
+        const check=Rain.assess({enabled:true,kind:'garden',at:rain.utc,chance,minimum,
+          asOf:now,...source.data,ageNow:ageOf(source,elapsed,latest)})
+        return check.decision===forecast.decision&&check.refreshBeforeStart===forecast.refreshBeforeStart
       }
     }
     if(rain)rain.watch=dismiss=>{
-      const source=forecastSource,record=observedProgram
-      const notice={dismiss,current:()=>record===observedProgram&&source===forecastSource&&current()}
+      const notice={dismiss,current:(...sample)=>current()&&rain.fresh(...sample)}
       rainNotice=notice
       return ()=>{if(rainNotice===notice)rainNotice=undefined}
     }
@@ -3178,7 +3187,7 @@ function weekly(snapshot){
     }finally{
       // Tab, weekday and sample buttons need not emit a form event.
       // Check on passive repaints too, including silent form restoration.
-      if(rainNotice&&!rainNotice.current())rainNotice.dismiss()
+      if(rainNotice&&!rainNotice.current(from,elapsed,latest))rainNotice.dismiss()
       if(typeof forecastCredit==='function'){
         const imported=enabled&&scenario==='good'&&!!forecastSource?.data
         forecastCredit($('weekCredit'),imported&&planned.length>0)

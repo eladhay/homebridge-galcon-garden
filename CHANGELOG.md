@@ -6,6 +6,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- Clear the [stored rain comparison](docs/CONFIG.md#compare-a-forecast-with-the-stored-program) if the forecast will expire before the first start. This also clears the proposed pause without changing the saved program.
 - A HomeKit irrigation valve with status-only setup and separately enabled timed manual watering.
 - A local Bluetooth access check, a separate Python check for optional BlueZ discovery and confirmation of idle before linking.
 - A [second Linux scanner](docs/INSTALL.md#use-a-second-linux-scanner) can supply a fresh selection when the bridge lacks local discovery. The bridge verifies idle itself. Terminal discovery now discards results if a direct scan stops early.

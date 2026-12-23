@@ -82,6 +82,8 @@ Replacing the preview resets both planner tabs, copies only the selected program
 
 Match the draft to the timer’s active program, including the time zone and numbered start. Choose **Ready and idle**, enable **Rain advice** and [request or open a forecast](WEATHER.md#check-a-real-forecast-once). While idle, select **Read stored program**. The comparison applies to the first estimated start and uses the forecast already in this window.
 
+**If the rain advice disappears**, check the first start in the planner. A forecast must still be within its two-hour limit when watering starts. If the planner shows **Recheck**, get a fresh forecast closer to the start, then read the stored program again. You can still see the original program without the advice.
+
 **What if I skipped just this run?** When the first matching Weekly start meets the threshold, look for **Preview only**. Garden checks whether ending a pause one minute after the planned finish would cover just that start. If the timing is unclear, the preview stays hidden. Cyclic plans show advice for the assumed start only.
 
 In the sample below, Friday’s 24-minute run would finish at 07:01. A pause ending at 07:02 would leave Monday’s 06:37 start outside it. Garden checked the forecast for Friday only. The example assumes a pause ending at that precise minute. Check which options your timer supports. Garden sends no pause.
