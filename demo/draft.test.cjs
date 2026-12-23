@@ -256,6 +256,28 @@ test('a Weekly estimate rolls forward while open and when the browser resumes',(
     a.deepEqual(view.watchers(),[0,0])
   }
 })
+test('days-only review clears forecast advice and withholds an ambiguous following start',async()=>{
+  const view=preview(),{$}=view
+  const now=Date.UTC(2027,2,13,6,45)
+  view.setNow(now)
+  view.load({...rainyWeek,zone:'America/New_York',minutes:10,plan:{days:[6,0],starts:['02:15',null,null,null]}})
+  await view.openForecast(forecastFile(now))
+  const before=view.encode()
+  $('pauseCheck').open=true
+  $('pauseHours').value='6'
+  $('pauseCheck').ontoggle()
+  a.match($('pauseRain').textContent,/Forecast file/)
+  $('pauseHours').value='days'
+  $('pauseHours').onchange()
+  a.equal($('pauseRain').textContent,'')
+  a.match($('pauseNext').textContent,/draft.*2027-03-13.*02:15.*America\/New_York/i)
+  a.doesNotMatch($('pauseNext').textContent,/2027-03-14|after the pause/)
+  a.equal(view.encode(),before)
+  $('planTime').value='05:00'
+  view.pageshow()
+  a.equal($('pauseNext').textContent,'')
+  a.match($('pauseNote').textContent,/Refresh/)
+})
 test('a later missing hour cannot be described as a confirmed following start',()=>{
   const view=preview(),{$}=view
   view.setNow(Date.UTC(2027,2,13,12))

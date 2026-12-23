@@ -37,12 +37,12 @@ Download the source ZIP, extract it and open `demo/Galcon-Plugin-Config.html` in
 
 ## Connect a real timer
 
-The **Linux server running Garden** needs its own Bluetooth LE adapter within direct range of the GL7001A. A nearby phone, Wi-Fi or Apple home hub cannot relay that connection. A compatible HOOBS box needs the same local Bluetooth access. Native HOOBS editor support remains unverified.
+The **Linux server running Garden** needs its own Bluetooth LE adapter within direct range of the GL7001A. A nearby phone, Wi-Fi or Apple home hub cannot relay that connection. A compatible HOOBS box needs the same local Bluetooth access. The HOOBS app can [show a blank settings page](docs/INSTALL.md#if-plugin-config-is-missing-or-blank) even when the bridge is running.
 
 **Linking a new timer?** A host can read a linked timer even when it cannot find a new one. If Linux restricts direct discovery, the [optional BlueZ route](docs/INSTALL.md#optional-bluez-discovery) also requires a running BlueZ service and Python support. Check these before entering a timer name. If the bridge can read status but lacks local discovery, a [second Linux scanner](docs/INSTALL.md#use-a-second-linux-scanner) can find the timer. The bridge still verifies idle over its own Bluetooth link.
 
 1. [Prepare the host](docs/INSTALL.md#prepare-the-bridge) and back up its settings, pairing and accessory cache. Use one bridge per timer. If already linked, keep the existing pairing and skip discovery.
-2. For a new link, open **Plugins → Galcon Garden → Plugin Config**. With the water off, [check this server](docs/CONFIG.md#check-this-server) and [verify the intended timer](docs/CONFIG.md#link-in-plugin-config). A [guided terminal route](docs/INSTALL.md#guided-setup) is also available.
+2. For a new link in Homebridge UI X, open **Plugins → Galcon Garden → Plugin Actions → Plugin Config**. With the water off, [check this server](docs/CONFIG.md#check-this-server) and [verify the intended timer](docs/CONFIG.md#link-in-plugin-config). A [guided terminal route](docs/INSTALL.md#guided-setup) is also available.
 3. Save **Status only** and follow the host’s restart prompt. [Check Home on two visits](docs/INSTALL.md#check-the-home-tile-after-an-update). Leave manual access off if the tile disagrees with the valve or becomes unavailable.
 4. Only when you can supervise the valve and reach a local shutoff, review [manual watering](docs/CONFIG.md#enable-manual-watering). Status-only access blocks **both Start and Stop**.
 

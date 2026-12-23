@@ -210,7 +210,9 @@ Keep the terminal and pairing code private. Leave the process running for verifi
 
 ### If Plugin Config is missing or blank
 
-Check the plugin path and the storage path on both test processes. A host may provide only the basic form. Native HOOBS editor support is unverified. For an existing link, close without saving. Preserve the pairing and avoid discovery. For new setup, use a supported editor or the basic form above.
+**HOOBS.** If **Plugin Configuration** shows only a heading, return to **Dashboard** without saving. Check whether the bridge is running and lists the plugin. A [blank pane](RELEASE.md#hoobs-configuration) can occur before Garden loads. Keep the existing link and pairing. Skip discovery and avoid adding a second bridge.
+
+**Homebridge UI X.** Open **Plugins → Galcon Garden → Plugin Actions → Plugin Config**. If the editor is missing, check that Homebridge and UI X use the same plugin and storage paths. For a new link on a host that only shows a [basic form](#basic-settings-form), follow the status-only setup above.
 
 ## Check the Home tile after an update
 

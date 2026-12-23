@@ -60,6 +60,6 @@ Follow the private prompts. A busy or unavailable reader cannot confirm a plan. 
 
 ## Rain Off and a single skipped start
 
-[Rain advice](WEATHER.md) applies to one start at a time. A suspension could affect several starts. The preview cannot confirm a finite Rain Off period on this model, establish an exact expiry or verify that watering will resume without intervention.
+[Rain advice](WEATHER.md) applies to one start at a time. A suspension could affect several starts. If **Rain off** in Galcon BT shows days without a confirmed end time, [treat the end as unknown](WEATHER.md#check-pause-coverage). Garden cannot verify that watering will resume automatically.
 
 Keep the schedule under the timer’s control. An idle report cannot establish that a future run is suspended. The planner’s pause choices are hypothetical. They send no suspension or resume command.

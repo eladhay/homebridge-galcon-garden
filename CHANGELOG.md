@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- When **Rain off** only gives a number of days, [review upcoming draft starts](docs/WEATHER.md#check-pause-coverage) without assuming a suspension end time.
+- Explain [what to check if HOOBS shows only the configuration heading](docs/INSTALL.md#if-plugin-config-is-missing-or-blank) while the bridge is running.
 - Let a running Garden bridge keep Bluetooth priority when the settings reader uses another copy of the plugin. If the reader detects a worker during a read, it discards the result.
 - Preserve the author’s GitHub URL when npm reads the package. Check the author and all three support links during staging.
 - The [program reader](docs/CONFIG.md#read-the-stored-program) rechecks both files after testing the bridge lock. If an update replaces either file during the check, the reader stops and discards the result.

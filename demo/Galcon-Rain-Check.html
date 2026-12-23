@@ -911,9 +911,9 @@ function pausePanel($,Plan,Rain,refresh){
   const box=$('pauseCheck')
   box.innerHTML='<summary>Check pause coverage</summary>'+
     '<p>See which starts a pause from now could affect. This uses your draft only. No timer settings change.</p>'+
-    '<label>Pause length<select id="pauseHours" autocomplete="off">'+
+    '<label>Pause length<select id="pauseHours" autocomplete="off" aria-describedby="pauseHelp">'+
     [6,12,24,48,72].map(n=>'<option value="'+n+'"'+(n===24?' selected':'')+'>'+n+' hours</option>').join('')+
-    '<option value="until">Exact end time</option></select></label>'+
+    '<option value="until">Exact end time</option><option value="days">Days only · end unknown</option></select></label>'+
     '<div id="pauseExact" hidden><label>End in <span id="pauseZone"></span>'+
     '<input type="datetime-local" id="pauseUntil" step="60" autocomplete="off" aria-describedby="pauseHelp"></label></div>'+
     '<p id="pauseWindow"></p>'+
@@ -962,6 +962,26 @@ function pausePanel($,Plan,Rain,refresh){
   function review(message){
     $('pauseSummary').textContent='Review the timing'
     $('pauseNote').textContent=message
+  }
+  // Galcon BT can offer days without a release time. Show only the draft
+  // calendar and look back one run length so an active start cannot disappear.
+  function daysOnly(value,now,latest){
+    let rows
+    try{
+      const {mode,plan,zone,minutes}=value
+      if(!['weekly','cyclic'].includes(mode))throw Error('draft')
+      rows=Plan[mode]({...plan,zone,minutes,now:now-minutes*60000,count:2})
+    }catch{return review('Check the draft and its time zone before comparing starts.')}
+    const [first,next]=rows
+    if(!Number.isSafeInteger(latest)||latest<now||first?.reason||!Number.isSafeInteger(first?.utc))
+      return review('Check the clock and the next start in Galcon BT.')
+    if(first.utc<=latest)return review('A draft run may already be in progress. Check the timer in Galcon BT.')
+    const label=row=>row.date+' at '+row.at
+    const following=next&&!next.reason&&next.utc>first.utc
+    $('pauseSummary').textContent='Suspension end unknown'
+    $('pauseNote').textContent='A day count in Rain off does not tell you when the pause ends or which starts it would skip.'
+    $('pauseNext').textContent='Next draft start · '+label(first)+
+      (following?' · Following draft start · '+label(next):'')+' · '+value.zone
   }
   // Waiting also moves the end of a pause. Stop before it touches the
   // following start, even when a forecast would still be fresh.
@@ -1046,7 +1066,7 @@ function pausePanel($,Plan,Rain,refresh){
     $('pauseCompare').hidden=true
     $('pauseOffer').textContent=''
     const planKey=value&&JSON.stringify([value.mode,value.zone,value.minutes,value.plan])
-    const exact=$('pauseHours').value==='until'
+    const exact=$('pauseHours').value==='until',unknown=$('pauseHours').value==='days'
     // Restore the owner's typed end on leaving the comparison. A manual
     // edit of the suggested minute replaces that earlier choice instead.
     if(generated&&(!exact||generated.planKey!==planKey)){
@@ -1057,7 +1077,8 @@ function pausePanel($,Plan,Rain,refresh){
     if(lastZone!==value?.zone)$('pauseUntil').value=''
     lastZone=value?.zone
     $('pauseZone').textContent=lastZone||'draft time zone'
-    $('pauseHelp').textContent=exact?
+    $('pauseHelp').textContent=unknown?
+      'Confirm when watering will resume and check the next irrigation in Galcon BT.':exact?
       'Use the time zone shown above. If Galcon BT gives only a date or a number of days, the exact end is unknown.':
       'These examples use elapsed hours. Check Galcon BT for the available options and when watering would resume.'
     if(!box.open){
@@ -1065,6 +1086,7 @@ function pausePanel($,Plan,Rain,refresh){
       return
     }
     if(conflict)return review('Recheck the estimate against this draft. Confirm the program and next irrigation in Galcon BT before planning a pause.')
+    if(unknown)return daysOnly(value,now,latest)
     const hours=exact?$('pauseUntil').value:Number($('pauseHours').value)
     let result,reason,reached=false
     const crossedMinute=Math.floor(latest/60000)>Math.floor(now/60000)

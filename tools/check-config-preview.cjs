@@ -364,7 +364,7 @@ async function check(){
     expect(pause.open)
     await opened
     expect(hours.clientWidth>0&&hours.value==='24')
-    expect(Array.from(hours.options,o=>o.value).join(',')==='6,12,24,48,72,until')
+    expect(Array.from(hours.options,o=>o.value).join(',')==='6,12,24,48,72,until,days')
     expect(p('pauseSummary').textContent==='0 starts · 0 min'&&await state()===saved)
     step('exact end for the saved Cyclic draft')
     hours.value='until'
@@ -514,6 +514,17 @@ async function check(){
     expect(p('pauseSummary').textContent==='1 start · 10 min'&&p('pauseCompare').hidden)
     expect(encoded()===daily&&p('pauseRain').textContent.includes('1 to review'))
     checkCredit(p('pauseCredit'))
+    step('days without an end clear the comparison and preserve the Cyclic draft')
+    p('pauseHours').value='days'
+    p('pauseHours').dispatchEvent(new Event('change',{bubbles:true}))
+    expect(p('pauseSummary').textContent==='Suspension end unknown')
+    expect(p('pauseNext').textContent.includes(priorDate+' at 07:00'))
+    expect(p('pauseCompare').hidden&&p('pauseExact').hidden&&p('pauseUntil').value!==priorDate+'T07:11')
+    expect(['Window','Days','Timing','When','Rain','Offer'].every(name=>!p('pause'+name).textContent))
+    expect(p('pauseCredit').hidden&&!p('pauseCredit').querySelector('a'))
+    expect(p('pauseHours').getBoundingClientRect().right<=pause.getBoundingClientRect().right)
+    expect(encoded()===daily)
+    checkCredit(p('weekCredit'))
     pause.open=false
     change(p('interval'),previousInterval)
     p('recalculate').click()

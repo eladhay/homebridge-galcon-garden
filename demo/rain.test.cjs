@@ -273,6 +273,35 @@ test('first-only comparison narrows the draft without a weather request or a new
   a.equal($('pauseUntil').value,'')
   a.equal(calls(),0)
 })
+test('days alone show draft starts without a pause estimate or a weather request',async()=>{
+  const start=Date.UTC(2027,3,17,7,30)
+  const panel=rainPanel(start-60000),{$,calls,setNow,refresh}=panel
+  await openPlan(panel,'cyclic',{first:'2027-04-17',unit:'hours',at:'07:30',every:1})
+  const choose=value=>{$('pauseHours').value=value;$('pauseHours').onchange()}
+  $('pauseCheck').open=true
+  a.match($('pauseCheck').innerHTML,/<option value="days">Days only · end unknown<\/option>/)
+  choose('6')
+  const oldOffer=$('pauseFirst').onclick
+  oldOffer()
+  a.equal($('pauseUntil').value,'2027-04-17T07:41')
+  a.ok($('pauseTiming').textContent)
+  choose('days')
+  oldOffer()
+  a.equal($('pauseHours').value,'days')
+  a.equal($('pauseUntil').value,'')
+  a.ok($('pauseExact').hidden&&$('pauseCompare').hidden)
+  for(const id of ['pauseWindow','pauseTiming','pauseWhen','pauseRain','pauseOffer','pauseDays'])
+    a.equal($(id).textContent,'',id)
+  a.match($('pauseSummary').textContent,/end unknown/i)
+  a.match($('pauseNote').textContent,/day count.*Rain off.*ends/)
+  a.match($('pauseNext').textContent,/draft.*07:30.*08:30.*UTC/i)
+  a.match($('pauseHelp').textContent,/confirm.*resume/i)
+  setNow(start-500,1500)
+  refresh()
+  a.equal($('pauseNext').textContent,'')
+  a.match($('pauseNote').textContent,/progress|passed/)
+  a.equal(calls(),0)
+})
 test('the first-only shortcut preserves an exact end already entered by hand',async()=>{
   const start=Date.UTC(2027,3,17,7,30)
   for(const manual of ['07:41','07:55']){

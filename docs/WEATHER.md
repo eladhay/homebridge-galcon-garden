@@ -37,6 +37,10 @@ The two-hour limit runs from receipt. A file can be fresh now and already too ol
 
 A pause on a controller can affect several starts. The planner models the timing only. A choice shown here does not establish that the timer offers it or resumes automatically.
 
+If **Rain off** in Galcon BT shows days without a confirmed end time, open **Check pause coverage** and choose **Days only · end unknown**. The listed starts come from your draft. Do not convert days to hours or assume a midnight cutoff. The display alone cannot tell you which runs the timer will skip or when watering will resume.
+
+To compare a hypothetical pause with a known duration or end time, follow these steps.
+
 1. Open **Check pause coverage**. Pick an elapsed duration or **Exact end time** in the draft’s time zone.
 2. Inspect every included start, total programmed minutes and first start after the pause. Check whether the proposed end would fall during a run.
 3. Review the weather for each start separately. One forecast cannot cover two starts at least two hours apart because it must arrive before the first start and remain fresh at the last.
