@@ -1049,3 +1049,153 @@ test('an existing forecast expiry warning remains a warning after a clock check'
   a.equal(ui.state.calls.length,1)
   a.equal(ui.state.writes,0)
 })
+// Use different 12-hour windows. Only the 07:00 start includes the wet hour.
+async function switchForecast(cyclic){
+  const ui=await editor(),{$,field}=ui
+  if(cyclic)$('cyclicMode').onclick()
+  await ui.advance(due)
+  ui.begin().send()
+  const sample=hourly()
+  sample.hourly.rain.fill(0)
+  sample.hourly.rain[8]=4
+  ui.sent[0].port.onmessage({data:sample})
+  await readSchedule(ui,cyclic?storedCycle:storedWeek)
+  a.match(field('stored-rain-result').textContent,/Threshold met.*4 mm/)
+  $('pauseCheck').open=true
+  $('pauseCheck').ontoggle()
+  return ui
+}
+async function focusedRead(ui,cycle,at,{partial=false,refresh=true,answer}={}){
+  const {$,state}=ui
+  if(cycle){
+    state.answer=()=>answer||(partial?{state:'interval',days:3}:{state:'interval',days:3,delay:0,at,minutes:1})
+    $('confirmCycleDays').checked=true
+    $('confirmCycleDays').oninput()
+    $('refreshCycleDaysOption').open=refresh
+    await $(refresh?'refreshCycleDays':'readCycleDays').onclick()
+  }else{
+    state.answer=()=>answer||({state:'estimate',line:storedWeek.line.replace('07:00',at),reviewId:'ab'.repeat(16)})
+    $('refreshWeeklyOption').open=refresh
+    await $(refresh?'refreshWeekly':'readWeekly').onclick()
+  }
+}
+function expectAdviceHeld({$}){
+  a.equal($('programDifference').hidden,false)
+  a.match($('occurrences').innerHTML,/Review/)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
+  a.equal($('pauseRain').textContent,'')
+  a.ok($('rainBreakdown').hidden)
+}
+test('a newer timer pattern retires the conflicting forecast on the other tab',async()=>{
+  for(const cyclic of [false,true])for(const refresh of [false,true]){
+    const ui=await switchForecast(cyclic),{$,state}=ui
+    $(cyclic?'weeklyMode':'cyclicMode').onclick()
+    const time=$(cyclic?'planTime':'cycleTime')
+    time.value='08:00'
+    time.oninput()
+    await focusedRead(ui,!cyclic,'08:00',{refresh})
+    a.ok($('programDifference').hidden)
+    a.match($('occurrences').innerHTML,/0 mm counted/)
+    $(cyclic?'cyclicMode':'weeklyMode').onclick()
+    expectAdviceHeld(ui)
+    a.ok(ui.field('stored-rain').hidden)
+    a.equal(ui.field('stored-rain-result').textContent,'')
+    await ui.advance(60001)
+    expectAdviceHeld(ui)
+    a.equal(state.calls.length,2)
+    await focusedRead(ui,cyclic,'07:00')
+    a.ok($('programDifference').hidden)
+    a.match($('occurrences').innerHTML,/Threshold met.*4 mm/)
+    $(cyclic?'weeklyMode':'cyclicMode').onclick()
+    expectAdviceHeld(ui)
+    a.equal(state.calls.length,3)
+    a.equal(ui.sent.length,1)
+    a.equal(state.writes,0)
+  }
+})
+test('a day count alone cannot revive a conflicting stored comparison on either tab',async()=>{
+  const ui=await switchForecast(false),{$,state}=ui
+  $('cyclicMode').onclick()
+  await focusedRead(ui,true,'07:00',{partial:true})
+  expectAdviceHeld(ui)
+  $('weeklyMode').onclick()
+  expectAdviceHeld(ui)
+  $('cyclicMode').onclick()
+  await focusedRead(ui,true,'07:00')
+  a.ok($('programDifference').hidden)
+  a.match($('occurrences').innerHTML,/Threshold met/)
+  a.equal(state.calls.length,3)
+  a.equal(state.writes,0)
+})
+test('a Weekly timer reading from Cyclic immediately retires Cyclic advice even without a tab change',async()=>{
+  const ui=await switchForecast(true),{$,panel,state}=ui
+  const draft=panel.encode()
+  $('estimateText').value=storedWeek.line
+  $('reviewEstimate').onclick()
+  a.ok($('programDifference').hidden)
+  await focusedRead(ui,false,'08:00')
+  a.ok(!$('estimateReview').hidden)
+  expectAdviceHeld(ui)
+  a.equal(panel.encode(),draft)
+  await focusedRead(ui,true,'07:00',{partial:true})
+  expectAdviceHeld(ui)
+  a.equal(state.calls.length,3)
+  a.equal(ui.sent.length,1)
+  a.equal(state.writes,0)
+})
+test('a direct comparison on each tab also invalidates the earlier timer match and preserves pasted warnings',async()=>{
+  const ui=await withWeather(),{$,state}=ui
+  await focusedRead(ui,false,'07:00')
+  a.ok($('programDifference').hidden)
+  $('cyclicMode').onclick()
+  await focusedRead(ui,true,'07:00')
+  a.ok($('programDifference').hidden)
+  $('weeklyMode').onclick()
+  expectAdviceHeld(ui)
+  $('estimateText').value=storedWeek.line.replace('07:00','08:00')
+  $('reviewEstimate').onclick()
+  await focusedRead(ui,false,'07:00')
+  a.match($('differenceText').textContent,/Pasted estimate/)
+  expectAdviceHeld(ui)
+  $('cyclicMode').onclick()
+  await focusedRead(ui,true,'07:00',{partial:true})
+  expectAdviceHeld(ui)
+  $('weeklyMode').onclick()
+  a.match($('differenceText').textContent,/Pasted estimate/)
+  expectAdviceHeld(ui)
+  $('discardCheck').onclick()
+  a.ok($('programDifference').hidden)
+  a.match($('occurrences').innerHTML,/Threshold met/)
+  $('cyclicMode').onclick()
+  expectAdviceHeld(ui)
+  a.equal(state.calls.length,4)
+  a.equal(state.writes,0)
+})
+test('a late timer reply holds previous comparisons without applying a superseded reading',async()=>{
+  for(const cyclic of [false,true])for(const reply of ['same','other','busy','draft']){
+    const ui=reply==='draft'?await withWeather({cyclic}):await switchForecast(cyclic)
+    const {$,panel,state}=ui,original=panel.encode(),gate=deferred()
+    const interval=reply==='same'?cyclic:!cyclic
+    if(reply!=='same')$(interval?'cyclicMode':'weeklyMode').onclick()
+    const pending=focusedRead(ui,interval,'08:00',{answer:gate.promise})
+    await settle()
+    a.equal(state.calls.length,reply==='draft'?1:2)
+    $(interval?'weeklyMode':'cyclicMode').onclick()
+    gate.resolve(reply==='busy'?{state:'busy'}:interval?
+      {state:'interval',days:3,delay:0,at:'08:00',minutes:1}:
+      {state:'estimate',line:storedWeek.line.replace('07:00','08:00'),reviewId:'ab'.repeat(16)})
+    await pending
+    if(reply==='same')$(cyclic?'cyclicMode':'weeklyMode').onclick()
+    if(reply==='same'||reply==='other'){
+      expectAdviceHeld(ui)
+      await ui.advance(60001)
+      expectAdviceHeld(ui)
+      await focusedRead(ui,cyclic,'07:00')
+    }
+    a.ok($('programDifference').hidden)
+    a.match($('occurrences').innerHTML,/Threshold met/)
+    a.equal(panel.encode(),original)
+    a.equal(ui.sent.length,1)
+    a.equal(state.writes,0)
+  }
+})

@@ -992,7 +992,12 @@
           timing ? keys!=='elapsedMs|state'||!Number.isInteger(elapsedMs)||elapsedMs<1200||elapsedMs>50000 :
           interval ? (!cycleDetails&&keys!=='days|state')||![3,4,6].includes(days) :
           keys!=='line|reviewId|state'||typeof line!=='string'||!validReview(reviewId))return unverified('unavailable')
-        if(!attached||!active())return {state:'changed'}
+        // Retire older advice before dropping a superseded timer reply.
+        // Report only the pattern to the planner. A match still requires
+        // the original draft and the complete comparison below.
+        const stillActive=attached&&active()
+        if(!countdown&&!timing&&mounted())panel.focusedReading(stillActive?(interval?'cyclic':'weekly'):null)
+        if(!stillActive)return {state:'changed'}
         if(countdown)return {state:'countdown',kind,seconds}
         if(timing)return {state:'idle',elapsedMs}
         if(cycleDetails)return {state:'interval',days,delay,at,minutes}

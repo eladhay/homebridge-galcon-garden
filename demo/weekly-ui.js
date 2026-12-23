@@ -734,6 +734,18 @@ function weekly(snapshot){
     // A disabled repeat or an Hours interval cannot match a day count.
     return plan.unit==='days'?plan.every:'hours'
   }
+  // A focused read can contradict a match even if its tab closed. A
+  // superseded reply cannot establish a new match on either tab. Keep
+  // independent pasted warnings and leave draft-only tabs alone.
+  function focusedReading(pattern){
+    let redraw=false
+    for(const [type,checks] of Object.entries(comparisons)){
+      if(type===pattern||(!checks.has('Stored')&&!checks.has('Timer')))continue
+      checks.set('Stored',pattern?{focused:true}:{interrupted:true})
+      if(type===mode)redraw=true
+    }
+    if(redraw)example(true)
+  }
   function compareEstimate(source,message,day){
     const origin=source?'Timer':'Pasted',draft=currentDraft()
     const item=message?
@@ -898,6 +910,7 @@ function weekly(snapshot){
   function showDifference(key,timing){
     const message=Array.from(comparisons[mode],([origin,item])=>{
       if(item.interrupted)return 'The stored program check closed before comparison. Read the program again.'
+      if(item.focused)return 'A newer timer reading suggests a different program type. Compare this draft with the timer again.'
       if(item.pattern){
         if(item.pattern!==mode)return 'The stored pattern differs from this draft type. Check the timer before using rain advice.'
         if(item.changed||item.zoneChanged||timing!==item.matched||(item.cycleKey&&item.cycleKey!==key)){
@@ -1612,7 +1625,7 @@ function weekly(snapshot){
   if(snapshot?.source==='editor'){
     example()
     return Object.freeze(fullEditor?{...files,pending,pendingMessage,holdAdvice,setWeeklyReader,retireTimerReview,
-      observeStored,interruptedStored,programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
+      observeStored,interruptedStored,focusedReading,programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
   }
   $('bottom').innerHTML='<span class="sub">Preview only</span><button id="next" class="primary">Return to setup'+icon.next+'</button>'
   $('next').onclick=()=>{stopPreviewClock?.();clearTimer();summary.remove();welcome();window.scrollTo(0,0);$('plan').focus({preventScroll:true})}
