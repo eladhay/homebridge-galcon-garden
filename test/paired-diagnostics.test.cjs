@@ -202,9 +202,10 @@ function restartFailure(fault, result) {
 }
 
 test('each failed paired boot stops immediately and identifies its stage',()=>{
-  const steps=['initial','upgrade','restart','disabled','status','recovery','rollback']
-  for(const [index,step] of steps.entries()){
-    assert.equal(restartFailure(step,{status:99,stderr:privateText}),31+index)
+  // Preserve the existing stage codes even when the boot order changes.
+  const stages={initial:31,upgrade:32,capped:38,restart:33,disabled:34,status:35,recovery:36,rollback:37}
+  for(const [step,code] of Object.entries(stages)){
+    assert.equal(restartFailure(step,{status:99,stderr:privateText}),code)
   }
   assert.equal(restartFailure('upgrade',{status:0,stderr:'',stdout:privateText}),32)
   assert.equal(restartFailure('rollback',{status:null,signal:'SIGTERM',stderr:notice}),37)

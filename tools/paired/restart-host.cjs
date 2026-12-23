@@ -22,7 +22,7 @@ process.umask(0o077)
 
 async function boot(step) {
   const first=step==='initial', disabled=step==='disabled'
-  a.ok(['initial','upgrade','restart','disabled','status','recovery','rollback'].includes(step))
+  a.ok(['initial','upgrade','capped','restart','disabled','status','recovery','rollback'].includes(step))
   const dir=process.cwd()
   a.equal(process.env.HOME,dir)
   a.ok(basename(dir).startsWith('test-garden-'))
@@ -65,7 +65,8 @@ async function boot(step) {
   lamp.updateValue(true).onSet(()=>a.fail('Sibling write'))
   const seconds=step==='upgrade'?77:step==='recovery'?43:0
   const root=join(dirname(dir),'host','node_modules','homebridge-galcon-garden')
-  const config={name:'Garden',duration:60,maximumDuration:10800,enabled:!disabled,
+  const capped=step==='capped', maximumDuration=capped?60:10800
+  const config={name:'Garden',duration:60,maximumDuration,enabled:!disabled,
     address:fixture.timer,addressType:'public'}
   if(step!=='status')config.enableControl=true
   let Type,device,registered=0,errors=0
@@ -83,9 +84,9 @@ async function boot(step) {
     updates.push(JSON.parse(JSON.stringify(P.serialize(device))))
   })
   phase='launch'
-  const io=install(root,api,seconds,fixture.timer,step!=='status')
+  const io=install(root,api,seconds,fixture.timer,step!=='status',maximumDuration)
   const p=new Type({warn(){},error(){errors++}},config,api)
-  const previous={upgrade:'initial',restart:'upgrade',disabled:'restart',status:'disabled',recovery:'status',rollback:'recovery'}
+  const previous={upgrade:'initial',capped:'upgrade',restart:'capped',disabled:'restart',status:'disabled',recovery:'status',rollback:'recovery'}
   const ch=key=>{
     const valveService=device.getService(h.Service.Valve)
     a.ok(valveService.testCharacteristic(C[key]))
@@ -95,6 +96,10 @@ async function boot(step) {
     const saved=load(previous[step])
     device=P.deserialize(saved)
     a.equal(device.UUID,saved.UUID)
+    if(capped || step==='restart'){
+      a.equal(ch('SetDuration').props.maxValue,capped?10800:60)
+      a.equal(ch('SetDuration').value,capped?10800:60)
+    }
     if(disabled || step==='rollback')a.equal(ch('Active').value,1)
     p.configureAccessory(device)
   }
@@ -102,6 +107,7 @@ async function boot(step) {
   a.equal(errors,0)
   a.equal(registered,first?1:0)
   a.equal(Boolean(p.valve),!disabled)
+  if(capped || step==='restart')a.equal(updates.length,1)
   a.equal(device.services.filter(s=>s.UUID===h.Service.Valve.UUID).length,1)
   const valve=device._associatedHAPAccessory
   // A new allocation based on registration order must fail this comparison.
@@ -177,7 +183,7 @@ async function boot(step) {
       const {characteristics:items}=await client.setCharacteristics(values)
       a.equal(expectedWrite,undefined)
       a.deepEqual(items.map(c=>c.aid+'.'+c.iid).sort(),Object.keys(values).sort())
-      return items.map(c=>c.status??0)
+      return Object.keys(values).map(id=>items.find(c=>c.aid+'.'+c.iid===id).status??0)
     }
     async function check(time,zone,duration=60) {
       const values=await read([...fields,'lamp'])
@@ -205,6 +211,14 @@ async function boot(step) {
     phase='graph'
     const {accessories}=await client.getAccessories()
     a.equal(accessories.length,3)
+    if(step==='upgrade' || capped || step==='restart'){
+      const fields=accessories.find(item=>item.aid===valve.aid).services.flatMap(s=>s.characteristics)
+      const duration=fields.find(c=>c.iid===ch('SetDuration').iid)
+      a.equal(duration.minValue,60)
+      a.equal(duration.minStep,60)
+      a.equal(duration.maxValue,maximumDuration)
+      a.equal(fields.find(c=>c.iid===ch('RemainingDuration').iid).maxValue,10800)
+    }
     const graph=accessories.flatMap(item=>item.services.flatMap(service=>
       service.characteristics.map(c=>[item.aid,service.iid,service.type,c.iid,c.type]))).sort()
     if(first)save('graph',graph)
@@ -214,13 +228,13 @@ async function boot(step) {
     a.deepEqual(io.commands,[])
     phase='zone'
     let changedZone
-    async function changeZone(value) {
+    async function changeZone(value,duration=60) {
       const count=updates.length
       a.deepEqual(await set({IsConfigured:value}),[0])
       a.equal(updates.length,count+1)
       changedZone=updates[count]
       a.equal(changedZone.context.gardenZoneEnabled,Boolean(value))
-      await check(0,value)
+      await check(0,value,duration)
     }
     if(first) {
       await changeZone(0)
@@ -231,7 +245,26 @@ async function boot(step) {
       await check(0,0)
       a.equal((await set({Active:1}))[0],h.HAPStatus.SERVICE_COMMUNICATION_FAILURE)
       await check(0,0)
-      await changeZone(1)
+      // Persist a long selection in the actual zone update before lowering the limit.
+      a.deepEqual(await set({SetDuration:10800}),[0])
+      await changeZone(1,10800)
+    }else if(capped) {
+      phase='capped'
+      // A controller can still send the old duration with On in either order.
+      const busy=h.HAPStatus.RESOURCE_BUSY, invalid=h.HAPStatus.INVALID_VALUE_IN_REQUEST
+      a.deepEqual(await set({Active:1,SetDuration:10800}),[busy,invalid])
+      a.deepEqual(await set({SetDuration:10800,Active:1}),[invalid,busy])
+      a.equal(io.startChecks,0)
+      a.deepEqual(io.commands,[])
+      await check(0,1)
+      const before=io.samples
+      a.deepEqual(await set({Active:1}),[0])
+      a.equal(io.startChecks,1)
+      a.equal(io.samples,before+2) // No duration in this request. Recheck idle and read back.
+      a.deepEqual(io.commands,[{action:'start',seconds:60}])
+      await check(60,1)
+      a.deepEqual(await set({Active:0}),[0])
+      await check(0,1)
     }else if(step==='restart') {
       phase='combined'
       a.deepEqual(await set({SetDuration:10800}),[0])
@@ -257,7 +290,7 @@ async function boot(step) {
     }
     phase='save'
     // Persist the exact update delivered to Homebridge, before any later reads.
-    const cache=changedZone??P.serialize(device)
+    const cache=capped?updates[0]:changedZone??P.serialize(device)
     a.equal(cache.plugin,'homebridge-galcon-garden')
     a.equal(cache.platform,'GalconGarden')
     a.equal(cache.context.gardenZoneEnabled,!first)
@@ -275,8 +308,9 @@ async function boot(step) {
   a.equal(io.profiles,io.workers)
   a.equal(io.killed,0)
   a.equal(io.closed,io.workers)
-  a.equal(io.startChecks,step==='restart'?1:0)
-  a.deepEqual(io.commands,step==='restart'?[{action:'start',seconds:60}]:step==='upgrade'?[{action:'stop'}]:[])
+  a.equal(io.startChecks,capped || step==='restart'?1:0)
+  a.deepEqual(io.commands,capped?[{action:'start',seconds:60},{action:'stop'}]:
+    step==='restart'?[{action:'start',seconds:60}]:step==='upgrade'?[{action:'stop'}]:[])
   console.log('checked')
 }
 boot(process.argv[2]).catch(fail)

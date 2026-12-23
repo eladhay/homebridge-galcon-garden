@@ -10,7 +10,7 @@ const diagnostics = require('./diagnostics.cjs')
 
 // The public workflow suppresses stdout and stderr. Report the current boot
 // through the parent's exit status. Never forward a child's exit code.
-const bootCode={initial:31,upgrade:32,restart:33,disabled:34,status:35,recovery:36,rollback:37}
+const bootCode={initial:31,upgrade:32,capped:38,restart:33,disabled:34,status:35,recovery:36,rollback:37}
 const warningCode={'pairing-length':41,events:42,characteristic:43,runtime:44,unclassified:45}
 
 module.exports = function rehearsal(dir,host,mark) {
@@ -31,7 +31,7 @@ module.exports = function rehearsal(dir,host,mark) {
   let boots=0
   return stage=>{
     assert.equal(stage,order.shift())
-    const steps=stage==='upgrade'?['upgrade','restart','disabled','status','recovery']:[stage]
+    const steps=stage==='upgrade'?['upgrade','capped','restart','disabled','status','recovery']:[stage]
     for(const step of steps) {
       mark(bootCode[step])
       const result=spawnSync(process.execPath,[...args,path.join(__dirname,'restart-host.cjs'),step],{
@@ -51,6 +51,6 @@ module.exports = function rehearsal(dir,host,mark) {
       assert.ok(result.stdout==='checked\n','Unexpected restart output')
       boots++
     }
-    if(stage==='rollback')assert.equal(boots,7)
+    if(stage==='rollback')assert.equal(boots,8)
   }
 }

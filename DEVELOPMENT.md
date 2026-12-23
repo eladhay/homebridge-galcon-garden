@@ -32,7 +32,9 @@ node test/upgrade.cjs --paired
 node tools/paired/check.cjs
 ```
 
-The upgrade and Linux checks use a reduced, checksummed preview.4 fixture. They work in a single-commit checkout. The fixture contains five unchanged runtime sources and a minimal manifest. It deliberately omits the previous UI and documentation. The paired check keeps its own disposable HomeKit pairing through upgrades and rollback. It verifies that an intentional simulated Start has a fresh preflight and an independent readback. An automatic command at startup is a failure.
+The upgrade and Linux checks use a reduced, checksummed preview.4 fixture. They work in a single-commit checkout. The fixture contains five unchanged runtime sources and a minimal manifest. It deliberately omits the previous UI and documentation. The paired check keeps one disposable HomeKit pairing through eight boots. It checks each intentional simulated Start with a fresh preflight and an independent readback. Any command at startup fails the test.
+
+The upgrade saves a three-hour duration. The next boot lowers **Maximum per run** to one minute. Using the same pairing, a fresh test client reads the new limit and sends the old duration together with Start in both field orders. The test checks that neither request reaches the simulated valve. It then starts a one-minute run and stops it early. A further boot restores the three-hour limit and checks the same accessory and characteristic IDs. Apple Home display and Bluetooth timing need separate checks.
 
 ### Diagnosing a failed paired check
 
@@ -48,6 +50,15 @@ The Verify workflow hides command output to protect pairing data. For `node tool
 | 63–66 | Overview reads (63–64) or full visits (65–66), shared connection first in each pair |
 
 The `scenarioCode` table in the source checkout’s `tools/paired/check.cjs` lists every scenario by name. Keep raw output, local paths and pairing records out of public reports.
+
+For `node test/upgrade.cjs --paired`, codes 31–38 identify the boot that failed. The one-minute check has its own code so that earlier reports keep their meaning.
+
+| Exit code | Boot |
+| --- | --- |
+| 31, 32 | Initial install (31) or upgrade (32) |
+| 38, 33 | One-minute limit (38) or restored limit (33) |
+| 34, 35 | Plugin disabled (34) or status only (35) |
+| 36, 37 | Recovery (36) or rollback (37) |
 
 ## Editor and weather
 

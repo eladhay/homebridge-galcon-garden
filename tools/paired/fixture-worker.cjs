@@ -23,7 +23,7 @@ function serviceFiles(fs,mask) {
   })
 }
 
-module.exports=function install(root,api,seconds,timer,control) {
+module.exports=function install(root,api,seconds,timer,control,maximumDuration) {
   const events={workers:0,profiles:0,samples:0,startChecks:0,commands:[],closed:0,killed:0}
   const previous=createHash('sha256').update(readFileSync(join(root,'transport.js'))).digest('hex')===
     '14fc2a34b91d37af1643f2820ae22512c1908bfe50e05cb92b8645cb3a88eff3'
@@ -51,7 +51,7 @@ module.exports=function install(root,api,seconds,timer,control) {
     worker.stdin.on('data',chunk=>{
       const op=JSON.parse(chunk)
       if(!ready) {
-        assert.deepEqual(op,{address:timer,addressType:'public',control,maximumDuration:10800})
+        assert.deepEqual(op,{address:timer,addressType:'public',control,maximumDuration})
         ready=true
         events.profiles++
         setImmediate(()=>worker.stdout.write('{"ready":true}\n'))

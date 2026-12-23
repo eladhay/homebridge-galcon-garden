@@ -142,7 +142,7 @@ async function withRegistry(packages,run){
 }
 
 // Paired run exit codes for the quiet CI wrapper. See tools/paired/restart.cjs
-// for the seven boot codes (31–37) and fatal diagnostic codes (41–45).
+// for the eight boot codes (31–38) and fatal diagnostic codes (41–45).
 async function rehearse(dir,uiRoot,paired,mark){
   const prior=join(dir,'prior'),site=join(dir,'host'),dest=join(site,'node_modules',name)
   fs.mkdirSync(site)
@@ -233,7 +233,7 @@ async function rehearse(dir,uiRoot,paired,mark){
   a.equal(fs.existsSync(dest),false)
   return {from:previous.version,to:candidate.version,rollback:true,uninstalled:true,
     synthetic:true,sameUUID:true,disabledZonePreserved:true,
-    ...(restart?{pairedBoots:7,simulatedStarts:1,simulatedStops:1,automaticCommands:0}:{commands:0})}
+    ...(restart?{pairedBoots:8,simulatedStarts:2,simulatedStops:2,automaticCommands:0}:{commands:0})}
 }
 if(process.argv[2]==='--child'){
   exercise().catch(err=>{console.error(err);process.exitCode=1})
@@ -246,7 +246,7 @@ if(process.argv[2]==='--child'){
     // An unknown phase must never turn a failure into a successful process.
     code=1
     a.ok(Number.isInteger(status)&&((status>=21&&status<=25)||
-      (status>=31&&status<=37)||(status>=41&&status<=45)))
+      (status>=31&&status<=38)||(status>=41&&status<=45)))
     code=status
   }
   async function run(){
@@ -259,7 +259,7 @@ if(process.argv[2]==='--child'){
     }
     // Only report success after the disposable controller has been removed.
     if(flags[0]==='--registry')console.log('Loopback registry passed four installs by name and two UI X draft checks')
-    if(paired)console.log('One disposable HomeKit pairing passed upgrade, disabled startup, status only, recovery and rollback with a simulated timer')
+    if(paired)console.log('One disposable HomeKit pairing passed upgrade, duration limit changes, disabled startup, status only, recovery and rollback with a simulated timer')
     console.log(JSON.stringify(summary))
   }
   run().catch(error=>{
