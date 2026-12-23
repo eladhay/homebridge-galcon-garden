@@ -207,7 +207,10 @@ async function boot(step) {
       a.equal(values.SetDuration.value,duration)
       a.equal(values.IsConfigured.value,zone)
     }
-    await check(seconds,step==='upgrade'?0:1)
+    // A previous boot disabled Bluetooth and then observed status-only
+    // settings. Restoring the old grant must not re-enable the zone.
+    const guarded=step==='recovery' || step==='rollback'
+    await check(seconds,step==='upgrade' || guarded ? 0 : 1)
     phase='graph'
     const {accessories}=await client.getAccessories()
     a.equal(accessories.length,3)
@@ -279,6 +282,8 @@ async function boot(step) {
       await check(60,1)
       // Save during simulated watering. This flag must never replay a Start.
     }else if(disabled) {
+      a.equal(updates.length,1)
+      a.equal(updates[0].context.gardenManualAccess,'revoked')
       a.equal((await set({Active:1}))[0],h.HAPStatus.SERVICE_COMMUNICATION_FAILURE)
       a.equal(io.samples,0)
     }else if(step==='status'){
@@ -287,13 +292,29 @@ async function boot(step) {
         a.equal((await set({Active:value}))[0],h.HAPStatus.SERVICE_COMMUNICATION_FAILURE)
       }
       await check(0,1)
+      a.equal(device.context.gardenManualAccess,'revoked')
+    }else if(guarded){
+      if(step==='recovery'){
+        a.equal(updates.length,1)
+        a.equal(updates[0].context.gardenZoneEnabled,false)
+        a.equal(updates[0].context.gardenManualAccess,'manual')
+      }
+      const before=io.samples
+      a.deepEqual(await set({Active:1}),[h.HAPStatus.SERVICE_COMMUNICATION_FAILURE])
+      a.equal(io.samples,before)
+      a.equal(io.startChecks,0)
+      a.deepEqual(io.commands,[])
+      await check(seconds,0)
+      // Keep the active snapshot for rollback. The older build must
+      // discard stale activity but retain the disabled zone when idle.
+      if(step==='rollback')await changeZone(1)
     }
     phase='save'
     // Persist the exact update delivered to Homebridge, before any later reads.
     const cache=capped?updates[0]:changedZone??P.serialize(device)
     a.equal(cache.plugin,'homebridge-galcon-garden')
     a.equal(cache.platform,'GalconGarden')
-    a.equal(cache.context.gardenZoneEnabled,!first)
+    a.equal(cache.context.gardenZoneEnabled,!first && step!=='recovery')
     save(step,cache)
   } finally {
     try {
