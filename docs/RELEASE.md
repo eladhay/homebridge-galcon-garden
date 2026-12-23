@@ -21,6 +21,14 @@ The HOOBS Mac app 5.1.8 listed the plugin on a running bridge. **Plugin Configur
 
 In an offline replay, a missing catalog result stopped the page before the client requested details about the installed plugin. With sample catalog details and a simulated ready signal, the client opened an editor frame. We did not capture the app’s catalog response during the visit. The cause of the blank pane and native Save behavior remain unverified. [Keep an existing pairing](INSTALL.md#if-plugin-config-is-missing-or-blank).
 
+### Rain off comparison
+
+On one GL7001A, the connected Galcon BT app showed a day picker before a pause. During a one-day pause, it displayed an **Until** date without a time and a **Cancel Rain Off** button. The owner used that button and reported that the picker returned to zero and the expected next irrigation reappeared.
+
+The reader took two matching status samples and two matching program samples on each visit. All 20 program bytes matched the starting record before, during and after the pause. Of the three status positions compared against the normal idle signature, only the last byte differed during the pause. It returned to zero after cancellation. The comparison excluded a possible battery field.
+
+One comparison cannot establish the meaning of that byte. No scheduled start or natural expiry was observed during this check. Garden cannot yet detect a pause reliably, cancel one or enable automatic rain skips.
+
 ### Rain off timing
 
 A separate read of an idle GL7001A matched the original program twice. After connection and profile checks, the first status took about 1.7 seconds from the start of the refresh step. The final status after both program reads arrived about 3.8 seconds from that same starting point. The reader sent no suspension or watering command.
@@ -33,7 +41,7 @@ In a test dashboard, the packaged editor in Chrome used a temporary copy of the 
 
 1. **Time one idle check** reported idle. **Read stored program** obtained two matching samples in a separate request.
 2. **Review as draft → Replace preview** used the existing reading. The selected weekdays, numbered start, time and duration matched the reference. Rain advice stayed off.
-3. Switching from a fixed pause example to [**Days only · end unknown**](WEATHER.md#check-pause-coverage) cleared the earlier estimates and showed the next two draft starts.
+3. Switching from a fixed pause example to the [day-count view](WEATHER.md#check-pause-coverage) cleared the earlier estimates and showed the next two draft starts.
 
 No settings were saved. This check did not exercise the native HOOBS form, suspend irrigation or verify when watering would resume.
 

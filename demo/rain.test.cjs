@@ -273,18 +273,19 @@ test('first-only comparison narrows the draft without a weather request or a new
   a.equal($('pauseUntil').value,'')
   a.equal(calls(),0)
 })
-test('days alone show draft starts without a pause estimate or a weather request',async()=>{
+test('a day count or an Until date without a time shows draft starts without a pause estimate or weather request',async()=>{
   const start=Date.UTC(2027,3,17,7,30)
   const panel=rainPanel(start-60000),{$,calls,setNow,refresh}=panel
   await openPlan(panel,'cyclic',{first:'2027-04-17',unit:'hours',at:'07:30',every:1})
   const choose=value=>{$('pauseHours').value=value;$('pauseHours').onchange()}
   $('pauseCheck').open=true
-  a.match($('pauseCheck').innerHTML,/<option value="days">Days only · end unknown<\/option>/)
+  a.match($('pauseCheck').innerHTML,/<option value="days">Days or date · no time<\/option>/)
   choose('6')
   const oldOffer=$('pauseFirst').onclick
   oldOffer()
   a.equal($('pauseUntil').value,'2027-04-17T07:41')
   a.ok($('pauseTiming').textContent)
+  a.match($('pauseHelp').textContent,/time zone.*day count.*Until.*without a time.*Days or date · no time/)
   choose('days')
   oldOffer()
   a.equal($('pauseHours').value,'days')
@@ -293,9 +294,10 @@ test('days alone show draft starts without a pause estimate or a weather request
   for(const id of ['pauseWindow','pauseTiming','pauseWhen','pauseRain','pauseOffer','pauseDays'])
     a.equal($(id).textContent,'',id)
   a.match($('pauseSummary').textContent,/end unknown/i)
-  a.match($('pauseNote').textContent,/day count.*Rain off.*ends/)
+  a.match($('pauseNote').textContent,/day count.*Until.*without a time.*draft starts.*Rain off.*skip/)
   a.match($('pauseNext').textContent,/draft.*07:30.*08:30.*UTC/i)
-  a.match($('pauseHelp').textContent,/confirm.*resume/i)
+  a.match($('pauseHelp').textContent,/Galcon BT.*Status.*Next irrigation.*Cancel Rain Off.*check Status again/)
+  a.doesNotMatch($('pauseHelp').textContent+' '+$('pauseNote').textContent,/\b(?:zero|0|midnight)\b|\d{1,2}:\d{2}/i)
   setNow(start-500,1500)
   refresh()
   a.equal($('pauseNext').textContent,'')

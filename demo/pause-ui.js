@@ -2,11 +2,12 @@
 // The length is a viewing preference, never a timer setting.
 function pausePanel($,Plan,Rain,refresh){
   const box=$('pauseCheck')
+  const daysLabel='Days or date · no time'
   box.innerHTML='<summary>Check pause coverage</summary>'+
     '<p>See which starts a pause from now could affect. This uses your draft only. No timer settings change.</p>'+
     '<label>Pause length<select id="pauseHours" autocomplete="off" aria-describedby="pauseHelp">'+
     [6,12,24,48,72].map(n=>'<option value="'+n+'"'+(n===24?' selected':'')+'>'+n+' hours</option>').join('')+
-    '<option value="until">Exact end time</option><option value="days">Days only · end unknown</option></select></label>'+
+    '<option value="until">Exact end time</option><option value="days">'+daysLabel+'</option></select></label>'+
     '<div id="pauseExact" hidden><label>End in <span id="pauseZone"></span>'+
     '<input type="datetime-local" id="pauseUntil" step="60" autocomplete="off" aria-describedby="pauseHelp"></label></div>'+
     '<p id="pauseWindow"></p>'+
@@ -56,7 +57,7 @@ function pausePanel($,Plan,Rain,refresh){
     $('pauseSummary').textContent='Review the timing'
     $('pauseNote').textContent=message
   }
-  // Galcon BT can offer days without a release time. Show only the draft
+  // Galcon BT can show days or a date without a release time. Show only the draft
   // calendar and look back one run length so an active start cannot disappear.
   function daysOnly(value,now,latest){
     let rows
@@ -72,7 +73,7 @@ function pausePanel($,Plan,Rain,refresh){
     const label=row=>row.date+' at '+row.at
     const following=next&&!next.reason&&next.utc>first.utc
     $('pauseSummary').textContent='Suspension end unknown'
-    $('pauseNote').textContent='A day count in Rain off does not tell you when the pause ends or which starts it would skip.'
+    $('pauseNote').textContent='A day count or an “Until” date without a time cannot tell you which draft starts Rain off would skip.'
     $('pauseNext').textContent='Next draft start · '+label(first)+
       (following?' · Following draft start · '+label(next):'')+' · '+value.zone
   }
@@ -171,9 +172,9 @@ function pausePanel($,Plan,Rain,refresh){
     lastZone=value?.zone
     $('pauseZone').textContent=lastZone||'draft time zone'
     $('pauseHelp').textContent=unknown?
-      'Confirm when watering will resume and check the next irrigation in Galcon BT.':exact?
-      'Use the time zone shown above. If Galcon BT gives only a date or a number of days, the exact end is unknown.':
-      'These examples use elapsed hours. Check Galcon BT for the available options and when watering would resume.'
+      'In Galcon BT, check Status → Next irrigation. If you end an active pause with Cancel Rain Off, check Status again.':exact?
+      'Use the time zone shown above. For a day count or an “Until” date without a time, choose '+daysLabel+'.':
+      'These examples use elapsed hours. If Galcon BT shows only days or a date, choose '+daysLabel+'.'
     if(!box.open){
       $('pauseSummary').textContent=$('pauseNote').textContent=''
       return

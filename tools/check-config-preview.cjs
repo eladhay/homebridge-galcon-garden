@@ -514,10 +514,12 @@ async function check(){
     expect(p('pauseSummary').textContent==='1 start · 10 min'&&p('pauseCompare').hidden)
     expect(encoded()===daily&&p('pauseRain').textContent.includes('1 to review'))
     checkCredit(p('pauseCredit'))
-    step('days without an end clear the comparison and preserve the Cyclic draft')
+    step('days or a date without a time clear the comparison and preserve the Cyclic draft')
     p('pauseHours').value='days'
     p('pauseHours').dispatchEvent(new Event('change',{bubbles:true}))
     expect(p('pauseSummary').textContent==='Suspension end unknown')
+    expect(/day count.*Until.*without a time/.test(p('pauseNote').textContent))
+    expect(/Cancel Rain Off.*check Status again/.test(p('pauseHelp').textContent))
     expect(p('pauseNext').textContent.includes(priorDate+' at 07:00'))
     expect(p('pauseCompare').hidden&&p('pauseExact').hidden&&p('pauseUntil').value!==priorDate+'T07:11')
     expect(['Window','Days','Timing','When','Rain','Offer'].every(name=>!p('pause'+name).textContent))

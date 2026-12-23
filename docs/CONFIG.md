@@ -98,6 +98,8 @@ In the sample below, Friday’s 24-minute run would finish at 07:01. A pause end
 
 A mismatch, clock change, stale forecast or missing coverage can prevent a result. The comparison clears after at most five minutes, at the start time or when you leave or edit the plan. It cannot pause a timer.
 
+**If Galcon BT shows an Until date without a time**, choose **Check pause coverage → Days or date · no time**. You can still review upcoming draft starts. [Check the pause in the connected app](WEATHER.md#check-pause-coverage) before relying on the next irrigation.
+
 ## Read time left once
 
 Keep your current permissions. A saved, enabled timer supports this check in both **Status only** and **Manual** modes. Never start a run to diagnose a display problem.

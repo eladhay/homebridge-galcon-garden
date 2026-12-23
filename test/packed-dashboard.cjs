@@ -1057,7 +1057,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.ok(await field('enable3').isChecked())
   assert.equal(await field('time4').inputValue(),'06:37')
   assert.ok(await save.isDisabled())
-  // A day count gives no release time. Drop the prior estimate while
+  // A day count or date gives no release time. Drop the prior estimate while
   // keeping the confirmed, unsaved Weekly draft and its calendar.
   const preview=()=>field('gg-planner').evaluate(el=>el.gardenPlanner.encode())
   const weekly=await preview()
@@ -1068,8 +1068,10 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.equal(await field('pauseSummary').textContent(),'2 starts · 48 min')
   assert.equal(await field('pauseDays > div').count(),2)
   assert.ok(await field('pauseFirst').isVisible())
-  await field('pauseHours').selectOption({label:'Days only · end unknown'})
+  await field('pauseHours').selectOption({label:'Days or date · no time'})
   assert.equal(await field('pauseSummary').textContent(),'Suspension end unknown')
+  assert.match(await field('pauseNote').innerText(),/day count.*Until.*without a time/)
+  assert.match(await field('pauseHelp').innerText(),/Cancel Rain Off.*check Status again/)
   assert.ok(await field('pauseNext').isVisible())
   assert.equal(await field('pauseNext').textContent(),
     'Next draft start · 2027-01-04 at 06:37 · Following draft start · 2027-01-06 at 06:37 · UTC')

@@ -8,7 +8,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 - Start the full 12-second [BlueZ search](docs/INSTALL.md#optional-bluez-discovery) after the service confirms startup. A slow reply could hide a second timer with the same identifier. The direct setup tool also checks local access before offering to search.
 
-- When **Rain off** only gives a number of days, [review upcoming draft starts](docs/WEATHER.md#check-pause-coverage) without assuming a suspension end time.
+- When **Rain off** shows days or an **Until** date without a time, use [**Days or date · no time**](docs/WEATHER.md#check-pause-coverage) to review the next draft starts. The guide shows where to find **Cancel Rain Off** during an active pause.
 - Explain [what to check if HOOBS shows only the configuration heading](docs/INSTALL.md#if-plugin-config-is-missing-or-blank) while the bridge is running.
 - Let a running Garden bridge keep Bluetooth priority when the settings reader uses another copy of the plugin. If the reader detects a worker during a read, it discards the result.
 - Preserve the author’s GitHub URL when npm reads the package. Check the author and all three support links during staging.

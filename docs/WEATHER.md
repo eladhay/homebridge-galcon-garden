@@ -37,9 +37,13 @@ The two-hour limit runs from receipt. A file can be fresh now and already too ol
 
 A pause on a controller can affect several starts. The planner models the timing only. A choice shown here does not establish that the timer offers it or resumes automatically.
 
-If **Rain off** in Galcon BT shows days without a confirmed end time, open **Check pause coverage** and choose **Days only · end unknown**. The listed starts come from your draft. Do not convert days to hours or assume a midnight cutoff. The display alone cannot tell you which runs the timer will skip or when watering will resume.
+If **Rain off** shows a day count or an **Until** date without a time, choose **Check pause coverage → Days or date · no time**. Garden clears the earlier estimate and lists upcoming draft starts. A date alone cannot tell you which starts will be skipped. Leave **Exact end time** for cases where you know the release time. Do not assume midnight or count 24 hours per day.
 
-If the picker offers **0 days**, the option alone cannot confirm that saving zero cancels an active pause. A falling count also cannot tell you whether watering will restart. Reconnect to the timer in Galcon BT and check the suspension status and next irrigation before relying on the schedule. An idle valve in Home tells you only about the current run.
+To check an existing pause on a GL7001A, follow these steps.
+
+1. Connect in Galcon BT and open **Rain off**. During a pause you may see an **Until** date and **Cancel Rain Off**. The inactive screen can show a day picker instead.
+2. To keep the pause, leave the controls alone. To end it early, use **Cancel Rain Off** if available and wait for confirmation. If the control is missing or the result is unclear, reconnect and check the timer before making other changes.
+3. Check **Status → Next irrigation** against the saved program. In [one comparison](RELEASE.md#rain-off-comparison), the picker returned to **0 days** after cancellation. Entering zero manually and waiting for a pause to expire are both unverified. An idle valve in Home tells you only about the current run.
 
 To compare a hypothetical pause with a known duration or end time, follow these steps.
 

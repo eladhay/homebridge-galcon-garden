@@ -1118,6 +1118,11 @@ test('a day count alone cannot revive a conflicting stored comparison on either 
   $('cyclicMode').onclick()
   await focusedRead(ui,true,'07:00',{partial:true})
   expectAdviceHeld(ui)
+  $('pauseHours').value='days'
+  $('pauseHours').onchange()
+  a.match($('pauseNote').textContent,/Recheck the estimate/)
+  a.equal($('pauseNext').textContent,'')
+  a.match($('pauseHelp').textContent,/Cancel Rain Off.*check Status again/)
   $('weeklyMode').onclick()
   expectAdviceHeld(ui)
   $('cyclicMode').onclick()
