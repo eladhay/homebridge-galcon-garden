@@ -654,23 +654,33 @@ function withHelper(page,path){
   return page.replace(marker,'window.sampleModal=Object.freeze({')
     .replace('<body>',()=>'<body><script>('+String(fixtureParent)+')()</script><script>'+helper+'\n</script>')
 }
+// CI suppresses both streams. Only these fixed phase numbers leave the job.
+// 70 setup, 71 sample host, 72–75 guide renders, 76 inline editor,
+// 77 pinned UI X helper, 78 temporary directory cleanup.
+// Add 10 for a timeout reported directly or wrapped by the page wait.
+// Never derive a code from a page, a path, an error message or an exit status.
+const guidePhases={'weekly-reader':72,'mode-compare':73,'weekly-view':74,'stored-program':75}
+let phase=70
 async function main(){
   const tmp=mkdtempSync(join(tmpdir(),'garden-test-'))
   try {
     const file=process.argv[2]
+    if(file)phase=77
     let source=readFileSync(resolve(__dirname,'../demo/Galcon-Plugin-Config.html'),'utf8')
     if(file)source=withHelper(source,file)
     const page=join(tmp,'check.html')
 
     writeFileSync(page,source.replace('<body>','<body><script>for(const k of ["error","securitypolicyviolation","unhandledrejection"])window.addEventListener(k,()=>document.body.dataset.error=k)</script>')
       .replace('</body>',()=>'<script>('+String(check)+')().catch(()=>document.body.dataset.error="check")</script></body>'))
+    if(!file)phase=71
     const dom=await browser({html:page,width:840,height:1100,tmp})
     const body=dom.match(/<body[^>]*>/)[0]
     assert.ok(body.includes('data-step="passed"')&&!body.includes('data-error='),body)
     // The illustrated guide supplies its own sample host. Exercise that
     // separate read and review path without replacing the committed image.
     if(!file){
-      for(const id of ['weekly-reader','mode-compare','weekly-view','stored-program']){
+      for(const [id,code] of Object.entries(guidePhases)){
+        phase=code
         const html=join(tmp,id+'.html'),png=join(tmp,id+'.png')
         writeFileSync(html,render(id))
         const sample=await browser({html,width:672,height:shots[id],tmp,png})
@@ -679,7 +689,17 @@ async function main(){
       console.log('Weekly estimate, program comparison and stored Weekly and Cyclic patterns rendered with sample data.')
     }
     console.log('Sample setup, consent, weekly comparison, narrow layout, cyclic, pause impact, rain, forecast import, Weekly estimate review, removal and discard passed in '+(webkit?'WebKit':'Chrome')+(file?' using the UI X 5.30.2 browser helper.':'.'))
-    if(!file)await require('./check-inline-editor.cjs')()
-  } finally {rmSync(tmp,{recursive:true,force:true})}
+    if(!file){
+      phase=76
+      await require('./check-inline-editor.cjs')()
+    }
+  } finally {
+    try{rmSync(tmp,{recursive:true,force:true})}
+    catch(error){phase=78;throw error}
+  }
 }
-main().catch(e=>{console.error(e);process.exitCode=1})
+main().catch(error=>{
+  const timedOut=error?.name==='TimeoutError'||error?.cause?.name==='TimeoutError'
+  process.exitCode=phase+(timedOut?10:0)
+  console.error(error)
+})
