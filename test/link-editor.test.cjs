@@ -118,9 +118,10 @@ test('only a confirmed Python import failure gives library advice and never reve
       a.equal(state.reads,before+2)
       a.match(message,/could not load.*PyGObject \(gi\), Gio and GLib/)
       a.match(message,/Optional BlueZ discovery/)
+      a.match(message,/use a second Linux scanner/)
     }else{
       a.match(message,/could not be confirmed/)
-      a.doesNotMatch(message,/could not load|PyGObject|Gio|GLib/)
+      a.doesNotMatch(message,/could not load|PyGObject|Gio|GLib|second Linux scanner/)
     }
     a.match(message,/Keep existing links/)
     a.match(message,/Check this server/)

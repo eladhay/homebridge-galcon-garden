@@ -372,7 +372,8 @@
           if(data.result==='bindings-unavailable'){
             message='System Python could not load the required libraries. Keep existing links. '+
               'Ask your host administrator to check PyGObject (gi), Gio and GLib. '+
-              'See Optional BlueZ discovery in the setup guide. Once fixed, choose Check this server.'
+              'See Optional BlueZ discovery in the setup guide. Once fixed, choose Check this server. '+
+              'For a new link, the guide also explains how to use a second Linux scanner.'
             return
           }
           searchReady=true
@@ -1055,7 +1056,9 @@
           try{ending=readResult(raw).address.slice(-5);$('enabled').checked=true}
           catch(error){
             resultError=practice?linkHelp:error.message==='discovery'?
-              'This is the discovery result. On the Linux bridge, run node setup/status.cjs --verify and paste the line when prompted. Return here with the JSON printed after Idle verified.':
+              'This is a discovery result. Clear this field. If you scanned on the same Linux bridge, run node setup/status.cjs --verify there. '+
+              'For a second scanner, restart node setup/status.cjs --from-scanner on the bridge before a fresh scan. '+
+              'Paste only the JSON printed after Idle verified.':
               'Paste the complete JSON printed after Idle verified. To save only a draft, clear this field.'
           }
         }

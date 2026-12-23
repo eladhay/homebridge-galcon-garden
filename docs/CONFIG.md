@@ -29,7 +29,7 @@ Before pasting anything, choose **Check this server**. This tests local adapter 
 If the editor offers **Check Python support**, Linux has restricted direct discovery. Choose it before entering a timer name. The editor uses system Python to load the libraries for the optional BlueZ route. This step does not scan or contact a timer.
 
 - **The libraries loaded.** Confirm with the host administrator that BlueZ is running and the editor may use it. Only the separate timer search can test range.
-- **System Python could not load the required libraries.** Stop new setup and keep any existing link. Ask the host administrator to check [PyGObject (`gi`), Gio and GLib](INSTALL.md#optional-bluez-discovery). Once fixed, choose **Check this server** again.
+- **System Python could not load the required libraries.** Stop local discovery and keep any existing link. Ask the host administrator to check [PyGObject (`gi`), Gio and GLib](INSTALL.md#optional-bluez-discovery). Once fixed, choose **Check this server** again.
 - **Python support could not be confirmed.** The result is inconclusive. Keep any existing link and choose **Check this server** again when ready. A timeout alone tells you nothing about installed libraries.
 
 Guided terminal setup on the same ordinary account needs the same discovery access. If direct discovery is unavailable, both methods require working Python bindings and a running BlueZ service. Keep the editor unprivileged.
@@ -48,7 +48,7 @@ A missing match, busy timer or expired selection leaves the link unverified. Che
 
 ### Link with a terminal result
 
-As an alternative, complete [guided setup](INSTALL.md#guided-setup) in a private terminal. Paste only the JSON object following **Idle verified** into **Private status result**. Compare **New timer ending** with the final two address groups in that result. Check status-only settings and complete steps 4–5 above.
+Complete [guided setup](INSTALL.md#guided-setup) in a private terminal. If the bridge reports `selection-needed` and local BlueZ discovery is unavailable, you can [use a second Linux scanner](INSTALL.md#use-a-second-linux-scanner) for a new link. The bridge must still verify idle. Paste only the JSON object following **Idle verified** into **Private status result**. Compare **New timer ending** with the final two address groups in that result. Check status-only settings and complete steps 4–5 above.
 
 The editor checks the format of a pasted result. It cannot verify which valve you meant. Never paste a discovery record, password, pairing code or another person’s settings. If you pasted the wrong result, clear it or cancel before saving.
 

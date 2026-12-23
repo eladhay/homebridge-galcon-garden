@@ -399,7 +399,11 @@ test('the discovery result directs the owner to verification and a valid result 
  const {address,addressType}=blueprint
  field('result').value=JSON.stringify({name:'GL7001A--'+'F'.repeat(7),address,addressType,seenAt:50})
  field('fields').oninput({type:'input',target:field('result')})
- a.match(field('status-first').textContent,/discovery result.*node setup\/status.cjs --verify.*Idle verified/)
+ const hint=field('status-first').textContent
+ a.match(hint,/discovery result.*Clear this field/)
+ a.match(hint,/same Linux bridge.*node setup\/status.cjs --verify/)
+ a.match(hint,/second scanner.*node setup\/status.cjs --from-scanner.*fresh scan.*Idle verified/)
+ a.ok(!hint.includes('GL7001A--'+'F'.repeat(7)))
  a.ok(!field('status-first').textContent.includes(address))
  a.equal(field('result')['aria-invalid'],'true')
  a.equal(field('apply').disabled,true)

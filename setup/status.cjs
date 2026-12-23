@@ -2,6 +2,7 @@
 // One-time enrollment. The CLI and local settings child share the same
 // explicitly confirmed status check. Importing this module starts nothing.
 const {createInterface}=require('node:readline/promises')
+const {Writable}=require('node:stream')
 const {spawnSync}=require('node:child_process')
 const {join}=require('node:path')
 const {Adapter,normalize}=require('../transport')
@@ -11,7 +12,8 @@ const fail=()=>{throw Error('verification refused')}
 // Translate only the sample's explicit failure codes. A generic disconnect
 // can happen at several stages. Never include a worker message in the output.
 class SetupHint extends Error {}
-const expiredSetup=()=>new SetupHint('Guided setup expired. Start again with --link. Allow time for the idle check.')
+class ExpiredSetup extends SetupHint {}
+const expiredSetup=()=>new ExpiredSetup('Guided setup expired. Start again with --link. Allow time for the idle check.')
 function sampleFailure(error){
   switch(error?.message){
     case 'connect-lost':
@@ -40,13 +42,11 @@ function sessionClock(wall=Date.now,ticks=()=>performance.now()){
     return Math.floor(Math.max(projected,current)/1000)
   }
 }
-function discover(invoke=spawnSync,log=console.log,endMs=Date.now()+90000){
-  // The child owns the terminal until discovery has finished and released
-  // the radio. Only the selected record crosses the private local pipe.
+function checkHost(invoke,log){
   const options={shell:false,cwd:'/',env:{PATH:'/usr/bin:/bin',LC_ALL:'C'}}
   const host=invoke('/usr/bin/python3',['-ISB',join(__dirname,'check_host.py'),'--check-host','--json'],
     {...options,stdio:['ignore','pipe','pipe'],timeout:15000,maxBuffer:1024})
-  if(host.signal||host.error)fail()
+  if(host.signal||host.error||host.stderr?.length)fail()
   const info=JSON.parse(host.stdout.toString('utf8'))
   const direct=info.result==='check-discovery'
   if(host.status!==0||(!direct&&info.result!=='selection-needed')||info.discoveryListed!==direct||
@@ -55,6 +55,12 @@ function discover(invoke=spawnSync,log=console.log,endMs=Date.now()+90000){
       log('Local check returned '+info.result+'. See the local access table in docs/INSTALL.md.')
     fail()
   }
+  return {direct,options}
+}
+function discover(invoke=spawnSync,log=console.log,endMs=Date.now()+90000){
+  // The child owns the terminal until discovery has finished and released
+  // the radio. Only the selected record crosses the private local pipe.
+  const {direct,options}=checkHost(invoke,log)
   log(direct?'The host lists direct discovery.':
     'This account needs optional BlueZ discovery. Proceed only if BlueZ and its Python bindings are already available.')
   log('Status must be verified within 90 seconds of launch. Press Control+C to cancel.')
@@ -77,6 +83,14 @@ function candidate(payload,now){
   if (!Number.isSafeInteger(d.seenAt)||d.seenAt<0||now<d.seenAt||now-d.seenAt>=90)fail()
   const binding=normalize(d)
   return {name:d.name,address:binding.address,addressType:binding.addressType,seenAt:d.seenAt}
+}
+// Only for a trusted second scanner. Check the original compact selection
+// and both clocks. The record is a private observation, not authentication.
+function scannerRecord(raw,opened,now){
+  const seen=candidate(raw,now)
+  if(!Number.isSafeInteger(opened)||opened<0||now-opened>=90||seen.seenAt<opened||
+     raw!==JSON.stringify(seen))fail()
+  return seen
 }
 async function attempt(payload,confirmed,now,make=config=>new Adapter(config),ticks=()=>performance.now(),
   deadline=Infinity,signal){
@@ -150,36 +164,63 @@ async function verify(payload,confirmed,now,...options){
   return (await attempt(payload,confirmed,now,...options)).config
 }
 async function run(){
-  if(process.argv.length!==3||!['--verify','--link'].includes(process.argv[2])){
-    console.log('For a new timer use --link. For an existing discovery result use --verify. No connection attempted.')
+  if(process.argv.length!==3||!['--verify','--link','--from-scanner'].includes(process.argv[2])){
+    console.log('For a new timer use --link. For an existing discovery result use --verify. For a second Linux scanner use --from-scanner before the scan. No connection attempted.')
     return
   }
   if(process.platform!=='linux'||!process.stdin.isTTY||!process.stdout.isTTY||process.getuid()===0||process.geteuid()!==process.getuid())fail()
   const guided=process.argv[2]==='--link'
+  const remote=process.argv[2]==='--from-scanner'
+  if(remote && checkHost(spawnSync,console.log).direct)
+    throw new SetupHint('This host lists local discovery. Start again with --link.')
   // A clock correction confined to the child process can make a sighting
   // look newer. Bound the whole guided operation on the parent's clock too.
-  const deadline=guided?performance.now()+90000:Infinity
+  const bounded=guided||remote
+  const deadline=bounded?performance.now()+90000:Infinity
   const now=sessionClock()
   const selected=guided?discover():null
   if(performance.now()>=deadline)throw expiredSetup()
-  const tty=createInterface({input:process.stdin,output:process.stdout,historySize:0})
+  // Never echo the pasted discovery record or complete the expected
+  // identifier for the operator. The final idle configuration is private.
+  const hidden=remote?new Writable({write(_chunk,_encoding,done){done()}}):null
+  const tty=createInterface({input:process.stdin,output:hidden??process.stdout,terminal:true,historySize:0})
+  function ask(message){
+    if(hidden){
+      if(!process.stdin.isRaw)fail()
+      process.stdout.write(message)
+    }
+    return tty.question(hidden?'':message,{signal:cancel.signal})
+  }
   // Closing a readline interface with an unanswered question can leave
   // the Promise pending on older Node releases. Reject explicitly on exit.
   const cancel=new AbortController()
   const stop=()=>cancel.abort()
   let timedOut=false
-  const timeout=guided?setTimeout(()=>{timedOut=true;stop()},Math.max(1,Math.ceil(deadline-performance.now()))):undefined
+  const timeout=bounded?setTimeout(()=>{
+    timedOut=true
+    if(hidden&&tty.line){
+      console.log('\nTime expired. Press Return to discard the partial input.')
+    }else stop()
+  },Math.max(1,Math.ceil(deadline-performance.now()))):undefined
   tty.once('SIGINT',stop)
   tty.once('close',stop)
   let raw,answer
   try{
-    raw=selected??await tty.question('Paste the private result from the discovery helper > ',{signal:cancel.signal})
-    const d=candidate(raw,now())
+    const opened=remote?now():null
+    if(remote){
+      console.log('Ready for a fresh scan. Start --find on your trusted Linux scanner now.')
+      console.log('Finish in 90 seconds. Input is hidden. Press Control+C to cancel.')
+    }
+    raw=selected??await ask('Paste the private result from the discovery helper > ')
+    if(timedOut||cancel.signal.aborted)fail()
+    if(remote)console.log()
+    const d=remote?scannerRecord(raw,opened,now()):candidate(raw,now())
     console.log('Check the identifier carefully. This briefly connects, verifies the profile and sends a status refresh.')
     console.log('The timer must be idle. Close Galcon BT first. No pairing, watering or program changes.')
-    const question='To continue, type STATUS '+d.name+' > '
-    answer=await tty.question(question,{signal:cancel.signal})
-    if(cancel.signal.aborted)fail()
+    answer=await ask(remote?'Type STATUS, a space and the full identifier from your own record > ':
+      'To continue, type STATUS '+d.name+' > ')
+    if(timedOut||cancel.signal.aborted)fail()
+    if(remote)console.log()
   }catch(error){
     if(timedOut)throw expiredSetup()
     throw error
@@ -187,6 +228,7 @@ async function run(){
     clearTimeout(timeout)
     tty.removeListener('close',stop)
     tty.close()
+    hidden?.end()
   }
   const {config,elapsedMs}=await attempt(raw,answer,now,undefined,undefined,deadline)
   const advice=elapsedMs>=HOME_REPLY_MS
@@ -196,9 +238,12 @@ async function run(){
   console.log('Idle verified. Use these private fields in one local bridge. Manual watering is off.')
   console.log(JSON.stringify(config,null,2))
 }
-module.exports={candidate,attempt,verify,discover,sessionClock}
+module.exports={scannerRecord,candidate,attempt,verify,discover,sessionClock}
 if(require.main===module)run().catch(error=>{
-  if(error instanceof SetupHint)console.error('Setup check · '+error.message)
+  if(error instanceof SetupHint){
+    const expired=process.argv[2]==='--from-scanner'&&error instanceof ExpiredSetup
+    console.error('Setup check · '+(expired?'Scanner window expired. Start a new --from-scanner session and a fresh scan.':error.message))
+  }
   console.error('Could not confirm this idle timer. Keep control disabled. No settings saved.')
   process.exitCode=1
 })

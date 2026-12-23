@@ -6,6 +6,7 @@ This source preview targets one Galcon GL7001A per Linux bridge. The package is 
 
 | Area | Evidence | Remaining limit |
 | --- | --- | --- |
+| Initial setup | Simulated terminal tests cover a second Linux scanner, hidden prompts, cancellation, stale results and a successful idle check. An interrupted direct scan discards the selection. | A complete transfer between two physical Linux hosts still needs verification. |
 | Bluetooth and valve | The [one-minute test](#one-minute-test-on-a-real-timer) confirmed Start, a falling countdown and early Stop with a GL7001A. Earlier tests also covered automatic expiry. | These checks cover one controller. The latest test did not measure water flow or exercise the Apple Home tile. |
 | Programs | In a test dashboard, **Read stored program** reached a GL7001A through the packaged editor and server. The Weekly days, numbered start, time and duration matched the reference. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. The test dashboard supplied the saved timer link. The native dashboard still needs a separate check. The preview does not write schedules. |
 | Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. A separate manual test used the Homebridge API and real Bluetooth. | The restart and fault tests use simulated radio responses. A paired Home installation can behave differently. |

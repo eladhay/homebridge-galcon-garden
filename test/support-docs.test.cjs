@@ -86,3 +86,19 @@ test('the optional BlueZ check asks only the existing local bus about registrati
   assert.match(section,/`b true`.*permission/)
   assert.match(section,/`b false`.*installed/)
 })
+
+test('second scanner instructions keep the scan and final status result on the right hosts',()=>{
+  const section=guide.split('### Use a second Linux scanner\n')[1].split('\n### ')[0]
+  assert.deepEqual(Array.from(section.matchAll(/~~~sh\n([\s\S]*?)\n~~~/g),m=>m[1]),
+    ['node setup/status.cjs --from-scanner'])
+  assert.match(section,/selection-needed.*own working radio/)
+  assert.match(section,/synchronized clocks/)
+  assert.match(section,/Wait at the .*FIND[\s\S]*--from-scanner[\s\S]*Ready for a fresh scan[\s\S]*12-second search/)
+  assert.match(section,/independent record.*inputs are hidden/)
+  assert.match(section,/Idle verified.*Private status result.*Never paste the scanner line/)
+  assert.match(section,/within 90 seconds/)
+  for(const page of ['README.md','docs/CONFIG.md','SECURITY.md'])
+    assert.ok(text(page).includes('INSTALL.md#use-a-second-linux-scanner'),page)
+  assert.match(text('setup/status.cjs'),/Ready for a fresh scan/)
+  assert.ok(require('../package.json').files.includes('setup/status.cjs'))
+})

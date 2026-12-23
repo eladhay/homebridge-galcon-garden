@@ -58,7 +58,7 @@ Read `result` even if the exit code is zero. Omit `--json` for a plain-language 
 | Result | Next step |
 | --- | --- |
 | `check-discovery` | The status socket opened and Linux lists service discovery. Use [direct discovery](#direct-discovery) or guided setup. |
-| `selection-needed` | The status socket opened but direct discovery was unavailable. Check the [optional BlueZ route](#optional-bluez-discovery). |
+| `selection-needed` | The status socket opened but direct discovery was unavailable. Check the [optional BlueZ route](#optional-bluez-discovery) or [use a second Linux scanner](#use-a-second-linux-scanner). |
 | `one-adapter-needed` | Check that exactly one adapter is present at `hci0`. |
 | `radio-unavailable` | Check that the adapter supports LE and that both LE and the radio are on. |
 | `worker-unavailable` | If `regularAccount` is false, use an ordinary account. Otherwise [check socket access](#if-bluetooth-access-is-blocked). |
@@ -107,7 +107,7 @@ In the full editor, choose **Check Python support**. For a terminal check, run t
 ~~~
 
 - `bindings-ready` means Python loaded Gio and GLib. Confirm BlueZ is already running and discovery is permitted. This check cannot determine range or find a device.
-- `bindings-unavailable` or any other result means stop new setup. Ask the host administrator to check that `/usr/bin/python3` can import `gi` (PyGObject) and load Gio and GLib. Keep Homebridge unprivileged. A missing library does not imply a weak Bluetooth signal.
+- `bindings-unavailable` or any other result means stop new setup through local BlueZ. Ask the host administrator to check that `/usr/bin/python3` can import `gi` (PyGObject) and load Gio and GLib. Keep Homebridge unprivileged. A missing library does not imply a weak Bluetooth signal.
 
 **If Python support or discovery fails**, check BlueZ registration separately. An existing status link can still work when both prerequisites are missing. On a host with a running system bus and `busctl`, use the same ordinary account. This asks the local bus daemon whether BlueZ is registered without activating BlueZ, scanning or listing devices.
 
@@ -123,7 +123,7 @@ In the full editor, choose **Check Python support**. For a terminal check, run t
 - `b false` means BlueZ is unregistered right now. It may still be installed.
 - No output or an error leaves registration unknown.
 
-If registration is missing or unknown, pause new setup and ask the host administrator to check the local bus and BlueZ. Leave services unchanged. Confirm both Python support and BlueZ registration before searching.
+If registration is missing or unknown, pause local BlueZ setup and ask the host administrator to check the local bus and BlueZ. Leave services unchanged. Confirm both Python support and BlueZ registration before searching.
 
 Use only an idle, disconnected timer that is unpaired and unblocked in BlueZ. If those conditions hold, use one search method. For a separate terminal search, run the following command.
 
@@ -133,9 +133,28 @@ Use only an idle, disconnected timer that is unpaired and unblocked in BlueZ. If
 
 BlueZ can keep nearby device details. The helper requires a fresh record with a matching service, name and stable address. A changed signal level on a cached device is insufficient. Continue to [confirm the timer](#confirm-the-timer).
 
+### Use a second Linux scanner
+
+Use this terminal option for a **new** timer when the bridge reports `selection-needed` and local BlueZ discovery is unavailable. Keep existing links. Both computers need Bluetooth range to the timer. The second computer only finds the timer. The bridge still needs its own working radio and permission to read status.
+
+Prepare two private terminals with the same Garden version, ordinary Linux accounts and synchronized clocks. Use only a scanner you control and an identifier you know independently. Close Galcon BT and check that the valve is idle. Keep the result out of shell commands, chat, logs and shared or synced clipboards.
+
+1. **On the scanner**, [check local access](#local-check-only). Open the [direct discovery](#direct-discovery) command if it reports `check-discovery`. For `selection-needed`, use the [BlueZ discovery](#optional-bluez-discovery) command only after confirming its prerequisites. Wait at the `FIND` prompt.
+2. **On the bridge**, run the following from the plugin directory.
+
+~~~sh
+node setup/status.cjs --from-scanner
+~~~
+
+3. Wait for **Ready for a fresh scan**. Type `FIND` on the scanner. After the full 12-second search, select the exact identifier. Stop if there is any doubt or the search ends early.
+4. Paste the single compact line unchanged into the waiting **bridge** prompt and press Return. At the next prompt type `STATUS`, a space and the full identifier from your independent record. Both inputs are hidden. The bridge checks the Bluetooth profile, requests status and disconnects.
+5. Only after **Idle verified**, use the resulting configuration in [Private status result](CONFIG.md#link-with-a-terminal-result). Keep manual watering off. Never paste the scanner line into Plugin Config.
+
+Finish the scan, confirmation and idle check within 90 seconds of the bridge prompt. Garden checks the sighting time to the second. A time check cannot prove who made the record. Never reuse or edit it. Press Control+C to cancel. If the window expires with partial input, press Return to discard it as prompted. A new attempt requires a fresh scan. If either host lacks the required access, leave the link unchanged.
+
 ### Confirm the timer
 
-With either separate discovery helper, type `FIND` when prompted, match the complete identifier independently and enter it within 60 seconds of the list appearing. If there is no unique fresh match, stop. Then run the verification command.
+When discovery and verification run on the same host, use either separate discovery helper. Type `FIND` when prompted, match the complete identifier independently and enter it within 60 seconds of the list appearing. If there is no unique fresh match, stop. Then run the verification command.
 
 ~~~sh
 node setup/status.cjs --verify

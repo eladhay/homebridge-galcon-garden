@@ -139,7 +139,7 @@ def request(s,op):
             need(event==1 and body[2]==0,'permission-or-busy')
             return body[3:]
 
-def find(s,cancelled=lambda:False,*,full_scan=False):
+def find(s,cancelled=lambda:False,*,poll_cancel=False):
     info=request(s,READ)
     need(len(info)==280,'controller')
     supported,active=struct.unpack_from('<II',info,9)
@@ -154,19 +154,17 @@ def find(s,cancelled=lambda:False,*,full_scan=False):
         deadline=time.monotonic()+12
         while not cancelled():
             try:
-                event,body=receive(s,deadline,cancelled if full_scan else None)
+                event,body=receive(s,deadline,cancelled if poll_cancel else None)
             except LateEvent as event:
                 ready=not event.ended
                 break
             except socket.timeout:
                 break
             if event==19 and body==LE+b'\x00':
-                # This event arrived before the deadline. An early end can
-                # hide an identity collision. Release ownership before
-                # refusing the UI selection so cleanup cannot stop twice.
+                # An early end can hide an identity collision in any setup
+                # route. Discovery already stopped, so cleanup must not repeat it.
                 ready=False
-                need(not full_scan,'early-stop')
-                break
+                raise ValueError('early-stop')
             if event!=18:
                 continue
             hit=candidate(body)
@@ -189,9 +187,9 @@ def proposed(options,name):
     need(0<=int(time.time())-seen_at<90,'selection-expired')
     return {'name':name,'address':addr.hex(':').upper(),'addressType':addr_type,'seenAt':seen_at}
 
-def direct(cancelled,*,full_scan=False):
+def direct(cancelled,*,poll_cancel=False):
     with channel() as s:
-        return find(s,cancelled,full_scan=full_scan)
+        return find(s,cancelled,poll_cancel=poll_cancel)
 
 def private_stream(pipe):
     need(pipe.family==socket.AF_UNIX and pipe.type==socket.SOCK_STREAM
@@ -318,7 +316,10 @@ def prompt_until(prompt,seconds,end):
     return answer
 
 def select_timer(search,source,forward=False):
-    print('Only use this on your own Linux bridge with its Bluetooth adapter already powered.')
+    if forward:
+        print('Only use this on your own Linux bridge with its Bluetooth adapter already powered.')
+    else:
+        print('Use your own Linux bridge or a trusted Linux scanner nearby with Bluetooth already powered.')
     print('The 12-second search filters for Galcon timers. It cannot pair or operate a valve.')
     end=float('inf')
     if forward:
@@ -329,6 +330,7 @@ def select_timer(search,source,forward=False):
         end=time.monotonic()+min(90,int(stamp)/1000-time.time())
         answer=prompt_until('Type FIND within 30 seconds to search > ',30,end)
     else:
+        print('On a second computer, wait for --from-scanner on your bridge to request a fresh scan before typing FIND.')
         answer=input('Type FIND to search > ')
     need(answer=='FIND','cancelled')
     stop=[]
@@ -362,12 +364,13 @@ def select_timer(search,source,forward=False):
         with socket.socket(fileno=3) as pipe:
             pipe.sendall(line.encode('ascii'))
         return
-    print('Keep this result private. Complete the status check within 90 seconds of the '+source+'.')
+    print('Keep this result private. Paste the line unchanged on your bridge.')
+    print('Complete the status check within 90 seconds of the '+source+'. The bridge window may close sooner.')
     print(line)
 
 def main():
     if sys.argv[1:]==['--match-status']:
-        return match_status(lambda stop:direct(stop,full_scan=True))
+        return match_status(lambda stop:direct(stop,poll_cancel=True))
     if sys.argv[1:] in ([],['--help']):
         print('Linux discovery preview. Read the developer guide before using --find. No discovery started.')
         return
@@ -400,6 +403,7 @@ def run(entry):
         raise SystemExit('Cancelled.')
     except (OSError,ValueError,AttributeError) as e:
         hints={'ambiguous':'Conflicting names or identities. Isolate the intended device.',
+            'early-stop':'The search ended before 12 seconds. No timer was selected.',
             'no-timer':'No complete match. Check distance and other apps.',
             'single-adapter':'This preview needs one Bluetooth adapter at hci0.',
             'permission-or-busy':'Discovery unavailable. Check local permissions or another Bluetooth client.',

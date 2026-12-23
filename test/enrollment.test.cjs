@@ -270,3 +270,19 @@ test('a simultaneous sighting and setup expiry gives only the guided client rest
     a.deepEqual(f.actions,['create','status','close'])
   }
 })
+
+test('a second scanner must hand over the exact compact line from this intake window',()=>{
+ const {scannerRecord}=require('../setup/status.cjs')
+ a.deepEqual(scannerRecord(raw,1000,1001),sample)
+ const other={...sample,addressType:'random'}
+ a.deepEqual(scannerRecord(JSON.stringify(other),999,1002),other)
+ for(const args of [[raw,1001,1001],[raw,999,999],[raw,1000,1090],[raw,998,1088],
+   [raw,NaN,1001],[raw,-1,1001],[raw,999.5,1001],[raw+' ',1000,1001],
+   [JSON.stringify({...other,address:other.address.toLowerCase()}),999,1001],
+   [JSON.stringify({seenAt:1000,...sample}),1000,1001],[raw.replace('1000','1e3'),1000,1001],
+   [raw.replace('1000','1000,"seenAt":1000'),1000,1001]]){
+   a.throws(()=>scannerRecord(...args))
+ }
+ a.equal(scannerRecord(raw,999,1088).seenAt,1000)
+ a.deepEqual(candidate(' '+raw+' ',1001),sample) // Preserve the local paste route.
+})

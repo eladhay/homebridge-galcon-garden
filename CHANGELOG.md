@@ -8,6 +8,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 - A HomeKit irrigation valve with status-only setup and separately enabled timed manual watering.
 - A local Bluetooth access check, a separate Python check for optional BlueZ discovery and confirmation of idle before linking.
+- A [second Linux scanner](docs/INSTALL.md#use-a-second-linux-scanner) can supply a fresh selection when the bridge lacks local discovery. The bridge verifies idle itself. Terminal discovery now discards results if a direct scan stops early.
 - A full Plugin Config editor with manual limits and read-only program estimates. Check time left without turning off manual Stop access.
 - Weekly and Cyclic draft planning, comparison tools and a browser simulator using sample data.
 - Optional **Rain advice** labels each forecast that meets the threshold and identifies its source. A matching Weekly reading can show the projected end of a one-run pause and the following start. Garden sends no pause.

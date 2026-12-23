@@ -1,8 +1,9 @@
 """All events are synthetic. No Bluetooth sockets."""
 from pathlib import Path
-from contextlib import redirect_stdout
+from contextlib import nullcontext,redirect_stdout
 from io import StringIO
-import struct,sys,unittest,socket
+from types import SimpleNamespace
+import json,struct,sys,unittest,socket
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'setup'))
 import find_timer as D
@@ -155,9 +156,9 @@ class Discovery(unittest.TestCase):
         radio=Radio([packet(18,report(),1),packet(19,b'junk'),packet(18,b''),packet(18,report())])
         self.assertEqual(len(D.find(radio)),1)
         self.assertEqual(radio.sent,[4,58,36])
-    def test_automatic_completion_no_double_stop(self):
+    def test_early_end_without_a_match_never_stops_twice(self):
         radio=Radio([packet(19,D.LE+b'\0')])
-        self.assertFalse(D.find(radio))
+        with self.assertRaisesRegex(ValueError,'early-stop'):D.find(radio)
         self.assertEqual(radio.sent,[4,58])
     def test_failure_to_start_never_stops_foreign_discovery(self):
         radio=Radio(fail=58)
@@ -179,6 +180,77 @@ class Discovery(unittest.TestCase):
         with patch.object(D,'channel',side_effect=AssertionError),patch.object(sys,'argv',['tool']):
             with redirect_stdout(StringIO()) as out:D.main()
             self.assertIn('No discovery started',out.getvalue())
+class TerminalScan(unittest.TestCase):
+    def scan(self,forward,events,reason=None):
+        # Exercise both terminal entry points. No real terminal, adapter or
+        # descriptor 3. The clock advances only as the scripted events arrive.
+        tty=SimpleNamespace(isatty=lambda:True)
+        args=['find_timer.py','--find']+(['--to-status'] if forward else [])
+        system=SimpleNamespace(argv=args,platform='linux',stdin=tty,stdout=tty,
+            flags=SimpleNamespace(isolated=True,no_site=True),path=sys.path.copy())
+        host=SimpleNamespace(regular_account=lambda:True,check=lambda:{'result':'check-discovery'})
+        radio=Radio([data for _,data in events])
+        times=iter(at for at,_ in events)
+        clock=[0]
+        recv=radio.recv
+        def answer(question):
+            if 'FIND' in question:
+                self.assertEqual('--from-scanner' in output.getvalue(),not forward)
+                return 'FIND'
+            return name.decode()
+        def receive(size):
+            if not radio.replies:clock[0]=12
+            data=recv(size)
+            if data[0] in (18,19):clock[0]=next(times)
+            return data
+        with patch.object(D,'sys',system),patch.dict(sys.modules,{'check_host':host}), \
+             patch.object(D.os,'getuid',return_value=1000),patch.object(D.os,'geteuid',return_value=1000), \
+             patch.dict(D.os.environ,{'GARDEN_SETUP_END_MS':'1090000'}), \
+             patch.object(Path,'glob',return_value=[Path('hci0')]), \
+             patch.object(D.time,'monotonic',side_effect=lambda:clock[0]), \
+             patch.object(D.time,'time',side_effect=lambda:1000+clock[0]), \
+             patch.object(D,'channel',return_value=nullcontext(radio)),patch.object(radio,'recv',receive), \
+             patch.object(D.socket,'socket') as socket_call,redirect_stdout(StringIO()) as output, \
+             patch('builtins.input',side_effect=answer) as prompt:
+            pipe=socket_call.return_value.__enter__.return_value
+            pipe.family,pipe.type=socket.AF_UNIX,socket.SOCK_STREAM
+            pipe.getsockname.return_value=pipe.getpeername.return_value=''
+            if reason:
+                with self.assertRaisesRegex(ValueError,reason):D.main()
+                self.assertEqual(prompt.call_count,1)
+                self.assertNotIn(name.decode(),output.getvalue())
+                self.assertNotIn('seenAt',output.getvalue())
+                pipe.sendall.assert_not_called()
+            else:
+                D.main()
+                if forward:
+                    pipe.sendall.assert_called_once()
+                    line=pipe.sendall.call_args[0][0].decode('ascii')
+                    self.assertNotIn('seenAt',output.getvalue())
+                else:
+                    socket_call.assert_not_called()
+                    line=output.getvalue().splitlines()[-1]
+                expected=dict(name=name.decode(),address=report()[:6][::-1].hex(':').upper(),
+                              addressType='public',seenAt=1001)
+                self.assertEqual(line,json.dumps(expected,separators=(',',':')))
+        return radio.sent
+
+    def test_no_terminal_selection_from_an_early_end_or_late_collision(self):
+        first=(1,packet(18,report()))
+        for forward in (False,True):
+            with self.subTest(forward=forward):
+                early=(11.999,packet(19,D.LE+b'\0'))
+                self.assertEqual(self.scan(forward,[first,early],'early-stop'),[4,58])
+                conflict=(11.999,packet(18,report(addr=bytes([207])*6,flags=4)))
+                self.assertEqual(self.scan(forward,[first,conflict],'ambiguous'),[4,58,36])
+
+    def test_deadline_event_cannot_renew_the_sighting_or_stop_twice(self):
+        first=(1,packet(18,report()))
+        for forward in (False,True):
+            with self.subTest(forward=forward):
+                self.assertEqual(self.scan(forward,[first,(12,packet(19,D.LE+b'\0'))]),[4,58])
+                self.assertEqual(self.scan(forward,[first,(12,packet(18,report()))]),[4,58,36])
+
 class GuidedSelection(unittest.TestCase):
     @patch.object(D.time,'time',return_value=1000)
     def test_no_search_after_shared_cutoff(self,_clock):
