@@ -6,6 +6,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- Let a running Garden bridge keep Bluetooth priority when the settings reader uses another copy of the plugin. If the reader detects a worker during a read, it discards the result.
 - Preserve the author’s GitHub URL when npm reads the package. Check the author and all three support links during staging.
 - The [program reader](docs/CONFIG.md#read-the-stored-program) rechecks both files after testing the bridge lock. If an update replaces either file during the check, the reader stops and discards the result.
 - Drop inherited Linux service capabilities before launching the Bluetooth worker or Plugin Config helpers. This lets an ordinary service account use the same checks as a terminal session.

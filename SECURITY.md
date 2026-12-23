@@ -22,6 +22,12 @@ Anyone with Plugin Config access can [read a stored program](docs/CONFIG.md#read
 
 This package does not include a timer program writer. Status-only access can still reveal schedules. Restrict access to Plugin Config, local accounts and backups. Keep actual watering times, exact event dates and locations out of reports.
 
+### How Garden detects a busy bridge
+
+On Linux the program and countdown readers check the local worker file and the kernel’s shared lock table in `/proc/locks`. A worker may still hold an older file after an upgrade. For candidate lock owners running under the reader’s account or UID 65534, Garden checks the process name. For Python it reads a limited prefix of the command line to recognize a Garden launcher. It does not inspect the environment, log arguments or send them to the editor.
+
+Each lock table snapshot can contain up to 128 KiB and 128 shared lock owners. Garden reads one extra byte to detect overflow. If an owner disappears from view, Garden checks the table once more to see whether the lock remains. All owners share an 8 KiB command line budget per check. Incomplete information or an exceeded limit can cause a busy result. Leave permissions unchanged. Wait for the bridge to finish before trying again.
+
 ## Access and data
 
 The optional [countdown snapshot](docs/CONFIG.md#read-time-left-once) uses one status refresh on a saved, enabled link. With manual access the separate read-only request checks permission again before returning a number. It cannot authorize an edit or a valve operation. A settings user can learn whether a countdown was reported and how much time it showed. This can reveal household activity. The editor discards the snapshot on closing the section. It does not save the observation with settings, send it to Home or use it for a control decision. Protect access to the dashboard and keep real readings out of screenshots.

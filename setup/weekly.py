@@ -90,8 +90,129 @@ def reserve(reference):
         raise ReaderBusy() from None
 
 
+# A running bridge can still own a previous copy after an update. Its lock
+# is on a different file. Use the kernel's list of shared lock owners as a
+# second veto. Never enumerate processes, read environments or log arguments.
+_PROC = Path('/proc')
+_LINUX = os.uname().sysname == 'Linux'
+_DIRECT = (b'/galcon-garden/app/transport.py', b'/homebridge-galcon-garden/transport.py')
+
+
+def _argument(take, limit):
+    # Unbuffered so the check never reads the next argument by accident.
+    data = bytearray()
+    for _ in range(limit):
+        byte = take()
+        if not byte:
+            if not data:
+                return None
+            break
+        if byte == b'\0':
+            return bytes(data)
+        data += byte
+    raise ReaderBusy()
+
+
+def _garden_command(args, budget):
+    def take():
+        # A single pass shares one allowance across all candidate owners.
+        if next(budget, None) is None:
+            raise ReaderBusy()
+        return args.read(1)
+
+    # Stop on the first differing byte, especially for arbitrary scripts.
+    for byte in b'/usr/bin/python3\0-ISBu\0':
+        got = take()
+        if not got:
+            return None
+        if got[0] != byte:
+            return False
+    kind = take()
+    if kind == b'-':
+        for byte in b'c\0import os, hashlib\n':
+            got = take()
+            if not got:
+                return None
+            if got[0] != byte:
+                return False
+        loader = _argument(take, 512)
+        if not loader:
+            return None
+        return (b"with open(3,'rb') as worker:" in loader.splitlines() and
+                b"compile(source,'transport.py','exec')" in loader)
+    if kind == b'/':
+        path = _argument(take, 4096)
+        return None if path is None else (kind + path).endswith(_DIRECT)
+    return False if kind else None
+
+
+def _garden_worker(process, budget):
+    try:
+        cmd = process/'cmdline'
+        owner = cmd.stat().st_uid
+        if owner not in (os.geteuid(), 65534):
+            return False
+        with (process/'comm').open('rb', buffering=0) as label:
+            name = label.read(32)
+            if not name:
+                return None
+            if not re.fullmatch(rb'python3(?:\.\d+)?\n', name):
+                return False
+        with cmd.open('rb', buffering=0) as args:
+            if os.fstat(args.fileno()).st_uid != owner:
+                raise ReaderBusy()
+            return _garden_command(args, budget)
+    except FileNotFoundError:
+        # Recheck its lock below. Process details may be hidden.
+        return None
+
+
+def _shared_owners():
+    owners = set()
+    with (_PROC/'locks').open('rb') as table:
+        entries = table.read(131073)
+    if len(entries) > 131072 or (entries and not entries.endswith(b'\n')):
+        raise ReaderBusy()
+    for line in entries.splitlines():
+        parts = line.split()
+        if parts[1:4] != [b'FLOCK', b'ADVISORY', b'READ']:
+            continue
+        if len(parts) != 8 or not re.fullmatch(rb'[1-9]\d{0,9}', parts[4]):
+            raise ReaderBusy()
+        if parts[-2:] == [b'0', b'EOF'] and int(parts[4]) != os.getpid():
+            owners.add(parts[4].decode('ascii'))
+            if len(owners) > 128:
+                raise ReaderBusy()
+    return owners
+
+
+def _other_worker():
+    if not _LINUX:
+        return False
+    missing = set()
+    budget = iter(range(8192))
+    for pid in _shared_owners():
+        state = _garden_worker(_PROC/pid, budget)
+        if state:
+            return True
+        if state is None:
+            missing.add(pid)
+    # Distinguish an owner that has exited from one that is still holding
+    # a lock but whose process metadata is hidden.
+    return bool(missing and missing.intersection(_shared_owners()))
+
+
 def check_worker(reference):
-    # Never hold this probe over a connect, a read or a settling delay.
+    # Never hold a probe during the second check or a radio operation.
+    reserve(reference)
+    fcntl.flock(reference, fcntl.LOCK_UN)
+    try:
+        busy = _other_worker()
+    except OSError:
+        raise ReaderBusy() from None
+    if busy:
+        raise ReaderBusy()
+    # A local worker could start while we read the table.
     reserve(reference)
     fcntl.flock(reference, fcntl.LOCK_UN)
 

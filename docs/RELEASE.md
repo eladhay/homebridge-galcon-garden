@@ -17,7 +17,9 @@ For supported software ranges, see the [package engines](../package.json). A com
 
 ### Program reads during an update
 
-Local socket tests replaced the reader or Bluetooth worker file during a lock check. The reader stopped before sending a ready request, left an unread reply on the socket and discarded a reply already received. These checks cover file replacement within one installation. Separate installations can hold different locks.
+Local socket tests replaced the reader or Bluetooth worker file during a lock check. The reader stopped before sending a ready request, left an unread reply on the socket and discarded a reply already received. A worker that keeps using an older copy can hold a different lock. The reader also checks for [known Garden workers](../SECURITY.md#how-garden-detects-a-busy-bridge) on the same Linux host.
+
+In a field check with separate copies, the reader reported busy before opening a socket. After the worker exited, the same reader returned a Weekly estimate from two matching samples. This check covered the reader helper. A different launcher, account or process namespace can hide a worker. A worker can also start after a check or run without a lock. Keep one bridge and wait for updates to finish.
 
 ## Apple Home availability
 
