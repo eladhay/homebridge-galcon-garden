@@ -39,7 +39,7 @@ The two-hour limit runs from receipt. A file can be fresh now and already too ol
 
 A pause on a controller can affect several starts. The planner models the timing only. A choice shown here does not establish that the timer offers it or resumes automatically.
 
-If **Rain off** shows a day count or an **Until** date without a time, choose **Check pause coverage → Days or date · no time**. Garden clears the earlier estimate and lists upcoming draft starts. A date alone cannot tell you which starts will be skipped. Leave **Exact end time** for cases where you know the release time. Do not assume midnight or count 24 hours per day.
+If **Rain off** shows a day count or an **Until** date without a time, choose **Check pause coverage → Days or date · no time**. A matching Weekly forecast can still show whether rain meets your threshold. Garden hides the separate one-start example until you choose a timed preview. Garden clears the earlier estimate and lists upcoming draft starts. A date alone cannot tell you which starts will be skipped. Leave **Exact end time** for cases where you know the release time. Do not assume midnight or count 24 hours per day.
 
 To check an existing pause on a GL7001A, follow these steps.
 

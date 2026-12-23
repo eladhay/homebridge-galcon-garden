@@ -904,7 +904,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   // The following Monday is outside the forecast and outside the preview.
   const conditional=await field('gg-stored-rain-result').innerText()
   assert.match(conditional,/2027-01-01 07:02[\s\S]*2027-01-04 06:37/)
-  assert.match(conditional,/preview only/i)
+  assert.match(conditional,/preview only · separate example/i)
   assert.equal(await field('gg-stored').evaluate(el=>el.scrollWidth<=el.clientWidth+1),true)
   assert.ok(await apply.isDisabled() && await save.isDisabled() && await control.isChecked())
   assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
@@ -912,6 +912,24 @@ async function linkedVisits({field,open,close,save,store,state}){
   if(process.argv.includes('--capture-program-rain')){
     await field('gg-stored').screenshot({path:'docs/images/program-rain.png',animations:'disabled'})
   }
+  // A day count cannot prove the hypothetical end, even when the weekly
+  // forecast was already on screen. No extra lookup or timer read is needed.
+  const priorPause=await field('pauseHours').inputValue()
+  await field('pauseCheck > summary').click()
+  await field('pauseHours').selectOption('days')
+  const unknown=await field('gg-stored-rain-result').innerText()
+  assert.match(unknown,/Threshold met.*2.6 mm/)
+  assert.match(unknown,/Suspension end unknown.*Galcon BT/)
+  assert.doesNotMatch(unknown,/07:02|2027-01-04|one start covered|paused until/i)
+  assert.match(await field('gg-stored-when').innerText(),/2027-01-01 06:37.*UTC/)
+  assert.equal(await field('pauseSummary').textContent(),'Suspension end unknown')
+  await field('pauseHours').selectOption(priorPause)
+  assert.equal(await field('gg-stored-rain-result').innerText(),conditional)
+  await field('pauseCheck > summary').click()
+  assert.deepEqual(state.probes,['program-status'])
+  assert.equal(state.lookups,lookups)
+  assert.ok(await control.isChecked()&&await save.isDisabled()&&await apply.isDisabled())
+  assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
   await field('day1').click()
   assert.ok(await field('gg-stored-rain').isHidden())
   assert.ok(await field('programDifference').isVisible())

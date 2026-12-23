@@ -711,19 +711,21 @@
         clearTimeout(timer)
         try{
           const ms=remaining()
-          if(ms>0&&!document.hidden&&ui.stored.open&&!ui.stored.hidden&&storedReady()&&rain.fresh()&&
-             (!wake||summary.current())){
+          if(ms>0&&!document.hidden&&ui.stored.open&&!ui.stored.hidden&&storedReady()&&rain.fresh()){
+            // Restoring the pause selector can also restore other draft inputs.
+            const text=rain.result,changed=result.textContent!==text
+            if((wake||changed)&&!summary.current())return dismiss()
+            if(changed)result.textContent=text
             timer=setTimeout(check,Math.min(500,ms))
             return
           }
         }catch{}
         dismiss()
       }
-      const unwatch=rain.watch(dismiss)
-      clearRain=dismiss
       wakeRain=()=>check(true)
+      const unwatch=rain.watch(dismiss,wakeRain)
+      clearRain=dismiss
       when.textContent=rain.when
-      result.textContent=rain.result
       box.hidden=false
       check()
     }
@@ -1152,6 +1154,14 @@
     }
     $('fields').disabled=false
     $('fields').oninput=$('fields').onchange=event=>{
+      // The two pause previews change neither the draft nor bridge settings.
+      // Their input bubbles through the planner before its change handler.
+      // Only ignore the actual controls on the current mounted panel.
+      const planner=$('planner')
+      if(planner&&event?.target===planner&&mounted()){
+        const source=event.composedPath?.()[0],root=planner.shadowRoot
+        if(source&&root&&['pauseHours','pauseUntil'].some(id=>root.getElementById(id)===source))return
+      }
       revision++
       if(event?.target!==$('planner'))panel?.cancelWeather?.()
       if(reading&&offerHost)report.textContent=''

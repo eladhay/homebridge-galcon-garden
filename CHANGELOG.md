@@ -6,6 +6,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- Choose a day count or date without a time to keep the Weekly forecast visible and replace any one-start example with **Suspension end unknown**. Restoring changed settings in the browser clears outdated advice without another forecast or timer request.
 - Recheck idle after two matching Weekly or Cyclic samples. If the final check fails, Garden discards both samples. This adds one status read with no extra refresh or change to the timer.
 - If a program check cannot confirm idle and asks you to [check Rain off](docs/CONFIG.md#read-the-stored-program), Garden withdraws the earlier timer comparison and keeps your draft. A new matching reading can restore the advice.
 

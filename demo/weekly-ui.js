@@ -96,7 +96,10 @@ function weekly(snapshot){
     '<label class="check"><input type="checkbox" id="confirmEstimate">I checked the program in Galcon BT and confirmed the timer’s time zone.</label>'+
     '<div class="weekActions"><button type="button" id="useEstimate" disabled>Use as preview</button></div></div></details>')
   $('planWhy').insertAdjacentHTML('afterend','<details id="pauseCheck"></details>')
-  const showPause=pausePanel($,Plan,Rain,()=>example(true))
+  const showPause=pausePanel($,Plan,Rain,()=>{
+    example(true)
+    rainNotice?.recheck()
+  })
   const summary=document.createElement('section')
   summary.id='planSummary'
   summary.setAttribute('aria-label','Draft summary')
@@ -798,7 +801,7 @@ function weekly(snapshot){
   // Include the inactive tab and disabled starts. A browser can restore
   // these fields without firing a change event or updating the draft.
   const programInputs=()=>JSON.stringify([times.map((_,i)=>[$('enable'+i).checked,$(timeId(i)).value]),
-    $('planMinutes').value,$('anchor').value,$('cycleTime').value,$('interval').value,
+    $('planMinutes').value,$('anchor').value,mode==='cyclic'?$('startIn').value:null,$('cycleTime').value,$('interval').value,
     $('unit').value,$('cycleRepeats').checked,$('startAtEnabled').checked,$('cycleDuration').value,
     $('rainOpt').checked,$('chance').value,$('amount').value,$('sky').value,$('planScenario').value])
   let observedProgram,rainNotice
@@ -815,7 +818,7 @@ function weekly(snapshot){
       if(reason||end!==row.utc+length||rows?.length!==1||rows[0].utc!==row.utc||
           !next||next.reason||!Number.isSafeInteger(next.utc)||next.utc<=end||
           (next.utc-row.utc)%86400000!==0||Plan.localDate(draft.zone,next.utc)!==next.date)return ''
-      return '\n\nPreview only · One start covered\nPause end '+until.replace('T',' ')+'\nNext start '+
+      return '\n\nPreview only · Separate example\nOne start covered if paused until '+until.replace('T',' ')+'\nNext start '+
         next.date+' '+next.at+' ('+draft.zone+')'
     }catch{return ''}
   }
@@ -838,7 +841,12 @@ function weekly(snapshot){
     const result=forecast.refreshBeforeStart?'This forecast will expire before the start. Check again within two hours of the start.':
       (forecast.decision==='skip'?'Threshold met':'Below threshold')+' · '+forecast.mm+' mm counted at '+chance+'% or higher. Target '+minimum+' mm.'
     const pause=forecast.decision==='skip'&&!forecast.refreshBeforeStart?storedPause(draft,row,started):''
-    return {when,result:result+pause,utc:row.utc}
+    // A day label cannot establish the end of a pause. Keep the original
+    // forecast and start even if the display choice changes after the read.
+    return {when,utc:row.utc,get result(){
+      return result+(pause&&$('pauseHours').value==='days'?
+        '\n\nSuspension end unknown. Check Rain off in Galcon BT.':pause)
+    }}
   }
   // Reading never edits a draft. Compare against both tabs so changing
   // tabs cannot hide a mismatch. A reviewed copy may refresh this one
@@ -874,10 +882,13 @@ function weekly(snapshot){
     let original
     try{original=files.encode()}catch{return summary}
     const edits=revision,weather=forecastRevision,before=programInputs()
+    // The browser can restore fields without events. Check the snapshot on
+    // each card tick without re-encoding the draft or projecting its dates.
+    const inputsMatch=()=>programZone()===zone&&before===programInputs()
     function current(){
       try{
-        return !pending()&&!reading&&forecastSource!==settingsHold&&edits===revision&&weather===forecastRevision&&before===programInputs()&&
-          $('planZone').value===zone&&original===files.encode()&&storedDraft(record,started,Date.now(),zone)===encoded
+        return !pending()&&!reading&&forecastSource!==settingsHold&&edits===revision&&weather===forecastRevision&&inputsMatch()&&
+          original===files.encode()&&storedDraft(record,started,Date.now(),zone)===encoded
       }catch{return false}
     }
     function replace(){
@@ -891,7 +902,7 @@ function weekly(snapshot){
     if(rain){
       const source=forecastSource,record=observedProgram
       rain.fresh=(now=Date.now(),elapsed=performance.now(),latest)=>{
-        if(source!==forecastSource||record!==observedProgram||!$('rainOpt').checked)return false
+        if(source!==forecastSource||record!==observedProgram||!$('rainOpt').checked||!inputsMatch())return false
         if(rain.utc===undefined)return true
         if(!source?.data||!Rain.clockOK(source.began,source.tick,now,elapsed,source.last))return false
         // Reuse the planner's projection through the original start. An
@@ -905,8 +916,8 @@ function weekly(snapshot){
         return check.decision===forecast.decision&&check.refreshBeforeStart===forecast.refreshBeforeStart
       }
     }
-    if(rain)rain.watch=dismiss=>{
-      const notice={dismiss,current:(...sample)=>current()&&rain.fresh(...sample)}
+    if(rain)rain.watch=(dismiss,recheck=dismiss)=>{
+      const notice={dismiss,recheck,current:(...sample)=>current()&&rain.fresh(...sample)}
       rainNotice=notice
       return ()=>{if(rainNotice===notice)rainNotice=undefined}
     }

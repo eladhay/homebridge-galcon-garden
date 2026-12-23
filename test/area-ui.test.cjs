@@ -65,8 +65,8 @@ async function editor(options={}){
 const due=6.5*3600000
 const storedWeek={state:'program',pattern:'weekly',line:'Garden Weekly estimate | Mon Wed Fri | Start 1 | 07:00 | 1 min'}
 const storedCycle={state:'program',pattern:'cyclic',days:3,delay:0,at:'07:00',minutes:1}
-const pausePreview=/Preview only|Pause end|Next start \d/i
-const fridayPreview='\n\nPreview only · One start covered\nPause end 2027-01-01 07:02\nNext start 2027-01-04 07:00 (UTC)'
+const pausePreview=/Preview only|Pause end|paused until|Next start \d/i
+const fridayPreview='\n\nPreview only · Separate example\nOne start covered if paused until 2027-01-01 07:02\nNext start 2027-01-04 07:00 (UTC)'
 const wetResult='Threshold met · 12 mm counted at 60% or higher. Target 2 mm.'
 async function readSchedule({state,field},reply){
   field('stored').open=true
@@ -106,6 +106,137 @@ test('a stored reading compares the matching first start with the received forec
     a.equal(field('stored-rain-result').textContent,'')
   }
 })
+for(const timing of ['before','during','after']){
+  test('days without a release time '+timing+' a stored Weekly read keep the forecast but omit exact coverage',async()=>{
+    for(const manual of [false,true]){
+      const ui=await withWeather({manual}),{$,field,state,panel}=ui
+      const draft=panel.encode(),gate=deferred()
+      $('pauseCheck').open=true
+      $('pauseUntil').value='2027-01-01T07:02'
+      const host=field('planner')
+      host.shadowRoot={getElementById:$}
+      function select(value){
+        const picker=$('pauseHours')
+        picker.value=value
+        // Browser input crosses the shadow boundary before the change handler.
+        field('fields').oninput({type:'input',target:host,composedPath:()=>[picker,host]})
+        picker.onchange()
+      }
+      select(timing==='before'?'days':'until')
+      const reading=readSchedule(ui,gate.promise)
+      await settle()
+      a.equal(state.calls.length,1)
+      if(timing==='during')select('days')
+      gate.resolve(storedWeek)
+      await reading
+      const shown=()=>field('stored-rain-result').textContent
+      if(timing==='after'){
+        a.equal(shown(),wetResult+fridayPreview)
+        select('days')
+      }
+      a.equal($('pauseSummary').textContent,'Suspension end unknown')
+      a.match($('pauseNext').textContent,/Next draft start.*Following draft start/)
+      a.equal(field('stored-rain').hidden,false)
+      a.equal(shown(),wetResult+'\n\nSuspension end unknown. Check Rain off in Galcon BT.')
+      a.doesNotMatch(shown(),pausePreview)
+      select('until')
+      a.equal(shown(),wetResult+fridayPreview)
+      a.equal(panel.encode(),draft)
+      a.equal(field('control').checked,manual)
+      a.equal(state.writes,0)
+      a.deepEqual(state.calls.map(([path])=>path),[manual?'/view-program':'/program-status'])
+      a.equal(ui.sent.length,1)
+    }
+  })
+}
+test('only the mounted pause controls can change without retiring the stored card',async()=>{
+  for(const source of ['planMinutes','copy','missing','different target']){
+    const ui=await withWeather(),{$,field}=ui
+    const host=field('planner')
+    host.shadowRoot={getElementById:$}
+    await readSchedule(ui,storedWeek)
+    a.equal(field('stored-rain').hidden,false)
+    const bubble=(target,origin)=>field('fields').oninput({type:'input',target,composedPath:()=>[origin,host]})
+    bubble(host,$('pauseUntil'))
+    a.equal(field('stored-rain').hidden,false)
+    if(source==='missing')field('fields').oninput({type:'input',target:host})
+    else if(source==='different target')bubble(field('name'),$('pauseHours'))
+    else bubble(host,source==='copy'?{id:'pauseHours'}:$(source))
+    a.equal(field('stored-rain').hidden,true)
+    a.equal(field('stored-card').hidden,true)
+    a.equal(ui.state.writes,0)
+  }
+})
+test('silently restored days without a release time cannot keep or renew a stored Weekly pause',async()=>{
+  const ui=await withWeather(),{$,field}=ui
+  await readSchedule(ui,storedWeek)
+  const shown=()=>field('stored-rain-result').textContent
+  a.equal(shown(),wetResult+fridayPreview)
+  $('pauseHours').value='days'
+  await ui.advance(500)
+  a.match(shown(),/Threshold met.*12 mm/)
+  a.doesNotMatch(shown(),pausePreview)
+  await ui.advance(300000)
+  $('pauseHours').value='until'
+  $('pauseHours').onchange()
+  a.ok(field('stored-rain').hidden)
+  a.equal(shown(),'')
+  a.equal(ui.state.calls.length,1)
+  a.equal(ui.sent.length,1)
+})
+test('silently restoring an end time alongside a changed draft cannot reveal a stored pause',async()=>{
+  const ui=await withWeather(),{$,field}=ui
+  $('pauseHours').value='days'
+  await readSchedule(ui,storedWeek)
+  $('planMinutes').value='2'
+  $('pauseHours').value='until'
+  $('pauseUntil').value='2027-01-01T07:02'
+  await ui.advance(500)
+  a.ok(field('stored-rain').hidden)
+  a.equal(field('stored-rain-result').textContent,'')
+  a.equal(ui.state.calls.length,1)
+  a.equal(ui.sent.length,1)
+})
+for(const [id,value,cyclic] of [
+  ['planZone','Europe/Paris'],['planMinutes','3'],['chance','80%'],
+  ['cycleDuration','3',true],['startIn','2',true]
+]){
+  test('a silent change to '+id+' retires the stored forecast on the next check without a pause edit',async()=>{
+    for(const manual of [false,true]){
+      const ui=await withWeather({manual,cyclic}),{$,field,state}=ui
+      await readSchedule(ui,cyclic?storedCycle:storedWeek)
+      a.match(field('stored-rain-result').textContent,/Threshold met/)
+      const before=$(id).value
+      a.notEqual(before,value)
+      $(id).value=value
+      await ui.advance(500)
+      a.ok(field('stored-rain').hidden)
+      a.equal(field('stored-rain-result').textContent,'')
+      a.equal(field('stored-when').textContent,'')
+      $(id).value=before
+      await ui.advance(500)
+      a.ok(field('stored-rain').hidden)
+      a.equal(field('stored-card').hidden,false)
+      a.equal(field('control').checked,manual)
+      a.equal(state.writes,0)
+      a.deepEqual(state.calls.map(([path])=>path),[manual?'/view-program':'/program-status'])
+      a.equal(ui.sent.length,1)
+    }
+  })
+}
+test('a stored one-start example is distinct from the exact end chosen for the draft',async()=>{
+  const ui=await withWeather(),{$,field}=ui
+  await readSchedule(ui,storedWeek)
+  $('pauseCheck').open=true
+  $('pauseHours').value='until'
+  $('pauseUntil').value='2027-01-01T06:55'
+  $('pauseHours').onchange()
+  a.match($('pauseSummary').textContent,/^0 starts/)
+  a.match(field('stored-rain-result').textContent,/Separate example\nOne start covered if paused until 2027-01-01 07:02/)
+  a.equal(ui.state.calls.length,1)
+  a.equal(ui.sent.length,1)
+  a.equal(ui.state.writes,0)
+})
 test('one stored Weekly pause spans local midnight without assigning weather to the following start',async()=>{
   const ui=await editor(),{$,field,state,panel}=ui
   $('planZone').value='Asia/Kathmandu'
@@ -123,7 +254,7 @@ test('one stored Weekly pause spans local midnight without assigning weather to 
   await readSchedule(ui,{...storedWeek,line:'Garden Weekly estimate | Mon Wed Fri | Start 4 | 23:58 | 3 min'})
   a.equal(field('stored-rain').hidden,false)
   a.equal(field('stored-rain-result').textContent,wetResult+
-    '\n\nPreview only · One start covered\nPause end 2027-01-02 00:02\nNext start 2027-01-04 23:58 (Asia/Kathmandu)')
+    '\n\nPreview only · Separate example\nOne start covered if paused until 2027-01-02 00:02\nNext start 2027-01-04 23:58 (Asia/Kathmandu)')
   a.equal(panel.encode(),draft)
   a.equal(ui.sent.length,1)
   a.deepEqual(state.calls.map(([path])=>path),['/program-status'])

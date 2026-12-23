@@ -92,7 +92,7 @@ Match the draft to the timer’s active program, including the time zone and num
 
 **If the rain advice disappears**, check the first start in the planner. A forecast must still be within its two-hour limit when watering starts. If the planner shows **Recheck**, get a fresh forecast closer to the start, then read the stored program again. You can still see the original program without the advice.
 
-**What if I skipped just this run?** When the first matching Weekly start meets the threshold, look for **Preview only**. Garden checks whether ending a pause one minute after the planned finish would cover just that start. If the timing is unclear, the preview stays hidden. Cyclic plans show advice for the assumed start only.
+**What if I skipped just this run?** When the first matching Weekly start meets the threshold, look for **Preview only**. This separate example asks whether a pause ending one minute after the planned finish would cover just that start. The time you enter under **Check pause coverage** applies only to the draft below. If the timing is unclear, the preview stays hidden. Cyclic plans show advice for the assumed start only.
 
 In the sample below, Friday’s 24-minute run would finish at 07:01. A pause ending at 07:02 would leave Monday’s 06:37 start outside it. Garden checked the forecast for Friday only. The example assumes a pause ending at that precise minute. Check which options your timer supports. Garden sends no pause.
 
@@ -100,7 +100,7 @@ In the sample below, Friday’s 24-minute run would finish at 07:01. A pause end
 
 A mismatch, clock change, stale forecast or missing coverage can prevent a result. The comparison clears after at most five minutes, at the start time or when you leave or edit the plan. It cannot pause a timer.
 
-**If Galcon BT shows an Until date without a time**, choose **Check pause coverage → Days or date · no time**. You can still review upcoming draft starts. [Check the pause in the connected app](WEATHER.md#check-pause-coverage) before relying on the next irrigation.
+**If Galcon BT shows an Until date without a time**, choose **Check pause coverage → Days or date · no time**. The forecast stays visible, but the stored program card hides the example end time and the claim that only one start would be skipped. You can still review the next draft starts. [Check the pause in the connected app](WEATHER.md#check-pause-coverage) before relying on the next irrigation.
 
 ## Read time left once
 
