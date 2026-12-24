@@ -67,6 +67,7 @@ const storedWeek={state:'program',pattern:'weekly',line:'Garden Weekly estimate 
 const storedCycle={state:'program',pattern:'cyclic',days:3,delay:0,at:'07:00',minutes:1}
 const pausePreview=/Preview only|Pause end|paused until|Next start \d/i
 const fridayPreview='\n\nPreview only · Separate example\nOne start covered if paused until 2027-01-01 07:02\nNext start 2027-01-04 07:00 (UTC)'
+const cyclicPreview='\n\nPreview only · What if a pause ended at 2027-01-01 07:02?\nOnly the assumed first start would fall within it.\nNext projected start 2027-01-04 07:00 (UTC). Garden sent no pause.'
 const wetResult='Threshold met · 12 mm counted at 60% or higher. Target 2 mm.'
 async function readSchedule({state,field},reply){
   field('stored').open=true
@@ -93,7 +94,7 @@ test('a stored reading compares the matching first start with the received forec
     a.match(field('stored-when').textContent,cyclic?/Assumed/:/Estimated/)
     a.match(field('stored-rain-result').textContent,wet?/Threshold met.*12 mm/:/Below threshold.*0 mm/)
     a.match(field('stored-rain-result').textContent,/60%.*2 mm/)
-    if(wet&&!cyclic)a.equal(field('stored-rain-result').textContent,wetResult+fridayPreview)
+    if(wet)a.equal(field('stored-rain-result').textContent,wetResult+(cyclic?cyclicPreview:fridayPreview))
     else a.doesNotMatch(field('stored-rain-result').textContent,pausePreview)
     a.equal(panel.encode(),draft)
     a.equal(state.writes,0)
@@ -107,9 +108,10 @@ test('a stored reading compares the matching first start with the received forec
   }
 })
 for(const timing of ['before','during','after']){
-  test('days without a release time '+timing+' a stored Weekly read keep the forecast but omit exact coverage',async()=>{
-    for(const manual of [false,true]){
-      const ui=await withWeather({manual}),{$,field,state,panel}=ui
+  test('days without a release time '+timing+' a stored Weekly or Cyclic read keep the forecast but omit exact coverage',async()=>{
+    for(const manual of [false,true])for(const cyclic of [false,true]){
+      const ui=await withWeather({manual,cyclic}),{$,field,state,panel}=ui
+      const preview=cyclic?cyclicPreview:fridayPreview
       const draft=panel.encode(),gate=deferred()
       $('pauseCheck').open=true
       $('pauseUntil').value='2027-01-01T07:02'
@@ -127,11 +129,11 @@ for(const timing of ['before','during','after']){
       await settle()
       a.equal(state.calls.length,1)
       if(timing==='during')select('days')
-      gate.resolve(storedWeek)
+      gate.resolve(cyclic?storedCycle:storedWeek)
       await reading
       const shown=()=>field('stored-rain-result').textContent
       if(timing==='after'){
-        a.equal(shown(),wetResult+fridayPreview)
+        a.equal(shown(),wetResult+preview)
         select('days')
       }
       a.equal($('pauseSummary').textContent,'Suspension end unknown')
@@ -140,7 +142,7 @@ for(const timing of ['before','during','after']){
       a.equal(shown(),wetResult+'\n\nSuspension end unknown. Check Rain off in Galcon BT.')
       a.doesNotMatch(shown(),pausePreview)
       select('until')
-      a.equal(shown(),wetResult+fridayPreview)
+      a.equal(shown(),wetResult+preview)
       a.equal(panel.encode(),draft)
       a.equal(field('control').checked,manual)
       a.equal(state.writes,0)
@@ -260,9 +262,10 @@ test('one stored Weekly pause spans local midnight without assigning weather to 
   a.deepEqual(state.calls.map(([path])=>path),['/program-status'])
   a.equal(state.writes,0)
 })
-test('a wet later start or a forecast ending one hour early cannot supply a stored Weekly pause',async()=>{
-  for(const incomplete of [false,true]){
+test('a wet later start or a forecast ending one hour early cannot supply a stored Weekly or Cyclic pause',async()=>{
+  for(const incomplete of [false,true])for(const cyclic of [false,true]){
     const ui=await editor(),{$,field,state}=ui,data=hourly()
+    if(cyclic)$('cyclicMode').onclick()
     await ui.advance(5.5*3600000)
     // A check at 05:30 needs hours ending 07–18. This start needs 08–19.
     if(incomplete)for(const values of Object.values(data.hourly))values.length=19
@@ -270,13 +273,87 @@ test('a wet later start or a forecast ending one hour early cannot supply a stor
     ui.begin().send()
     ui.sent[0].port.onmessage({data})
     a.match($('areaStatus').textContent,/Forecast ready/)
-    await readSchedule(ui,storedWeek)
+    await readSchedule(ui,cyclic?storedCycle:storedWeek)
     const result=field('stored-rain-result').textContent
     a.match(result,incomplete?/forecast coverage/i:/Below threshold.*0 mm/)
     a.doesNotMatch(result,pausePreview)
     a.equal(ui.sent.length,1)
     a.deepEqual(state.calls.map(([path])=>path),['/program-status'])
     a.equal(state.writes,0)
+  }
+})
+async function localCycle(now,zone,{at='01:00',days=3,delay=0,minutes=1}={}){
+  const ui=await editor(),{$,state,panel}=ui
+  await ui.advance(now-Date.UTC(2027,0,1))
+  $('planZone').value=zone
+  $('cyclicMode').onclick()
+  $('cycleTime').value=at
+  $('cycleDuration').value='00:'+String(minutes).padStart(2,'0')
+  $('interval').value=String(days)
+  $('startIn').value=String(delay)
+  $('startIn').oninput()
+  const draft=panel.encode()
+  ui.begin().send()
+  ui.sent[0].port.onmessage({data:hourly(now-now%86400000)})
+  await readSchedule(ui,{...storedCycle,days,delay,minutes,at})
+  a.equal(panel.encode(),draft)
+  a.equal(ui.sent.length,1)
+  a.deepEqual(state.calls.map(([path])=>path),['/program-status'])
+  a.equal(state.writes,0)
+  return ui
+}
+test('stored Cyclic projects from the assumed garden date and keeps the following start outside the weather comparison',async()=>{
+  for(const days of [3,4,6]){
+    // 23:30 locally. The entire first run takes place tomorrow but on the same UTC date.
+    const {field}=await localCycle(Date.UTC(2027,0,1,17,45),'Asia/Kathmandu',{days,delay:1,minutes:59})
+    a.equal(field('stored-when').textContent,'Assumed first start · 2027-01-02 01:00 · Asia/Kathmandu')
+    a.equal(field('stored-rain-result').textContent,wetResult+
+      '\n\nPreview only · What if a pause ended at 2027-01-02 02:00?\nOnly the assumed first start would fall within it.\nNext projected start 2027-01-0'+(days+2)+' 01:00 (Asia/Kathmandu). Garden sent no pause.')
+  }
+  const {field}=await localCycle(Date.UTC(2027,0,1,22,30),'UTC',{at:'23:00',minutes:59})
+  a.match(field('stored-rain-result').textContent,/ended at 2027-01-02 00:00\?[^]*Next projected start 2027-01-04 23:00/)
+})
+test('stored Cyclic withdraws its assumed date at garden midnight even before the next minute tick',async()=>{
+  for(const skew of [0,500,-500]){
+    const ui=await localCycle(Date.UTC(2027,0,1,18,14,59),'Asia/Kathmandu',{delay:1})
+    a.match(ui.field('stored-rain-result').textContent,/What if a pause/)
+    await ui.advance(skew,true)
+    await ui.advance(skew>0?500:1000)
+    a.equal(ui.field('stored-rain').hidden,true,'clock difference '+skew)
+    a.equal(ui.field('stored-rain-result').textContent,'')
+    a.equal(ui.sent.length,1)
+    a.equal(ui.state.calls.length,1)
+    a.equal(ui.state.writes,0)
+  }
+})
+test('stored Cyclic cannot assume an exact pause across ambiguous starts, a missing end or a clock shift',async()=>{
+  for(const [now,options] of [
+    [Date.UTC(2027,10,4,4,30),{}], // The next 01:00 occurs twice.
+    [Date.UTC(2027,10,5,10,30),{at:'07:00'}], // Both starts are unique, but the offset changes.
+    [Date.UTC(2027,2,14,5,30),{minutes:59}] // There is no 02:00 that morning.
+  ]){
+    const {field}=await localCycle(now,'America/New_York',options)
+    a.equal(field('stored-rain-result').textContent,wetResult)
+  }
+})
+test('stored Cyclic requires the unchanged active draft and the assumed first start still ahead',async()=>{
+  for(const change of ['time','minutes','delay','interval','hours','overdue','expired','silent','partial']){
+    const ui=await withWeather({cyclic:true,when:change==='overdue'?7*3600000:change==='expired'?0:due})
+    const {$,field}=ui
+    const record={...storedCycle}
+    if(change==='time')record.at='08:00'
+    if(change==='minutes')record.minutes=2
+    if(change==='delay')record.delay=1
+    if(change==='interval'){$('interval').value='4';$('interval').oninput()}
+    if(change==='hours'){$('unit').value='hours';$('unit').oninput()}
+    if(change==='silent')$('startIn').value='1'
+    if(change==='partial')delete record.delay
+    await readSchedule(ui,record)
+    if(change==='partial')a.equal(field('stored-card').hidden,true)
+    a.doesNotMatch(field('stored-rain-result').textContent||'',pausePreview,change)
+    a.equal(ui.state.writes,0,change)
+    a.equal(ui.sent.length,1,change)
+    a.equal(ui.state.calls.length,1,change)
   }
 })
 test('an ambiguous following start leaves only the first stored Weekly forecast',async()=>{

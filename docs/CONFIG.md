@@ -105,7 +105,9 @@ Match the draft to the timer’s active program, including the time zone and num
 
 **If the rain advice disappears**, check the first start in the planner. A forecast must still be within its two-hour limit when watering starts. If the planner shows **Recheck**, get a fresh forecast closer to the start, then read the stored program again. You can still see the original program without the advice.
 
-**What if I skipped just this run?** When the first matching Weekly start meets the threshold, look for **Preview only**. This separate example asks whether a pause ending one minute after the planned finish would cover just that start. The time you enter under **Check pause coverage** applies only to the draft below. If the timing is unclear, the preview stays hidden. Cyclic plans show advice for the assumed start only.
+**What if I skipped just this run?** When the first matching Weekly or Cyclic start meets the threshold, look for **Preview only**. This separate example asks whether a pause ending one minute after the planned finish would cover just that start. The time you enter under **Check pause coverage** applies only to the draft below. If the timing is unclear, the preview stays hidden.
+
+For **Cyclic**, check the assumed first date in the garden time zone against **Next irrigation** in Galcon BT. Garden projects the following start from the same local time and interval. Only the first start has a weather check here. A stored delay cannot confirm when the timer will run or how it resumes after a pause. Read again after local midnight.
 
 In the sample below, Friday’s 24-minute run would finish at 07:01. A pause ending at 07:02 would leave Monday’s 06:37 start outside it. Garden checked the forecast for Friday only. The example assumes a pause ending at that precise minute. Check which options your timer supports. Garden sends no pause.
 

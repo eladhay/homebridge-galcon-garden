@@ -9,7 +9,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 - [Check Rain off](docs/CONFIG.md#check-rain-off) in the installed Linux Homebridge UI X editor. Two matching status readings can prompt a check in Galcon BT. Garden leaves the pause and watering schedule unchanged.
 - After the bridge sees manual access removed from a controlled valve, restoring permission also requires **Enable Zone** in Home before Start. [Check the saved settings and valve cache](SECURITY.md#old-settings-windows).
 - The Homebridge plugin card uses the name **Galcon Garden**. The package name stays `homebridge-galcon-garden`.
-- Choose a day count or date without a time to keep the Weekly forecast visible and replace any one-start example with **Suspension end unknown**. Restoring changed settings in the browser clears outdated advice without another forecast or timer request.
+- Choose a day count or date without a time to keep the Weekly or Cyclic forecast visible and replace any one-start example with **Suspension end unknown**. Restoring changed settings in the browser clears outdated advice without another forecast or timer request.
 - Recheck idle after two matching Weekly or Cyclic samples. If the final check fails, Garden discards both samples. This adds one status read with no extra refresh or change to the timer.
 - If a program check cannot confirm idle and asks you to [check Rain off](docs/CONFIG.md#read-the-stored-program), Garden withdraws the earlier timer comparison and keeps your draft. A new matching reading can restore the advice.
 
@@ -28,7 +28,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 - A [second Linux scanner](docs/INSTALL.md#use-a-second-linux-scanner) can supply a fresh selection when the bridge lacks local discovery. The bridge verifies idle itself. Terminal discovery now discards results if a direct scan stops early.
 - A full Plugin Config editor with manual limits and read-only program estimates. Check time left without turning off manual Stop access.
 - Weekly and Cyclic draft planning, comparison tools and a browser simulator using sample data.
-- Optional **Rain advice** labels each forecast that meets the threshold and identifies its source. A matching Weekly reading can show the projected end of a one-run pause and the following start. Garden sends no pause.
+- Optional **Rain advice** labels each forecast that meets the threshold and identifies its source. A matching Weekly or Cyclic reading can show the projected end of a one-run pause and the following start. The Cyclic example uses the assumed first date in the garden time zone. Garden sends no pause.
 - A linked author badge and optional support links.
 
 ### Recovery and verification

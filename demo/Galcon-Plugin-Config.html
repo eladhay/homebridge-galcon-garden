@@ -2117,9 +2117,16 @@ function weekly(snapshot){
     $('rainOpt').checked,$('chance').value,$('amount').value,$('sky').value,$('planScenario').value])
   let observedProgram,rainNotice
   function storedPause(draft,row,started){
-    if(draft.mode!=='weekly'||draft.plan.starts.filter(at=>at!==null).length!==1||
-        planKey(draft)!==planKey(currentDraft()))return ''
     try{
+      const {mode,plan,zone}=draft
+      if(planKey(draft)!==planKey(currentDraft()))return ''
+      if(mode==='cyclic'){
+        // The timer supplies a delay, not a date. Only compare the assumed
+        // first start of a recognized day interval, never a later cycle.
+        const delay=Plan.startInDays(zone,started,plan.first)
+        if(plan.unit!=='days'||row.date!==plan.first||row.at!==plan.at||
+            !(delay===0&&plan.every===3||delay===1&&[3,4,6].includes(plan.every)))return ''
+      }else if(mode!=='weekly'||plan.starts.filter(at=>at!==null).length!==1)return ''
       // Add a minute after the run in local calendar fields, then require
       // that exact end to resolve uniquely and cover just the stored start.
       const length=(draft.minutes+1)*60000
@@ -2128,7 +2135,14 @@ function weekly(snapshot){
       const {reason,end,rows,next}=Plan.pauseImpact(draft,started,until)
       if(reason||end!==row.utc+length||rows?.length!==1||rows[0].utc!==row.utc||
           !next||next.reason||!Number.isSafeInteger(next.utc)||next.utc<=end||
-          (next.utc-row.utc)%86400000!==0||Plan.localDate(draft.zone,next.utc)!==next.date)return ''
+          (next.utc-row.utc)%86400000!==0||Plan.localDate(zone,next.utc)!==next.date)return ''
+      if(mode==='cyclic'){
+        if(next.at!==plan.at||next.date!==Plan.firstDay(zone,row.utc,plan.every)||
+            next.utc-row.utc!==plan.every*86400000)return ''
+        return '\n\nPreview only · What if a pause ended at '+until.replace('T',' ')+'?'+
+          '\nOnly the assumed first start would fall within it.\nNext projected start '+
+          next.date+' '+next.at+' ('+zone+'). Garden sent no pause.'
+      }
       return '\n\nPreview only · Separate example\nOne start covered if paused until '+until.replace('T',' ')+'\nNext start '+
         next.date+' '+next.at+' ('+draft.zone+')'
     }catch{return ''}
@@ -2221,10 +2235,14 @@ function weekly(snapshot){
         // needs a new comparison. Never move the card to a later start.
         latest??=observedTime(now,elapsed,source.began,source.tick)
         if(latest>=rain.utc)return false
+        // A Cyclic delay is relative to the day of the read. Either
+        // clock can reach garden midnight before the next planner tick.
+        if(!weekly&&(Plan.localDate(zone,latest)!==check.day||
+            latest!==now&&Plan.localDate(zone,now)!==check.day))return false
         const {forecast,chance,minimum}=firstRain
-        const check=Rain.assess({enabled:true,kind:'garden',at:rain.utc,chance,minimum,
+        const review=Rain.assess({enabled:true,kind:'garden',at:rain.utc,chance,minimum,
           asOf:now,...source.data,ageNow:ageOf(source,elapsed,latest)})
-        return check.decision===forecast.decision&&check.refreshBeforeStart===forecast.refreshBeforeStart
+        return review.decision===forecast.decision&&review.refreshBeforeStart===forecast.refreshBeforeStart
       }
     }
     if(rain)rain.watch=(dismiss,recheck=dismiss)=>{
