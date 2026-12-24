@@ -33,7 +33,8 @@ PROGRAM_STATUS = ['--program-status']
 REQUESTED = (WEEKLY_STATUS, CYCLE_STATUS, PROGRAM_STATUS)
 IDLE = ['--time-idle']
 COUNTDOWN = ['--countdown']
-ACTIONS = (ARGS, CYCLE, IDLE, COUNTDOWN, *REQUESTED)
+RAIN = ['--rain-status']
+ACTIONS = (ARGS, CYCLE, IDLE, COUNTDOWN, RAIN, *REQUESTED)
 VERIFIED = 'Garden idle verified'
 UNCLASSIFIED = bytes((89, 0, 0, 1, 1, 12, 0))
 COUNTDOWN_LINE = 'Garden countdown | unclassified | 61'
@@ -116,12 +117,12 @@ class EditorWeekly(unittest.TestCase):
             guard = self.connect.call_args.kwargs['guard']
             self.assertTrue(callable(guard))
             self.connect.assert_called_once_with(self.device, bytes((5, 4, 3, 2, 1, *address)), guard=guard)
-            if args in (IDLE, COUNTDOWN) or args in REQUESTED:
+            if args in (IDLE, COUNTDOWN, RAIN) or args in REQUESTED:
                 values = [p for p in self.device.sent if p[0] not in (8, 16)]
                 refresh = REFRESH if isinstance(self.device, Gapped) else SESSION
                 if getattr(self.device, 'moved', False):
                     refresh = bytes((18, 34, 0, 1, 2))
-                expected = [refresh] + (READS if args in REQUESTED else [STATUS])
+                expected = [refresh] + (READS if args in REQUESTED else [STATUS] * (2 if args == RAIN else 1))
                 self.assertEqual(values, expected[:len(values)])
             else:
                 self.assertTrue(all(packet[0] in (8, 10, 16) for packet in self.device.sent))
@@ -182,20 +183,110 @@ class EditorWeekly(unittest.TestCase):
                 with self.subTest(args=args, opaque=opaque, tail=tail):
                     self.now = 0
                     status = bytes((88, 0, 0, 0, 0, opaque, tail))
-                    program = args not in (IDLE, COUNTDOWN)
+                    program = args not in (IDLE, COUNTDOWN, RAIN)
                     self.device = RequestDevice() if program else Gapped()
                     self.device.status = status
                     self.sleep.reset_mock()
-                    self.check(args=args, opened=True, unconfirmed=program)
+                    line = f'Garden rain indicator | {tail}' if args == RAIN else None
+                    self.check(args=args, opened=True, unconfirmed=program, output=line)
                     if program:
                         self.link.return_value.__exit__.assert_called_once_with(None, None, None)
                     sent = [p for p in self.device.sent if p[0] not in (8, 16)]
                     if args in (ARGS, CYCLE):
                         self.assertEqual(sent, [STATUS])
                         self.sleep.assert_not_called()
+                    elif args == RAIN:
+                        self.assertEqual(sent, [REFRESH, STATUS, STATUS])
+                        self.assertEqual([call.args for call in self.sleep.call_args_list], [(1.2,), (0.6,)])
                     else:
                         self.assertEqual(sent, [SESSION if program else REFRESH, STATUS])
                         self.sleep.assert_called_once_with(1.2)
+
+    def test_rain_indicator_needs_two_matching_quiet_packets_and_exposes_only_the_last_number(self):
+        self.status_clock()
+        for data, tail in ((PUBLIC, 0), (REQUEST, 7), (PUBLIC, 255)):
+            self.now = 0
+            self.device = Gapped()
+            self.device.status = bytes((88, 0, 0, 0, 0, 179, tail))
+            self.check(data, args=RAIN, opened=True, output=f'Garden rain indicator | {tail}')
+            self.assertEqual(self.device.sent[-3:], [REFRESH, STATUS, STATUS])
+            self.assertEqual(self.now, 1800)
+
+        quiet = bytes((88, 0, 0, 0, 0, 179, 1))
+        for changed in (quiet[:-1], quiet + b'\x00', bytes(7), UNCLASSIFIED,
+                        *(quiet[:i] + bytes([quiet[i] ^ 1]) + quiet[i+1:] for i in range(7))):
+            for initial in (False, True):
+                # Equal but unknown tags, modes or countdowns are invalid.
+                if initial and len(changed) == 7 and changed[:5] == quiet[:5]:
+                    continue
+                with self.subTest(initial=initial, changed=changed):
+                    self.now = 0
+                    self.device = Gapped()
+                    self.device.status = changed if initial else quiet
+                    receive = self.device.recv
+                    def reply(size):
+                        packet = receive(size)
+                        if self.device.sent[-1] == STATUS:
+                            self.device.status = changed
+                        return packet
+                    self.device.recv = reply
+                    self.check(args=RAIN, opened=True)
+                    self.assertEqual(self.device.sent.count(STATUS), 1 if initial else 2)
+
+    def test_rain_indicator_cannot_shorten_the_gap_or_renew_the_deadline(self):
+        self.status_clock()
+        for ack, first, wait, second, close, reads, ok in (
+            (0, 0, 599, 0, 0, 1, False), (0, 0, 600, 0, 0, 2, True),
+            (0, 0, 2500, 0, 0, 1, False), (0, 1900, 600, 0, 0, 1, False),
+            (0, 1600, 600, 299, 0, 2, True), (0, 1600, 600, 300, 0, 2, False),
+            (2100, 0, 600, 1400, 0, 2, False), (0, 0, 600, 0, 3000, 2, False)
+        ):
+            with self.subTest(ack=ack, first=first, wait=wait, second=second, close=close):
+                self.now = 0
+                self.device = Gapped()
+                receive = self.device.recv
+                def reply(size):
+                    if self.device.sent[-1] == REFRESH:
+                        self.advance(ack)
+                    if self.device.sent[-1] == STATUS:
+                        self.advance(first if self.device.sent.count(STATUS) == 1 else second)
+                    return receive(size)
+                self.device.recv = reply
+                self.sleep.side_effect = lambda seconds: self.advance(1200 if seconds == 1.2 else wait)
+                self.link.return_value.__exit__.side_effect = lambda *_: self.advance(close)
+                self.check(args=RAIN, opened=True, output='Garden rain indicator | 0' if ok else None)
+                self.assertEqual(self.device.sent.count(STATUS), reads)
+
+    def test_rain_indicator_withholds_result_on_late_conflict_cancel_or_failure(self):
+        self.status_clock()
+        for stage in ('gap', 'second', 'close'):
+            for fault in ('bridge', 'editor', 'error'):
+                with self.subTest(stage=stage, fault=fault), open(weekly.transport.__file__, 'rb') as worker:
+                    self.now = 0
+                    self.device = Gapped()
+                    self.pipe.poll.return_value = [(1, select.POLLOUT)]
+                    def fail(at):
+                        if at == stage:
+                            if fault == 'bridge':
+                                self.assertTrue(weekly.transport.mark_worker(worker))
+                            elif fault == 'editor':
+                                self.pipe.poll.return_value = [(1, select.POLLOUT | select.POLLERR)]
+                            else:
+                                raise OSError('private')
+                    def settle(seconds):
+                        self.advance(round(1000*seconds))
+                        if seconds == 0.6:
+                            fail('gap')
+                    receive = self.device.recv
+                    def reply(size):
+                        if self.device.sent.count(STATUS) == 2:
+                            fail('second')
+                        return receive(size)
+                    self.device.recv = reply
+                    self.sleep.side_effect = settle
+                    self.link.return_value.__exit__.side_effect = lambda *_: fail('close')
+                    self.check(args=RAIN, opened=True, busy=fault == 'bridge')
+                    self.assertEqual(self.device.sent.count(STATUS), 1 if stage == 'gap' else 2)
 
     def test_estimates_require_idle_after_the_pair_even_when_the_program_never_changes(self):
         self.status_clock()
@@ -543,7 +634,7 @@ class EditorWeekly(unittest.TestCase):
 
     def test_status_checks_require_matching_profile_and_ack(self):
         self.status_clock()
-        for args in (IDLE, COUNTDOWN, *REQUESTED):
+        for args in (IDLE, COUNTDOWN, RAIN, *REQUESTED):
             self.check_profile_and_ack(args)
 
     def check_profile_and_ack(self, args):
@@ -583,6 +674,7 @@ class EditorWeekly(unittest.TestCase):
         self.status_clock()
         self.check_early_cutoffs(IDLE)
         self.check_early_cutoffs(COUNTDOWN)
+        self.check_early_cutoffs(RAIN)
 
     def check_early_cutoffs(self, args):
         for stage in ('opening', 'profile', 'arming', 'short send', 'late ack'):
@@ -644,7 +736,7 @@ class EditorWeekly(unittest.TestCase):
 
     def test_status_checks_yield_to_worker_during_connect_refresh_ack_wait_or_read(self):
         self.status_clock()
-        for args in (IDLE, COUNTDOWN, *REQUESTED):
+        for args in (IDLE, COUNTDOWN, RAIN, *REQUESTED):
             self.check_priority(args)
 
     def check_priority(self, args):
@@ -890,7 +982,7 @@ class EditorWeekly(unittest.TestCase):
                      COUNTDOWN+COUNTDOWN, COUNTDOWN+IDLE, ARGS+COUNTDOWN, COUNTDOWN+CYCLE):
             self.check(args=args)
             self.assertEqual(self.stdin.buffer.tell(), 0)
-        for args in REQUESTED:
+        for args in (*REQUESTED, RAIN):
             for extra in (*ACTIONS, ['--request-status'], ['private']):
                 self.check(args=args+extra)
                 self.check(args=extra+args)
@@ -1014,7 +1106,7 @@ class EditorWeekly(unittest.TestCase):
             self.assertTrue(weekly.transport.mark_worker(second))
             self.check(busy=True)
             first.close()
-            for args in (CYCLE, IDLE, COUNTDOWN, *REQUESTED):
+            for args in (CYCLE, IDLE, COUNTDOWN, RAIN, *REQUESTED):
                 self.check(args=args, busy=True)
         self.check(output=LINE, opened=True)
 
@@ -1123,7 +1215,11 @@ class EditorWeekly(unittest.TestCase):
                         device = Gapped()
                         if args == COUNTDOWN:
                             device.status = UNCLASSIFIED
-                        expected = VERIFIED if args == IDLE else COUNTDOWN_LINE
+                        if args == RAIN:
+                            device.status = bytes((88, 0, 0, 0, 0, 29, 4))
+                            expected = 'Garden rain indicator | 4'
+                        else:
+                            expected = VERIFIED if args == IDLE else COUNTDOWN_LINE
                     # Respond to each real local packet using the same
                     # synthetic profile as the in-memory tests.
                     select_io = select.select
@@ -1146,18 +1242,18 @@ class EditorWeekly(unittest.TestCase):
                     def lookup():
                         if program:
                             return editor.estimate(weekly, REQUEST, 1, **editor.ESTIMATES[args[0]])
-                        return editor.status_check(weekly, REQUEST, 1, countdown=args==COUNTDOWN)
+                        return editor.status_check(weekly, REQUEST, 1, countdown=args==COUNTDOWN, rain=args==RAIN)
                     if yield_to_bridge:
                         with self.assertRaises(weekly.ReaderBusy):
                             lookup()
                         self.assertAlmostEqual(elapsed[0], .1)
                     else:
                         self.assertEqual(lookup(), (expected+'\n').encode('ascii'))
-                        self.assertAlmostEqual(elapsed[0], (1.4 if program else 0) +
+                        self.assertAlmostEqual(elapsed[0], (1.4 if program else 0) + (0.6 if args == RAIN else 0) +
                                                (1.2 if args not in (ARGS,CYCLE) else 0))
                     self.assertEqual(raw.gettimeout(), 0)
                     refresh = [] if args in (ARGS,CYCLE) else [SESSION if program else REFRESH]
-                    reads = READS if program else [STATUS]
+                    reads = READS if program else [STATUS] * (2 if args == RAIN else 1)
                     if yield_to_bridge:
                         reads = [] if refresh else READS[:2]
                     self.assertEqual([p for p in device.sent if p[0] not in (8,16)], refresh + reads)
@@ -1165,7 +1261,7 @@ class EditorWeekly(unittest.TestCase):
                         peer.recv(64)
 
     def test_ready_profile_packet_still_yields_to_bridge_or_closed_editor(self):
-        for args in (IDLE, COUNTDOWN, *REQUESTED):
+        for args in (IDLE, COUNTDOWN, RAIN, *REQUESTED):
             for arrival in ('bridge', 'closed'):
                 with self.subTest(action=args, arrival=arrival), ExitStack() as stack:
                     marker = stack.enter_context(open(weekly.transport.__file__, 'rb'))
@@ -1189,7 +1285,7 @@ class EditorWeekly(unittest.TestCase):
                         if args in REQUESTED:
                             editor.estimate(weekly, REQUEST, 1, **editor.ESTIMATES[args[0]])
                         else:
-                            editor.status_check(weekly, REQUEST, 1, countdown=args==COUNTDOWN)
+                            editor.status_check(weekly, REQUEST, 1, countdown=args==COUNTDOWN, rain=args==RAIN)
                     self.assertEqual(ready, [True])
                     with self.assertRaises(BlockingIOError):
                         peer.recv(64)

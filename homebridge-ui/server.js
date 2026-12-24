@@ -25,6 +25,8 @@ async function open(){
       this.onRequest('/time-idle',payload=>programs.timeIdle(payload))
       this.onRequest('/countdown',payload=>programs.countdown(payload))
       this.onRequest('/view-countdown',payload=>programs.viewCountdown(payload))
+      this.onRequest('/rain-status',payload=>programs.rainStatus(payload))
+      this.onRequest('/view-rain',payload=>programs.viewRain(payload))
       this.onRequest('/check-host',payload=>programs.checkHost(payload))
       this.onRequest('/check-bluez',payload=>programs.checkBluez(payload))
       this.onRequest('/link-timer',payload=>programs.linkTimer(payload))
@@ -38,7 +40,7 @@ async function open(){
       if(typeof request.requestId!=='string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(request.requestId))return this.retireProgram()
       if(!['/weekly','/confirm-weekly','/cycle-days','/weekly-status','/cycle-days-status',
         '/program-status','/view-program','/confirm-program','/check-host','/check-bluez','/link-timer','/confirm-link',
-        '/time-idle','/countdown','/view-countdown'].includes(request.path)){
+        '/time-idle','/countdown','/view-countdown','/rain-status','/view-rain'].includes(request.path)){
         this.retireProgram()
         return this.sendResponse(request,{state:'unsupported'},false)
       }

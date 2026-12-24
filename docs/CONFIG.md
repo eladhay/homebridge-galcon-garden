@@ -58,6 +58,19 @@ On a saved status-only link, keep the valve idle and close Home and Galcon BT. C
 
 Garden’s display budget is 8,750 ms. If the check reaches that limit, keep manual control disabled and review [bridge placement](INSTALL.md#check-the-bridge-location). A failed check leaves the state unknown. Never infer idle from a missing response.
 
+## Check Rain off
+
+The installed Linux Homebridge UI X editor can check a saved GL7001A with **Status only** or manual access. The basic HOOBS form and the sample page do not offer this check.
+
+1. Wait until irrigation is off, close Galcon BT and leave the timer free. A check briefly uses Bluetooth and may delay other controls. If water starts, use Stop immediately where available. With **Status only**, Home cannot stop the run. Use the local shutoff.
+2. Open **Check Rain off** and choose **Read rain status once**. Garden requests a status refresh and compares two readings. It sends no forecast request, program change or watering command.
+3. **No pause signal in this check** means the two readings matched the ordinary idle pattern. For any other value, check **Rain off**, the **Until** date if shown and **Status → Next irrigation** in the connected app. The indicator is a number from the status report. Its meaning in days is unknown. A zero alone cannot confirm that irrigation will resume.
+4. The result clears after at most one minute or when you close the section. A new check retires previous timer comparisons and their weather advice. Read the program again for new advice. If the editor asks you to reopen settings, close without saving and reopen before applying anything.
+
+The [weather guide](WEATHER.md#check-pause-coverage) explains how to assess other starts during a pause. Garden leaves setting and cancelling the pause to the connected app.
+
+![An example with two matching simulated readings. Indicator 7 prompts a check in Galcon BT.](images/rain-status.png)
+
 ## Read the stored program
 
 A saved, enabled link can show a supported pattern even with manual access enabled. **Keep existing Stop access.** Use this check only when idle and nobody is about to run water. The reader briefly occupies Bluetooth. Closing a panel can hide a result while the check finishes.

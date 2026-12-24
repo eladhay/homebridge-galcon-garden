@@ -35,6 +35,8 @@ If a timer check asks you to check **Rain off**, Garden withdraws advice based o
 
 The two-hour limit runs from receipt. A file can be fresh now and already too old for a later start. The underlying weather model may be older still. Files dated in the future or older than two hours cannot support a fresh decision.
 
+The installed Linux editor also offers a [read-only Rain off check](CONFIG.md#check-rain-off). It compares two current status readings. Starting it clears any previous timer match, even if it returns zero or fails. Drafts remain available. A number alone cannot tell you how many days a pause lasts, when it ends or whether water will run.
+
 ## Check pause coverage
 
 A pause on a controller can affect several starts. The planner models the timing only. A choice shown here does not establish that the timer offers it or resumes automatically.

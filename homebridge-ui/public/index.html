@@ -52,6 +52,10 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-stored-rain b{font-size:13px;font-weight:650;margin-bottom:3px}
 #gg-stored-rain span+span{font-size:13px;color:#44665b;margin-top:4px}
 #gg-stored-note:not(:empty){padding-top:8px}
+#gg-rain-report{margin-top:12px;border-radius:11px;background:#e9f4ee;color:#153e33;overflow-wrap:anywhere;padding:13px 15px}
+#gg-rain-report[data-tone="attention"]{background:#fff0d4;color:#55390f}
+#gg #gg-rain-report p{margin:4px 0 0}
+#gg #gg-rain-value{border-top:1px solid currentColor;margin:10px 0 0;padding-top:8px;font-size:13px;line-height:1.4}
 #gg-stored-copy{margin-top:6px}
 #gg-copy-review{overflow-wrap:anywhere;border-left:3px solid #7ea693;margin-top:12px;padding:2px 0 3px 12px}
 #gg-copy-review strong{font-size:15px}
@@ -168,6 +172,16 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
         </div>
       </div>
       <p id="gg-copy-result" role="status" tabindex="-1"></p>
+    </details>
+    <details id="gg-rain-check" class="gg-check" hidden>
+      <summary>Check Rain off</summary>
+      <p id="gg-rain-help"></p>
+      <button type="button" id="gg-rain-read" aria-describedby="gg-rain-help" disabled>Read rain status once</button>
+      <div id="gg-rain-report" role="status" aria-atomic="true" hidden>
+        <strong id="gg-rain-title"></strong>
+        <p id="gg-rain-note"></p>
+        <small id="gg-rain-value" hidden></small>
+      </div>
     </details>
     <details id="gg-snapshot" class="gg-check" hidden>
       <summary>Time left on a run</summary>

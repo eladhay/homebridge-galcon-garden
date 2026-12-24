@@ -33,6 +33,8 @@ The reader took two matching status samples and two matching program samples on 
 
 Offline tests use synthetic replies to verify that a status refusal stops a program check before the first sample or discards both matching samples at the final check. The final read uses the same connection and deadline and sends no additional refresh. The **Rain off** reminder is a troubleshooting step. The field comparison used a separate reader.
 
+The installed editor’s separate [Rain off check](CONFIG.md#check-rain-off) displays the final status value only after two matching samples with the expected status format. Its simulated checks cover both access modes, stale replies and permission changes. The field comparison above did not exercise this button.
+
 One comparison cannot establish the meaning of that byte. No scheduled start or natural expiry was observed during this check. Garden cannot yet detect a pause reliably, cancel one or enable automatic rain skips.
 
 ### Rain off timing

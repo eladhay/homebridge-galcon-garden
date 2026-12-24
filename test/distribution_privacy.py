@@ -80,6 +80,7 @@ REVIEWED_IMAGES = {
     'docs/images/program-rain.png': 'f5fcebf16e16c3d0c11c16995502ba8e5d7c164610522b3a0925d7d78250c7f4',
     'docs/images/rain-hours.png': 'e629c9ced0fb4be7063446dec4ebbf2ca75d696695dc6aff67129e4b2392d253',
     'docs/images/stored-program.png': 'dcc0d2cd3f91c10c6548f89db24ebc40473bef587755f32df54f639d9dfabf9f',
+    'docs/images/rain-status.png': '69689e96a0baf8211f873272afc4e586364bd0e2b800fb07663db9e319f6a675',
     'docs/images/time-left.png': 'bb028b6310dab86a1cf36137b0c6b67bcbbd846ceb675a7ffcc84181d34090a8',
     'docs/images/weekly-compare.png': 'e5d7ad2f87206f9411e6395717af16ebdbead626c18b8bb7de7b545a3164f731',
     'docs/images/weekly-draft.png': '35d25c78113e45dc026ae9d023bfde97ce12170bb82e80f77bd62cf14bf05d93',

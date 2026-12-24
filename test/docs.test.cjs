@@ -98,6 +98,10 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
         1344,
         1184
     ],
+    "docs/images/rain-status.png": [
+        1232,
+        622
+    ],
     "docs/images/stored-program.png": [
         1344,
         1224

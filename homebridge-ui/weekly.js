@@ -78,11 +78,12 @@ function savedGarden(file,select) {
   } finally { fs.closeSync(fd) }
 }
 function snapshot(file,request,confirmation) {
+  const rain=confirmation==='rain-status'||confirmation==='view-rain'
   requireMatch(request && !Array.isArray(request) && typeof request==='object' &&
     Object.getPrototypeOf(request)===Object.prototype &&
     Reflect.ownKeys(request).length===(confirmation?3:2) &&
     Object.hasOwn(request,'address') && Object.hasOwn(request,'addressType'))
-  if(confirmation==='view-countdown'||confirmation==='copy-draft'){
+  if(rain||confirmation==='view-countdown'||confirmation==='copy-draft'){
     requireMatch(['address','addressType','confirm'].every(key=>{
       const field=Object.getOwnPropertyDescriptor(request,key)
       return field?.enumerable && Object.hasOwn(field,'value')
@@ -92,8 +93,15 @@ function snapshot(file,request,confirmation) {
   return savedGarden(file,blocks=>{
     requireMatch(blocks.length===1)
     const record=blocks[0]
-    // Only the two explicit views accept a link with manual control.
-    const control=confirmation==='view-program'||confirmation==='view-countdown'
+    // The Rain off check requires an unscoped UI X platform.
+    if(rain){
+      requireMatch(!Object.hasOwn(record,'plugin_map'))
+      const active=entry=>entry && Object.getPrototypeOf(entry)===Object.prototype &&
+        (!Object.hasOwn(entry,'disabled') || entry.disabled===false)
+      requireMatch(active(record) && (!Object.hasOwn(record,'_bridge') || active(record._bridge)))
+    }
+    // Only explicit display routes accept a link with manual control.
+    const control=confirmation==='view-program'||confirmation==='view-countdown'||confirmation==='view-rain'
     requireMatch(validName(record.name) && record.enabled===true && record.enableControl===control && !record.disabled &&
       !record._bridge?.disabled && !Object.hasOwn(record,'accessory'))
     const {known}=initial([{...record,platform:'GalconGarden'}])
@@ -167,6 +175,20 @@ function validateCountdown(bytes) {
   requireMatch(match)
   return countdownValue({kind:match[1],seconds:Number(match[2])})
 }
+// Preserve a zero observation. This field does not establish a duration,
+// a release time or permission to run the valve.
+function rainValue(value) {
+  requireMatch(value && Object.getPrototypeOf(value)===Object.prototype && Reflect.ownKeys(value).length===1)
+  const field=Object.getOwnPropertyDescriptor(value,'indicator')
+  requireMatch(field?.enumerable && Object.hasOwn(field,'value'))
+  const indicator=field.value
+  requireMatch(Number.isInteger(indicator) && !Object.is(indicator,-0) && indicator>=0 && indicator<=255)
+  return {indicator}
+}
+function validateRain(bytes) {
+  const match=/^Garden rain indicator \| (0|[1-9]\d{0,2})\n$/.exec(bytes.toString('utf8'))
+  return match ? rainValue({indicator:Number(match[1])}) : null
+}
 const hostCodes=['platform','account','inspect-unavailable','one-adapter-needed','radio-unavailable',
   'worker-unavailable','selection-needed','check-discovery']
 function validateHost(bytes) {
@@ -187,12 +209,13 @@ const commands=new Map([
   ['program-status',[helper,'--program-status',validateProgram,'program-status']],
   ['time-idle',[helper,'--time-idle',bytes=>bytes.equals(Buffer.from('Garden idle verified\n'))?true:null,'idle-only']],
   ['countdown',[helper,'--countdown',validateCountdown,'countdown-only']],
+  ['rain-status',[helper,'--rain-status',validateRain,'rain-status']],
   ['check-host',[join(__dirname,'..','setup','check_host.py'),'--editor-access',validateHost]],
   ['check-bluez',[join(__dirname,'..','setup','bluez_select.py'),'--check-discovery-support',validateBindings]]
 ])
 function inspect(binding,signal,start=spawn,kind='weekly') {
   const bindings=kind==='check-bluez', local=kind==='check-host'||bindings
-  if(bindings&&signal.aborted)return Promise.resolve(null)
+  if((bindings||kind==='rain-status')&&signal.aborted)return Promise.resolve(null)
   if(!commands.has(kind) || (local ? binding!==undefined : !binding))return Promise.resolve(null)
   const [script,flag,decode]=commands.get(kind)
   return new Promise(resolve=>{
@@ -344,13 +367,14 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   }
   async function read(request,operation){
     // A view shares the existing helper, with separate permission and no copy ticket.
-    const viewing=operation==='view-program'||operation==='view-countdown'
-    const kind=operation==='view-program'?'program-status':operation==='view-countdown'?'countdown':operation
+    const viewing=operation==='view-program'||operation==='view-countdown'||operation==='view-rain'
+    const rain=operation==='view-rain'||operation==='rain-status'
+    const kind=rain?'rain-status':operation==='view-program'?'program-status':operation==='view-countdown'?'countdown':operation
     const weekly=kind==='weekly'||kind==='weekly-status'
     // The optional import may be the very next action only. Consume the
     // previous host result even when this request is rejected or interrupted.
     const bindings=kind==='check-bluez',ticket=selection
-    if(bindings||viewing||weekly||kind==='program-status')retireCopies()
+    if(bindings||viewing||rain||weekly||kind==='program-status')retireCopies()
     else retireProgram()
     if(closed || !allowed())return {state:'unsupported'}
     const local=kind==='check-host'||bindings
@@ -390,7 +414,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     // including a reply still awaiting delivery. Even a failed check can
     // have seen conflicting status before the worker reclaimed the link.
     if(kind==='cycle-days'||kind==='cycle-days-status')review=pendingWeekly=undefined
-    if(viewing||programChecks.has(kind))pendingRead=pending
+    if(viewing||rain||programChecks.has(kind))pendingRead=pending
     if(weekly)pendingWeekly=pending
     if(operation==='program-status')pendingProgram=pending
     function stored(result){
@@ -425,7 +449,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       // Report it even when there is no reading to deliver to the editor.
       if(!local)try{
         requireMatch(snapshot(file,request,confirmation).revision===saved.revision)
-        if(viewing||value===checkRain)requireMatch(pendingRead===pending && allowed())
+        if(viewing||rain||value===checkRain)requireMatch(pendingRead===pending && allowed())
       }catch{return {state:'configuration'}}
       const left=remaining()
       if(expired || !(left>0 && left<=timeout))return timedOut()
@@ -451,8 +475,10 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
         // Allow for status settling, plus the gap between program samples.
         // A wall-clock jump alone cannot attest to either delay.
         const elapsed=timeout-left
-        const minimum=kind==='countdown'||kind==='time-idle'?1200:2600
+        // The rain helper settles for 1.2 s and separates the status reads by 0.6 s.
+        const minimum=rain?1800:kind==='countdown'||kind==='time-idle'?1200:2600
         if(!(elapsed>=minimum && performance.now()-began>=minimum))return unavailable()
+        if(rain)return {state:'rain-indicator',...rainValue(value)}
         if(kind==='countdown')return {state:'countdown',...countdownValue(value)}
         // Time the entire idle check, including both config checks and shutdown.
         if(kind==='time-idle')return value===true?{state:'idle',elapsedMs:Math.ceil(elapsed)}:unavailable()
@@ -488,6 +514,8 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     timeIdle:request=>read(request,'time-idle'),
     countdown:request=>read(request,'countdown'),
     viewCountdown:request=>read(request,'view-countdown'),
+    rainStatus:request=>read(request,'rain-status'),
+    viewRain:request=>read(request,'view-rain'),
     checkHost:request=>read(request,'check-host'),
     checkBluez:request=>read(request,'check-bluez')
   }

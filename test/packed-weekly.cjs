@@ -11,6 +11,8 @@ const alias='GalconGarden'
 const peer={address:'C2:01:02:03:04:05',addressType:'random'}
 const confirmed={...peer,confirm:'idle-only'}
 const snapshot={...peer,confirm:'countdown-only'}
+const rainStatus={...peer,confirm:'rain-status'}
+const viewRain={...peer,confirm:'view-rain'}
 const weeklyStatus={...peer,confirm:'weekly-status'}
 const cycleStatus={...peer,confirm:'cycle-days-status'}
 const programStatus={...peer,confirm:'program-status'}
@@ -70,7 +72,8 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     'flag=sys.argv[3]',
     'lost=sys.argv[4]=="lost"',
     'assert not lost or flag=="--time-idle"',
-    'status_only=flag in ("--time-idle","--countdown")',
+    'rain=flag=="--rain-status"',
+    'status_only=rain or flag in ("--time-idle","--countdown")',
     'program_status=flag in ("--weekly-status","--cycle-days-status","--program-status")',
     'if status_only:',
     '    raw=fixture()',
@@ -84,16 +87,23 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     '    raw[11:15]=bytes((1,3,0,8))',
     'frame=bytes(raw)',
     'refresh=bytes([18,33,0,1,2])',
+    'import time',
+    'rain_replies=[]',
     'class Requested(WeeklyDevice):',
     '    def send(self,packet):',
+    '        if rain and packet==READS[0]:',
+    '            gap=1.2 if len(rain_replies)==1 else 0.6',
+    '            assert time.monotonic()>=rain_replies[-1]+gap',
     '        if packet!=refresh:return super().send(packet)',
     '        assert not self.values',
     '        self.sent.append(packet)',
     '        return len(packet)',
     '    def recv(self,size):',
+    '        if rain and self.sent[-1] in (refresh,READS[0]):rain_replies.append(time.monotonic())',
     '        return bytes([19]) if self.sent[-1]==refresh else super().recv(size)',
     'device=(Requested if status_only or program_status else WeeklyDevice)(frame,frame)',
     'if flag=="--countdown":device.status=bytes([89,0,0,5,47,64,0])',
+    'if rain:device.status=bytes([88,0,0,0,0,71,int(sys.argv[4])])',
     'opened=[]',
     '@contextlib.contextmanager',
     'def simulated_socket(*args):',
@@ -102,8 +112,10 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     '    try: yield device',
     '    finally: opened.append(False)',
     '    if status_only:',
-    '        assert [p[0] for p in device.sent]==[16]*5+[8]*11+[18,10]',
-    '        assert device.values==[refresh,READS[0]] and len(device.queue)==2',
+    '        samples=2 if rain else 1',
+    '        assert [p[0] for p in device.sent]==[16]*5+[8]*11+[18]+[10]*samples',
+    '        assert device.values==[refresh]+[READS[0]]*samples and len(device.queue)==2',
+    '        if rain:assert len(rain_replies)==3',
     '    else:',
     '        assert device.values==([refresh] if program_status else [])+READS and not device.queue',
     'def connect(link,peer,*,guard):',
@@ -161,10 +173,12 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
       assert.ok(imports.length)
       return spawn(process.env.PYTHON,['-ISB','-c',harness,root,'',flag,imports.shift()],options)
     }
-    assert.ok(['--estimate','--cycle-days','--weekly-status','--cycle-days-status','--program-status','--time-idle','--countdown'].includes(flag))
+    assert.ok(['--estimate','--cycle-days','--weekly-status','--cycle-days-status','--program-status','--time-idle','--countdown','--rain-status'].includes(flag))
     assert.deepEqual(args,['-ISB',join(root,'setup/editor_weekly.py'),flag])
     const lost=flag==='--time-idle' && loseOpening
-    const fixture=flag==='--program-status'?storedPrograms[0]:lost?'lost':'normal'
+    // Exercise both boundary values. Never pass a path or permission to the helper.
+    const rainValue=process.env.HOMEBRIDGE_CONFIG_PATH.endsWith('/manual.json')?'255':'0'
+    const fixture=flag==='--rain-status'?rainValue:flag==='--program-status'?storedPrograms[0]:lost?'lost':'normal'
     const child=spawn(process.env.PYTHON,['-ISB','-c',harness,root,join(__dirname,'..','diagnostics'),flag,fixture],options)
     if(lost)child.once('close',code=>{if(code===76)loseOpening=false})
     if(flag==='--program-status')child.once('close',code=>{if(code===0)storedPrograms.shift()})
@@ -174,12 +188,13 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
   readerModule.reader=path=>{
     assert.equal(++handlers,1,'One shared reader for all actions')
     const programs=reader(path,{allowed:()=>true,start})
-    for(const operation of ['confirmProgram','checkBluez']){
+    for(const operation of ['confirmProgram','checkBluez','rainStatus','viewRain']){
       const run=programs[operation]
       programs[operation]=async body=>{
         const before=launches
         const result=await run(body)
-        const checks=operation==='checkBluez'&&result.state==='bluez'?1:0
+        const rain=operation==='rainStatus'||operation==='viewRain'
+        const checks=rain?Number(result.state!=='configuration'):operation==='checkBluez'&&result.state==='bluez'?1:0
         assert.equal(launches-before,checks,operation+' launched an unexpected helper')
         return result
       }
@@ -233,6 +248,7 @@ async function visit(tmp,dest,settings,missing,manual=false){
     assert.equal(result.payload.requestId,requestId)
     return result.payload
   }
+  const rainLog='Incoming Request: /rain-status\n',viewRainLog='Incoming Request: /view-rain\n'
   let failed=false,logs=''
   child.stdout.on('data',b=>{logs+=b})
   child.stderr.on('data',b=>{logs+=b})
@@ -257,6 +273,12 @@ async function visit(tmp,dest,settings,missing,manual=false){
       assert.equal(reading.success,true)
       assert.deepEqual(reading.data,{state:'countdown',kind:'unclassified',seconds:347})
       assert.deepEqual((await request(10,'/confirm-program',copyProgram)).data,{state:'configuration'})
+      assert.deepEqual((await request(11,'/rain-status',rainStatus)).data,{state:'configuration'})
+      assert.deepEqual((await request(12,'/view-rain',rainStatus)).data,{state:'configuration'})
+      const rain=await request(13,'/view-rain',viewRain)
+      assert.equal(rain.success,true)
+      assert.deepEqual(rain.data,{state:'rain-indicator',indicator:255})
+      assert.deepEqual((await request(14,'/confirm-program',copyProgram)).data,{state:'configuration'})
       assert.deepEqual(fs.readFileSync(settings),before)
       return
     }
@@ -294,6 +316,8 @@ async function visit(tmp,dest,settings,missing,manual=false){
       assert.deepEqual((await request(17,'/countdown',snapshot)).data,{state:'configuration'})
       assert.deepEqual((await request(36,'/program-status',programStatus)).data,{state:'configuration'})
       assert.deepEqual((await request(44,'/confirm-program',copyProgram)).data,{state:'configuration'})
+      assert.deepEqual((await request(76,'/rain-status',rainStatus)).data,{state:'configuration'})
+      assert.deepEqual((await request(77,'/view-rain',viewRain)).data,{state:'configuration'})
       assert.ok(!fs.existsSync(settings))
       save()
       // A config created in another window needs a fresh editor child.
@@ -307,6 +331,8 @@ async function visit(tmp,dest,settings,missing,manual=false){
     assert.deepEqual((await request(22,'/weekly-status',cycleStatus)).data,{state:'configuration'})
     assert.deepEqual((await request(23,'/cycle-days-status',peer)).data,{state:'configuration'})
     assert.deepEqual((await request(37,'/program-status',weeklyStatus)).data,{state:'configuration'})
+    assert.deepEqual((await request(78,'/rain-status',viewRain)).data,{state:'configuration'})
+    assert.deepEqual((await request(79,'/view-rain',viewRain)).data,{state:'configuration'})
     const original=fs.readFileSync(settings)
     // A different process holds the installed worker marker or the terminal
     // reader reservation. No timer action may construct a simulated socket.
@@ -335,6 +361,7 @@ async function visit(tmp,dest,settings,missing,manual=false){
         assert.deepEqual((await request(24,'/weekly-status',weeklyStatus)).data,{state:'busy'})
         assert.deepEqual((await request(25,'/cycle-days-status',cycleStatus)).data,{state:'busy'})
         assert.deepEqual((await request(38,'/program-status',programStatus)).data,{state:'busy'})
+        assert.deepEqual((await request(80,'/rain-status',rainStatus)).data,{state:'busy'})
       }finally{
         holder.stdin.end()
         assert.deepEqual(await done,[0,null],error)
@@ -409,6 +436,15 @@ async function visit(tmp,dest,settings,missing,manual=false){
       assert.deepEqual(denied.data,{state:'unsupported'})
     }
     assert.deepEqual(fs.readFileSync(settings),original)
+    // A rain observation supersedes an earlier estimate and cannot issue a copy ticket.
+    const prior=await request(81,'/weekly',peer)
+    assert.match(prior.data.reviewId,/^[0-9a-f]{32}$/)
+    const rain=await request(82,'/rain-status',rainStatus)
+    assert.equal(rain.success,true)
+    assert.deepEqual(rain.data,{state:'rain-indicator',indicator:0})
+    assert.deepEqual((await request(83,'/confirm-weekly',{reviewId:prior.data.reviewId})).data,{state:'configuration'})
+    assert.deepEqual((await request(84,'/confirm-program',copyProgram)).data,{state:'configuration'})
+    assert.deepEqual(fs.readFileSync(settings),original)
     const outstanding=await request(42,'/weekly',peer)
     assert.match(outstanding.data.reviewId,/^[0-9a-f]{32}$/)
     platform.enableControl=true
@@ -421,6 +457,8 @@ async function visit(tmp,dest,settings,missing,manual=false){
     assert.deepEqual((await request(28,'/weekly-status',weeklyStatus)).data,{state:'configuration'})
     assert.deepEqual((await request(29,'/cycle-days-status',cycleStatus)).data,{state:'configuration'})
     assert.deepEqual((await request(43,'/program-status',programStatus)).data,{state:'configuration'})
+    assert.deepEqual((await request(85,'/rain-status',rainStatus)).data,{state:'configuration'})
+    assert.deepEqual((await request(86,'/view-rain',viewRain)).data,{state:'configuration'})
   }catch(error){
     failed=true
     throw error
@@ -433,13 +471,13 @@ async function visit(tmp,dest,settings,missing,manual=false){
     if(!failed && manual)assert.equal(logs,'Incoming Request: /program-status\nIncoming Request: /view-program\n'+
       'Incoming Request: /view-program\nIncoming Request: /confirm-program\n'.repeat(2)+
       'Incoming Request: /countdown\n'+'Incoming Request: /view-countdown\n'.repeat(2)+
-      'Incoming Request: /confirm-program\n')
+      'Incoming Request: /confirm-program\n'+rainLog+viewRainLog.repeat(2)+'Incoming Request: /confirm-program\n')
     if(!failed && missing)assert.equal(logs,'Incoming Request: /check-host\n'.repeat(2)+
       'Incoming Request: /check-bluez\n'+
       ('Incoming Request: /check-host\n'+'Incoming Request: /check-bluez\n'.repeat(2)).repeat(4)+
       'Incoming Request: /link-timer\nIncoming Request: /confirm-link\n'+
       'Incoming Request: /time-idle\nIncoming Request: /countdown\nIncoming Request: /program-status\n'+
-      'Incoming Request: /confirm-program\nIncoming Request: /weekly\n')
+      'Incoming Request: /confirm-program\n'+rainLog+viewRainLog+'Incoming Request: /weekly\n')
   }
   const snapshots='Incoming Request: /time-idle\nIncoming Request: /countdown\n'
   const statusRequests=snapshots+'Incoming Request: /weekly-status\nIncoming Request: /cycle-days-status\n'
@@ -447,10 +485,11 @@ async function visit(tmp,dest,settings,missing,manual=false){
   const confirm='Incoming Request: /confirm-weekly\n'
   const program='Incoming Request: /program-status\n'
   const copy='Incoming Request: /confirm-program\n'
-  assert.equal(logs,(routine+program).repeat(3)+'Incoming Request: /time-idle\n'+routine+confirm.repeat(2)+
+  assert.equal(logs,routine+program+rainLog+viewRainLog+(routine+program+rainLog).repeat(2)+'Incoming Request: /time-idle\n'+routine+confirm.repeat(2)+
     'Incoming Request: /weekly\n'+confirm.repeat(2)+
     'Incoming Request: /weekly\n'+program+confirm+copy.repeat(2)+program+copy.repeat(2)+program+copy+
-    'Incoming Request: /weekly\n'+confirm+routine+program)
+    'Incoming Request: /weekly\n'+rainLog+confirm+copy+
+    'Incoming Request: /weekly\n'+confirm+routine+program+rainLog+viewRainLog)
   return {host:true,weekly:true,cycleDays:true,programStatus:true,confirmProgram:true,
-    programChange:false,peer:'synthetic',unchanged:true}
+    rainStatus:true,viewRain:true,programChange:false,peer:'synthetic',unchanged:true}
 }

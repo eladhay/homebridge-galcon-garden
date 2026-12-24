@@ -12,6 +12,10 @@ const peer={address:'C2:01:02:03:04:05',addressType:'random'}
 const confirmed=Object.freeze({...peer,confirm:'idle-only'})
 const countdownRequest=Object.freeze({...peer,confirm:'countdown-only'})
 const viewCountdown=Object.freeze({...peer,confirm:'view-countdown'})
+const rainStatus=Object.freeze({...peer,confirm:'rain-status'})
+const viewRain=Object.freeze({...peer,confirm:'view-rain'})
+const rainRoutes=[[false,'rainStatus',rainStatus],[true,'viewRain',viewRain]]
+const rainLine=n=>'Garden rain indicator | '+n+'\n'
 const weeklyRequest=Object.freeze({...peer,confirm:'weekly-status'})
 const daysRequest=Object.freeze({...peer,confirm:'cycle-days-status'})
 const programRequest=Object.freeze({...peer,confirm:'program-status'})
@@ -156,7 +160,7 @@ test('countdown consent is bound to one route and the exact saved timer',async t
   a.deepEqual(await handler.checkHost(countdownRequest),{state:'configuration'})
   a.deepEqual(history,[])
 })
-test('the server routes a countdown view separately from the status-only check',async()=>{
+test('the server keeps manual countdown and rain views separate from status-only checks',async()=>{
   const src=fs.readFileSync(require.resolve('../homebridge-ui/server'),'utf8')
   const vendor="await import('./vendor/plugin-ui-utils.mjs')"
   const make=require('node:vm').compileFunction(src.replace(vendor,'vendor')+'\nreturn open',
@@ -170,13 +174,149 @@ test('the server routes a countdown view separately from the status-only check',
   }
   const load=name=>{
     a.equal(name,'./weekly')
-    return {reader:()=>({viewCountdown:body=>calls.push(['view',body]),countdown:body=>calls.push(['check',body])})}
+    return {reader:()=>({
+      viewCountdown:body=>calls.push(['view',body]),countdown:body=>calls.push(['check',body]),
+      viewRain:body=>calls.push(['rainView',body]),rainStatus:body=>calls.push(['rainCheck',body])
+    })}
   }
   await make({},load,{connected:true,prependOnceListener(){}},{HomebridgePluginUiServer:UI})()
   a.deepEqual(calls,[])
   await server.processRequest({requestId:'one',path:'/view-countdown',body:viewCountdown})
   await server.processRequest({requestId:'two',path:'/countdown',body:countdownRequest})
-  a.deepEqual(calls,[['view',viewCountdown],['check',countdownRequest]])
+  await server.processRequest({requestId:'three',path:'/view-rain',body:viewRain})
+  await server.processRequest({requestId:'four',path:'/rain-status',body:rainStatus})
+  a.deepEqual(calls,[['view',viewCountdown],['check',countdownRequest],['rainView',viewRain],['rainCheck',rainStatus]])
+})
+test('both rain routes require their exact confirmation and a single unscoped active link',async t=>{
+  const denied={state:'configuration'}
+  for(const [enableControl,method,request] of rainRoutes){
+    const link={...block,enableControl}
+    for(const change of [{enableControl:!enableControl},{enableControl:undefined},{enabled:false},{disabled:true},
+      {disabled:null},{_bridge:{disabled:true}},{_bridge:null},{_bridge:{disabled:0}},{plugin_map:null},
+      {plugin_map:{}},{addressType:'public'},{platform:undefined},{name:''}]){
+      const {handler,history}=setup(t,undefined,{},{platforms:[{...link,...change}]})
+      a.deepEqual(await handler[method](request),denied)
+      a.deepEqual(history,[])
+    }
+    const {handler,history}=setup(t,undefined,{},{platforms:[link]})
+    let accessed=false
+    for(const bad of [null,peer,countdownRequest,viewCountdown,programRequest,enableControl?rainStatus:viewRain,
+      {...request,confirm:request.confirm+'\n'},{...request,action:'save'},{...request,days:0},
+      {...request,address:'C2:01:02:03:04:06'},{...request,addressType:'public'},
+      {...request,[Symbol()]:true},Object.create(request),
+      ...Object.keys(request).flatMap(key=>[
+        Object.defineProperty({...request},key,{get(){accessed=true;return request[key]}}),
+        Object.defineProperty({...request},key,{enumerable:false})
+      ])]){
+      a.deepEqual(await handler[method](bad),denied)
+    }
+    a.equal(accessed,false)
+    for(const other of [handler.viewProgram,handler.programStatus,handler.timeIdle,handler.viewCountdown,handler.countdown])
+      a.deepEqual(await other(request),denied)
+    a.deepEqual(history,[])
+  }
+})
+test('rain reads return only one numeric indicator and never grant a copy or change settings',async t=>{
+  let mono=0
+  t.mock.method(performance,'now',()=>mono)
+  for(const [enableControl,method,request] of rainRoutes){
+    let indicator=0,code=0
+    const kinds=[]
+    const {handler,history,copy,file}=setup(t,async(_peer,_signal,kind)=>{
+      kinds.push(kind)
+      const {result}=await stub(code?[]:['Garden rain indicator | ',String(indicator),'\n'],{kind,code})
+      mono+=1800
+      return result
+    },{},{platforms:[{...block,enableControl}]})
+    const saved=fs.readFileSync(file)
+    for(indicator=0;indicator<=255;indicator++){
+      a.deepEqual(await handler[method](request),{state:'rain-indicator',indicator})
+      a.deepEqual(copy(),{state:'configuration'})
+    }
+    code=75
+    a.deepEqual(await handler[method](request),{state:'busy'})
+    code=77
+    a.deepEqual(await handler[method](request),{state:'unavailable'})
+    a.deepEqual(kinds,Array(258).fill('rain-status'))
+    a.deepEqual(history,Array(258).fill(peer))
+    a.deepEqual(fs.readFileSync(file),saved)
+  }
+})
+test('the rain pipe accepts one exact, quiet ASCII line and no other operation accepts that line',async()=>{
+  const kind='rain-status'
+  let launched=false
+  a.equal(await inspect(peer,AbortSignal.abort(),()=>{launched=true},kind),null)
+  a.equal(launched,false)
+  for(const line of [idleLine,countdownLine(),cycleLine,estimate+'\n','',rainLine(1)+rainLine(1),
+    rainLine(1)+'\n',rainLine(1).trimEnd(),rainLine(1).replace('\n','\r\n'),'x'.repeat(129),
+    ...['+1','01','00','-1','-0','256','9999','0.1','1e2',' 2','2 ','1\0','\ufffd'].map(rainLine)]){
+    a.equal((await stub([line],{kind})).result,null)
+  }
+  for(const options of [{code:1},{code:75},{code:76},{code:77},{signal:'SIGTERM'},{diagnostic:true},{disconnect:true}])
+    a.equal((await stub([rainLine(1)],{kind,...options})).result,null)
+  for(const other of Object.keys(samples))
+    a.equal((await stub([rainLine(1)],{kind:other})).result,null)
+})
+test('invalid rain readings cannot become evidence or leak additional helper detail',async t=>{
+  let value,mono=0,accessed=false
+  t.mock.method(performance,'now',()=>mono)
+  const {handler}=setup(t,()=>{mono+=1801;return value})
+  for(value of [null,true,1,'1',estimate,manual,{},[1],Object.create({indicator:1}),
+    {indicator:1,days:1},{indicator:0,seconds:0},{indicator:0,[Symbol()]:1},
+    {get indicator(){accessed=true;return 1}},Object.defineProperty({},'indicator',{value:0}),
+    ...[true,null,'1',-1,-0,0.1,Infinity,NaN,256].map(indicator=>({indicator}))]){
+    a.deepEqual(await handler.rainStatus(rainStatus),{state:'unavailable'})
+  }
+  a.equal(accessed,false)
+})
+test('both rain routes withdraw under a changed link, revoked permission, time jump or competing request',async t=>{
+  let mono=0,wall=0
+  t.mock.method(performance,'now',()=>mono)
+  t.mock.method(Date,'now',()=>wall)
+  for(const [enableControl,method,request] of rainRoutes){
+    const link={...block,enableControl}
+    for(const [during,state='configuration'] of [
+      [f=>f.write({...link,enableControl:!enableControl})],
+      [f=>f.write({...link,addressType:'public'})],
+      [f=>{fs.renameSync(f.file,f.file+'.old');f.write(link)}],
+      [f=>{f.allowed=false}],[f=>f.handler.close(),'unavailable'],
+      [()=>{mono-=1},'unavailable'],[()=>{mono+=48200},'expired'],[()=>{wall+=48200},'expired'],
+      [f=>f.handler[method](request)],[f=>f.handler.timeIdle(confirmed)],
+      [f=>f.handler.retireProgram()],[f=>f.handler.confirmLink({})],[f=>f.handler.confirmWeekly({})],
+      [f=>f.handler.confirmProgram(copyRequest)]
+    ]){
+      let finish
+      const f=setup(t,()=>new Promise(done=>{finish=done}),{allowed:()=>f.allowed},{platforms:[link]})
+      f.allowed=true
+      const job=f.handler[method](request)
+      mono+=1800
+      wall+=1800
+      await during(f)
+      finish({indicator:1})
+      a.deepEqual(await job,{state})
+      a.deepEqual(f.history,[peer])
+    }
+  }
+})
+test('rain observations withdraw pending and previous Weekly and program copy tickets even on refusal',async t=>{
+  let finish,mono=0
+  t.mock.method(performance,'now',()=>mono)
+  const {handler,read,program,copy}=setup(t,(_peer,_signal,kind)=>{
+    if(kind==='rain-status'){mono+=1800;return {indicator:1}}
+    return new Promise(done=>{finish=done})
+  })
+  const denied={state:'configuration'}
+  for(const start of [read,program])for(const overlap of [false,true])for(const refused of [false,true]){
+    const job=start()
+    const attempt=()=>refused?handler.viewRain(viewRain):handler.rainStatus(rainStatus)
+    if(overlap)a.deepEqual(await attempt(),refused?denied:{state:'busy'})
+    mono+=2700
+    finish(estimate)
+    const result=await job
+    if(!overlap)a.deepEqual(await attempt(),refused?denied:{state:'rain-indicator',indicator:1})
+    if(start===program)a.deepEqual(copy(),denied)
+    else a.deepEqual(handler.confirmWeekly({reviewId:result.reviewId}),denied)
+  }
 })
 test('a countdown view requires the exact saved manual link and its own explicit consent',async t=>{
   const denied={state:'configuration'},link={...block,enableControl:true}
@@ -983,7 +1123,7 @@ function stub(reply,{code=0,signal=null,diagnostic=false,disconnect=false,kind='
   const bluez=kind==='check-bluez',host=kind==='check-host'||bluez
   const flags={weekly:'--estimate','check-host':'--editor-access','check-bluez':'--check-discovery-support','cycle-days':'--cycle-days',
     'weekly-status':'--weekly-status','cycle-days-status':'--cycle-days-status','program-status':'--program-status',
-    'time-idle':'--time-idle',countdown:'--countdown'}
+    'time-idle':'--time-idle',countdown:'--countdown','rain-status':'--rain-status'}
   let killed=0
   function start(file,argv,options){
     a.equal(file,'/usr/bin/python3')

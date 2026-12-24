@@ -1,10 +1,11 @@
-"""One private UI request for a program estimate, idle check or countdown.
+"""One private UI request for a program estimate or a status check.
 
 The UI server checks the saved link and access mode before launching this
 helper. The stored program and countdown views also accept manual access.
 The three *-status estimates request status once before reading
-the program. Matching samples can still be stale. --time-idle and --countdown
-request status once and never read a program. Fail without output.
+the program. Matching samples can still be stale. --time-idle, --countdown
+and --rain-status request status once and never read a program. The rain
+indicator cannot authorize control or verify a pause. Fail without output.
 """
 import os
 from pathlib import Path
@@ -20,6 +21,7 @@ import time
 REQUEST = re.compile(rb'{"address":"((?:[0-9A-F]{2}:){5}[0-9A-F]{2})","addressType":"(public|random)"}\n')
 SIZE = len(b'{"address":"00:00:00:00:00:00","addressType":"public"}\n')
 SETTLE_SECONDS = 1.2  # Same interval as transport.Timer.sample.
+RAIN_SAMPLE_GAP = 0.6
 ESTIMATES = {
     '--estimate': {},
     '--cycle-days': dict(cycle_days=True),
@@ -184,7 +186,29 @@ def countdown_line(weekly, timer):
     return f'Garden countdown | {label} | {remaining}\n'.encode('ascii')
 
 
-def status_check(weekly, data, fd, *, countdown):
+def rain_indicator_line(weekly, timer, check_client):
+    # The last field changed during an app-controlled pause. Its units
+    # and meaning remain unconfirmed. Never pass this result to control.
+    timer.put(timer.session, weekly.transport.REFRESH)
+    link = timer.link
+    link.settle(SETTLE_SECONDS)
+    request = struct.pack('<BH', 10, timer.status)
+    first = weekly.transport.att(link, request, link.cutoff)
+    weekly.require(type(first) is bytes and len(first) == 7 and first[:5] == bytes((88, 0, 0, 0, 0)))
+    check_client(link)
+    # Keep the first reading's absolute deadline. StatusLink.arm verifies
+    # the gap before the second request even if the wait returns early.
+    link.settled = link.received_at + RAIN_SAMPLE_GAP
+    weekly.require(time.monotonic() + RAIN_SAMPLE_GAP < link.cutoff)
+    link.settle(RAIN_SAMPLE_GAP)
+    second = weekly.transport.att(link, request, link.cutoff)
+    weekly.require(type(second) is bytes and second == first)
+    check_client(link)
+    return f'Garden rain indicator | {second[6]}\n'.encode('ascii')
+
+
+def status_check(weekly, data, fd, *, countdown, rain=False):
+    weekly.require(not (rain and countdown))
     peer = binding(weekly, data)
     check_client = client_guard(weekly, fd)
 
@@ -212,7 +236,7 @@ def status_check(weekly, data, fd, *, countdown):
             return reply
 
     began = time.monotonic()
-    with weekly.channel(peer, report_connect_loss=not countdown) as channel:
+    with weekly.channel(peer, report_connect_loss=not (countdown or rain)) as channel:
         connected = time.monotonic()
         weekly.require(0 <= connected - began < 15)
         link = StatusLink(channel.link, channel.worker, channel.reader)
@@ -222,7 +246,9 @@ def status_check(weekly, data, fd, *, countdown):
         weekly.require(connected <= ready < link.cutoff)
         link.sample_by = ready + 5.3
         link.cutoff = ready + 2.2
-        if countdown:
+        if rain:
+            line = rain_indicator_line(weekly, timer, check_client)
+        elif countdown:
             line = countdown_line(weekly, timer)
         else:
             result = timer.sample()
@@ -230,6 +256,11 @@ def status_check(weekly, data, fd, *, countdown):
             line = b'Garden idle verified\n'
         received = link.received_at
         weekly.require(link.settled <= received < link.cutoff)
+    if rain:
+        # A bridge command can start while the channel closes, after
+        # its last worker probe. Withhold the earlier observation then.
+        with open(weekly.transport.__file__, 'rb') as worker:
+            weekly.check_worker(worker)
     check_client()
     now = time.monotonic()
     weekly.require(0 <= now - received < 3 and now < link.sample_by)
@@ -239,7 +270,7 @@ def status_check(weekly, data, fd, *, countdown):
 def main(args):
     try:
         flag, = args
-        if ((flag not in ESTIMATES and flag not in ('--time-idle', '--countdown')) or
+        if ((flag not in ESTIMATES and flag not in ('--time-idle', '--countdown', '--rain-status')) or
                 sys.platform != 'linux' or sys.version_info < (3, 8) or
                 not sys.flags.isolated or not sys.flags.no_site or sys.stdin.isatty() or
                 sys.stdout.isatty() or not ordinary_account()):
@@ -258,7 +289,7 @@ def main(args):
                     client_guard(weekly, fd)
                     return 77  # No output, timer state unconfirmed.
             else:
-                line = status_check(weekly, data, fd, countdown=flag == '--countdown')
+                line = status_check(weekly, data, fd, countdown=flag == '--countdown', rain=flag == '--rain-status')
         except weekly.ReaderBusy:
             return 75  # temporary conflict, no output or retry
         except weekly.ConnectionAttemptLost:

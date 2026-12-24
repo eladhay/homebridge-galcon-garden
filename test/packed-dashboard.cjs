@@ -152,6 +152,17 @@ function channel(name,state){
           send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
           continue
         }
+        if(packet[1]?.path==='/rain-status'||packet[1]?.path==='/view-rain'){
+          const path=packet[1].path,manual=path==='/view-rain'
+          const body={...state.weeklyBinding,confirm:path.slice(1)}
+          assert.deepEqual(packet,['request',{action:'request',path,body,requestId}])
+          assert.equal(state.rainExpected,path)
+          state.rainExpected=null
+          const data=manual?await state.reader.viewRain(body):await state.reader.rainStatus(body)
+          assert.deepEqual(data,{state:'rain-indicator',indicator:manual?7:0})
+          send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
+          continue
+        }
         if(packet[1]?.path==='/view-countdown'){
           const body={...state.weeklyBinding,confirm:'view-countdown'}
           assert.deepEqual(packet,['request',{action:'request',path:'/view-countdown',body,requestId}])
@@ -876,6 +887,31 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.equal(await field('gg-cap').inputValue(),'10800')
   assert.equal(await field('gg-length').inputValue(),'180')
   assert.ok(await apply.isDisabled())
+  async function checkRain(manual,previous){
+    const initial=state.lookups,initialConfig=await fs.readFile(store.configPath)
+    await field('gg-rain-check > summary').click()
+    const button=field('gg-rain-read')
+    await button.evaluate(el=>el.click())
+    assert.deepEqual(state.probes,previous)
+    state.rainExpected=manual?'/view-rain':'/rain-status'
+    state.rainIndicator=manual?7:0
+    await button.click()
+    await field('gg-rain-value').filter({hasText:'Indicator '+state.rainIndicator+'.'}).waitFor()
+    assert.equal(await field('gg-rain-title').textContent(),manual?'Check Rain off in Galcon BT':'No pause signal in this check')
+    assert.equal(state.rainExpected,null)
+    assert.ok(await save.isDisabled())
+    assert.equal(await control.isChecked(),manual)
+    assert.ok(await field('gg-rain-check').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+    if(manual&&process.argv.includes('--capture-rain-status')){
+      await field('gg-rain-check').screenshot({path:'docs/images/rain-status.png',animations:'disabled'})
+    }
+    await field('gg-rain-check > summary').click()
+    await field('gg-rain-report').waitFor({state:'hidden'})
+    assert.equal(await field('gg-rain-value').textContent(),'')
+    assert.deepEqual(state.probes,[...previous,'rain-status'])
+    assert.equal(state.lookups,initial)
+    assert.deepEqual(await fs.readFile(store.configPath),initialConfig)
+  }
   const manualConfig=await fs.readFile(store.configPath)
   state.weeklyBinding={address:steps.restart.address,addressType:steps.restart.addressType}
   state.reader=state.openReader(store.configPath)
@@ -955,6 +991,9 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.ok(await control.isChecked() && await apply.isDisabled() && await save.isDisabled())
   assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
   assert.deepEqual(state.probes,['program-status','countdown'])
+  await checkRain(true,['program-status','countdown'])
+  assert.ok(await field('gg-stored-card').isHidden())
+  assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
   state.reader.close()
   state.weeklyBinding=undefined
   state.probes=[]
@@ -1019,6 +1058,8 @@ async function linkedVisits({field,open,close,save,store,state}){
   await field('gg-placement > summary').click()
   assert.equal(state.idleRequests,2)
   state.weeklyBinding={address,addressType}
+  await checkRain(false,[])
+  state.probes=[]
   await checkResponse({state:'idle',elapsedMs:9400},/reported idle.*9400 ms.*closer/i)
   assert.equal(state.idleRequests,3)
   assert.deepEqual(await fs.readFile(store.configPath),before)
@@ -1255,6 +1296,10 @@ module.exports=async function dashboard(options){
     allowed:()=>true,
     probe:async(binding,signal,kind)=>{
       state.probes.push(kind)
+      if(kind==='rain-status'){
+        await require('node:timers/promises').setTimeout(1850,null,{signal})
+        return {indicator:state.rainIndicator}
+      }
       if(kind==='countdown'){
         await require('node:timers/promises').setTimeout(1250,null,{signal})
         return {kind:'manual',seconds:95}
@@ -1291,7 +1336,7 @@ module.exports=async function dashboard(options){
   })
   try{
     const context=await browser.newContext({viewport:{width:1150,height:960},locale:'en-US',
-      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown'].includes(flag))?2:1,
+      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown','--capture-rain-status'].includes(flag))?2:1,
       offline:true,serviceWorkers:'block',acceptDownloads:true,timezoneId:'UTC'})
     const api=await routes(context,options,store,state)
     try{

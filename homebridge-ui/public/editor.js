@@ -199,6 +199,7 @@
   }
   async function setup(){
     const guardSave=hasSaveGuard()
+    const {disableSaveButton,enableSaveButton,updatePluginConfig,request,getPluginConfig}=host??{}
     if(guardSave)host.disableSaveButton()
     if(typeof host?.getPluginConfig!=='function'||typeof host?.updatePluginConfig!=='function'){
       lock('Open these settings from Homebridge. No changes have been made.')
@@ -246,7 +247,7 @@
     const originalDraft=panel?snapshot():null
     const timerTitle=$('timer'),timerLabel=known?'Saved timer ending '+known.address.slice(-5):'Plan a draft or link a timer'
     timerTitle.textContent=timerLabel
-    const practice=$('paste').dataset?.practice==='true'
+    const pasteField=$('paste'),practice=pasteField.dataset?.practice==='true'
     // HOOBS can expose request() while logging its payloads. A scoped
     // block or a host without the UI X Save controls gets settings only.
     // Never recover permission for a timer check from a normalized alias.
@@ -857,7 +858,8 @@
           }catch{panel.holdAdvice()}
         }
         const messages={
-          'check-rain':'Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.',
+          'check-rain':offerIndicator?'Could not confirm idle. Open Check Rain off below or check Rain off and Status → Next irrigation in Galcon BT.':
+            'Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.',
           busy:'Bluetooth is busy. Wait for the other check to finish.',
           unsupported:'This check needs an ordinary Linux account.',
           configuration:'Settings changed or could not be verified. Reopen Plugin Config.',
@@ -870,6 +872,109 @@
     const accessKey=()=>JSON.stringify([$('enabled').checked,$('control').checked,
       $('control').checked?[$('length').value,$('cap').value]:null,known?'':[rawResult(),$('result').value.trim()]])
     const form=()=>JSON.stringify([revision,$('name').value,accessKey(),draftAction.value])
+    // A scoped block can look valid after normalization. Check the actual
+    // UI X response, including explicit access, before and after each rain check.
+    function rainSettings(value){
+      if(!Array.isArray(value)||value.length!==1)return false
+      const saved=programFields(value[0])
+      if(!saved||!['GalconGarden','homebridge-galcon-garden.GalconGarden'].includes(saved.platform)||
+          Object.hasOwn(saved,'plugin_map')||Object.hasOwn(saved,'accessory')||saved.enabled!==true||
+          typeof saved.enableControl!=='boolean'||saved.enableControl!==prior?.enableControl)return false
+      const active=record=>record&&(!Object.hasOwn(record,'disabled')||record.disabled===false)
+      return active(saved)&&(!Object.hasOwn(saved,'_bridge')||active(programFields(saved._bridge)))&&
+        JSON.stringify(hostBlocks(value))===original
+    }
+    const rainHost=()=>current()&&hasSaveGuard()&&pasteField===$('paste')&&pasteField.dataset?.practice!=='true'&&
+      disableSaveButton===host.disableSaveButton&&enableSaveButton===host.enableSaveButton&&
+      updatePluginConfig===host.updatePluginConfig&&request===host.request&&getPluginConfig===host.getPluginConfig
+    // A timer observation is separate from a draft or forecast. This check
+    // cannot grant a permission, confirm flow or authorize a program change.
+    const rainIds=['rain-check','rain-help','rain-read','rain-report','rain-title','rain-note','rain-value']
+    const rainUI=Object.fromEntries(rainIds.map(id=>[id.slice(5),$(id)]))
+    const offerIndicator=offerStored&&rainHost()&&rainSettings(received)&&rainIds.every(id=>rainUI[id.slice(5)])&&
+      typeof panel?.focusedReading==='function'&&typeof panel?.retireTimerReview==='function'
+    const rainReady=()=>offerIndicator&&rainHost()&&linkReady()&&!reopenRequired&&
+      !$('planner').inert&&timerTitle===$('timer')&&
+      !timerTitle.hidden&&timerTitle.textContent===timerLabel&&!timerTitle.closest?.('[hidden],[inert]')&&
+      rainIds.every(id=>rainUI[id.slice(5)]===$(id))
+    let rainEpoch=0,rainAlarm,recheckIndicator,rainReading=false
+    function clearIndicator(){
+      if(!offerIndicator)return
+      rainEpoch++
+      clearTimeout(rainAlarm)
+      recheckIndicator=undefined
+      rainUI.report.hidden=true
+      rainUI.value.hidden=true
+      rainUI.title.textContent=rainUI.note.textContent=rainUI.value.textContent=''
+      rainUI.report.setAttribute('data-tone','neutral')
+    }
+    if(offerIndicator){
+      const {check,help,read,report,title,note,value}=rainUI
+      const hint=viewOnly?
+        'Manual control is on. Check only when nobody is watering. This can briefly delay controls. Use Stop immediately if needed.':
+        'Check when watering is off. This uses Bluetooth briefly. Home cannot stop a run in Status only.'
+      const instructions=hint+' Close Galcon BT first. This reads status twice without changing the timer.'
+      help.textContent=instructions
+      const visible=()=>rainReady()&&!document.hidden&&check.open&&!check.hidden&&!read.hidden&&
+        !read.closest?.('[hidden],[inert]')&&!help.hidden&&help.textContent===instructions
+      check.ontoggle=()=>{if(!check.open)clearIndicator()}
+      if(typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))clearIndicator()
+        }).observe(check,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+      }
+      document.addEventListener?.('visibilitychange',()=>{if(document.hidden)clearIndicator()})
+      document.defaultView?.addEventListener?.('pagehide',clearIndicator)
+      for(const [target,event] of [[document,'resume'],[document.defaultView,'focus'],[document.defaultView,'pageshow']])
+        target?.addEventListener?.(event,()=>recheckIndicator?.())
+      read.onclick=async event=>{
+        if(event?.isTrusted!==true||reading||read.disabled||!visible())return
+        clearIndicator()
+        const id=rainEpoch,bound=form(),limit=hostDeadline(60000)
+        const attached=()=>rainEpoch===id&&visible()&&bound===form()
+        report.hidden=false
+        title.textContent='Checking the timer…'
+        note.textContent='Allow up to 55 seconds. You can close this section.'
+        rainReading=true
+        let result
+        try{result=await checkTimer(attached,viewOnly?'view-rain':'rain-status')}
+        finally{rainReading=false}
+        if(!attached()){if(id===rainEpoch)clearIndicator();return}
+        if(result.state!=='rain-indicator'){
+          title.textContent='Rain status unavailable'
+          note.textContent=({
+            busy:'Bluetooth is busy. Let the other check finish.',
+            expired:'The check expired or the clock changed. Check Rain off in Galcon BT.',
+            changed:'This page changed. Reopen Plugin Config.'
+          })[result.state]||'The two readings could not be confirmed. Check Rain off in Galcon BT.'
+          return
+        }
+        const refresh=()=>{
+          if(id!==rainEpoch)return
+          clearTimeout(rainAlarm)
+          if(!attached())return clearIndicator()
+          try{
+            rainAlarm=setTimeout(refresh,Math.min(500,limit.check()))
+            return true
+          }catch{
+            clearIndicator()
+            report.hidden=false
+            title.textContent='Reading expired'
+            note.textContent='Check again for a current reading.'
+          }
+        }
+        if(!refresh())return
+        recheckIndicator=refresh
+        const n=result.indicator
+        report.setAttribute('data-tone',n===0?'neutral':'attention')
+        title.textContent=n===0?'No pause signal in this check':'Check Rain off in Galcon BT'
+        note.textContent=n===0?
+          'Both readings matched the normal pattern. Confirm the next irrigation in the app before relying on it.':
+          'A pause may be active. Check the Until date and next irrigation before changing anything. Only cancel a pause you intend to end.'
+        value.textContent='Two matching readings · Indicator '+n+'. This value does not confirm a number of days.'
+        value.hidden=false
+      }
+    }
     const weeklyReader={
       ready,
       read:unchanged=>checkTimer(unchanged,'weekly'),
@@ -883,7 +988,8 @@
       const program=operation==='program-status'||operation==='view-program'
       const manualSnapshot=operation==='view-countdown'
       const countdown=manualSnapshot||operation==='countdown'
-      const permitted=program?storedReady:countdown?snapshotReady:ready
+      const indicatorCheck=operation==='rain-status'||operation==='view-rain'
+      const permitted=indicatorCheck?rainReady:program?storedReady:countdown?snapshotReady:ready
       if(reading||!permitted()||!unchanged())return {state:'changed'}
       // A rejected comparison can be the first sign that the saved
       // timer or access changed in another window.
@@ -891,6 +997,13 @@
         panel.cancelWeather?.()
         panel.retireTimerReview()
       }else if(operation!=='copy-draft')clearStored()
+      if(indicatorCheck){
+        // This status can supersede an old match, even if the section is
+        // dismissed before it returns. A zero cannot reinstate an old one.
+        panel.cancelWeather?.()
+        panel.focusedReading(null,'unavailable')
+        panel.retireTimerReview()
+      }
       if(!countdown)clearSnapshot()
       if(operation!=='timing'&&offerTiming)idleReport.textContent=''
       const initialForm=form()
@@ -912,7 +1025,9 @@
       const rejectSaved=(state='configuration')=>{
         if(mounted()&&!reopenRequired){
           reopenRequired=true
-          const warning='Saved settings could not be confirmed. Close without saving and reopen Plugin Config before applying changes.'
+          const reason=indicatorCheck&&state==='unsupported'?
+            'Rain status unavailable. Use Homebridge UI X on a supported Linux server.':'Saved settings could not be confirmed.'
+          const warning=reason+' Close without saving and reopen Plugin Config before applying changes.'
           $('intro').textContent=warning
           say(warning,true)
         }
@@ -920,7 +1035,9 @@
       }
       const matches=async()=>{
         try{
+          if(indicatorCheck&&!rainHost())return false
           const latest=await ask(()=>host.getPluginConfig())
+          if(indicatorCheck)return rainHost()&&rainSettings(latest)
           return !!latest?.[0]?.platform&&JSON.stringify(hostBlocks(latest))===original
         }catch(error){
           if(error===expired)throw error
@@ -930,7 +1047,7 @@
       reading=true
       render()
       try{
-        if(!await matches())return confirming||manualSnapshot?rejectSaved():unverified('configuration')
+        if(!await matches())return confirming||manualSnapshot||indicatorCheck?rejectSaved():unverified('configuration')
         if(!active())return {state:'changed'}
         // The modal can keep its original settings. Check the file again
         // in the child that supplied this specific estimate, without BLE.
@@ -958,9 +1075,9 @@
         const body={address:known.address,addressType:known.addressType}
         if(timing)body.confirm='idle-only'
         if(countdown)body.confirm=manualSnapshot?'view-countdown':'countdown-only'
-        if(refresh)body.confirm=operation
-        const path=refresh||countdown?'/'+operation:timing?'/time-idle':interval?'/cycle-days':'/weekly'
-        const expected=program?'program':countdown?'countdown':timing?'idle':interval?'interval':'estimate'
+        if(refresh||indicatorCheck)body.confirm=operation
+        const path=refresh||countdown||indicatorCheck?'/'+operation:timing?'/time-idle':interval?'/cycle-days':'/weekly'
+        const expected=indicatorCheck?'rain-indicator':program?'program':countdown?'countdown':timing?'idle':interval?'interval':'estimate'
         let result
         try{result=await ask(()=>host.request(path,body))}
         catch(error){if(error===expired)throw error}
@@ -975,18 +1092,30 @@
         // A failed read can coincide with a host edit. Conversely the
         // modal can cache its original settings, so a missing service reply
         // cannot establish that the saved timer is still the same.
-        if(!await matches())return manualSnapshot?rejectSaved():unverified('configuration')
+        if(!await matches())return manualSnapshot||indicatorCheck?rejectSaved():unverified('configuration')
+        // A lost service refusal must not leave the host's cached manual
+        // permission available for Apply. Only the child can confirm the file.
+        if(indicatorCheck&&state!==expected&&
+           !(keys==='state'&&['expired','busy','unavailable'].includes(state)))
+          return rejectSaved(keys==='state'&&state==='unsupported'?'unsupported':'configuration')
         if(state!==expected){
           if(noLink&&state==='no-link')return unverified(attached&&active()?'no-link':'changed')
           if(keys==='state'&&state==='expired')return unverified('expired')
           // A failed program check can invalidate a previous comparison even
           // if the user closed the card. A busy reply alone cannot establish a refusal.
-          if(!timing&&!countdown&&keys==='state'&&(state==='check-rain'||state==='unavailable')){
+          if(!indicatorCheck&&!timing&&!countdown&&keys==='state'&&(state==='check-rain'||state==='unavailable')){
             if(mounted())panel.focusedReading(null,state)
             return {state:attached&&active()?state:'changed'}
           }
           if(keys==='state'&&['busy','unavailable'].includes(state))return {state}
           return unverified(state==='unsupported'?'unsupported':'unavailable')
+        }
+        if(indicatorCheck){
+          const indicator=result.indicator
+          if(keys!=='indicator|state'||!Number.isInteger(indicator)||indicator<0||indicator>255||
+             Object.is(indicator,-0))return rejectSaved()
+          if(indicator!==0&&mounted())panel.focusedReading(null,'check-rain')
+          return attached&&active()?{state,indicator}:{state:'changed'}
         }
         const completeDays=[3,4,6].includes(days)&&
           (delay===1||(delay===0&&days===3))&&typeof at==='string'&&/^(?:0[1-9]|1\d|2[0-3]):00$/.test(at)&&
@@ -1020,7 +1149,7 @@
         if(cycleDetails)return {state:'interval',days,delay,at,minutes}
         return interval?{state:'interval',days}:{state:'estimate',line,reviewId}
       }catch(error){
-        if(confirming)return rejectSaved(error===expired?'expired':'configuration')
+        if(confirming||indicatorCheck)return rejectSaved(error===expired?'expired':'configuration')
         return unverified(error===expired?'expired':'unavailable')
       }finally{
         reading=false
@@ -1158,6 +1287,13 @@
           if(snapshotPanel.hidden)snapshotPanel.open=false
         }
       }
+      if(offerIndicator){
+        const hidden=!rainReady()
+        if(rainUI.check.hidden!==hidden)rainUI.check.hidden=hidden
+        rainUI.read.disabled=reading||hidden
+        if(event||hidden||(reading&&!rainReading))clearIndicator()
+        if(hidden)rainUI.check.open=false
+      }
       const validName=$('name').value.trim().length>0
       panel?.setWeeklyReader?.(ready()?weeklyReader:null)
       $('apply').disabled=sent||reading||reopenRequired||!!resultError||!validName||(unbound&&!draftChange)||
@@ -1248,6 +1384,7 @@
         lock('Settings changed during Apply. Changes may be staged. Close without saving and reopen Plugin Config.')
         return false
       }
+      clearIndicator()
       sent=true
       clearSnapshot()
       clearStored()

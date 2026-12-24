@@ -83,6 +83,8 @@ node tools/check-config-preview.cjs "$UI_ROOT/public/assets/plugin-ui-utils/ui.j
 node test/upgrade.cjs --registry "$UI_ROOT"
 ```
 
+To refresh the [Rain off screenshot](docs/CONFIG.md#check-rain-off), add `--capture-rain-status` to the dashboard command. Use the matching Homebridge 2.5.1 test host and the simulated Bluetooth replies. Inspect the result and verify its dimensions and privacy before updating the image checks.
+
 Keep the vendor notice with the UI library. Review any upstream library update separately and compare it to the corresponding browser helper. Use synthetic plans and forecast input across multiple time zones. Test missing data, an offset change, stale forecasts, changes to the selected period and loss of consent. The [weather guide](docs/WEATHER.md) describes what leaves the browser when a person explicitly asks for live data.
 
 ### Compare simulated readings around a proposed rain hold
