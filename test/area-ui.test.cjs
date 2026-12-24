@@ -1551,6 +1551,41 @@ for(const manual of [false,true])for(const cyclic of [false,true]){
   })
 }
 
+test('a zero explains a rain hold until a visible program check clears it',async()=>{
+  for(const previous of ['indicator','check-rain','none']){
+    const ui=await withWeather({integrated:true}),{field,state}=ui
+    const rain=async indicator=>{
+      field('rain-check').open=true
+      state.answer=()=>({state:'rain-indicator',indicator})
+      await field('rain-read').onclick(trusted)
+    }
+    if(previous==='indicator')await rain(7)
+    if(previous==='check-rain')await readSchedule(ui,{state:'check-rain'})
+    await rain(0)
+    const title=()=>field('rain-title').textContent
+    const note=()=>field('rain-note').textContent
+    const ordinary=()=>{
+      a.match(title(),/No pause signal/)
+      a.doesNotMatch(note(),/Read stored program|on hold/)
+    }
+    a.match(field('rain-value').textContent,/Indicator 0\./)
+    if(previous==='none')ordinary()
+    else{
+      a.match(title(),/Rain advice is still on hold/)
+      a.match(note(),/zero.*Galcon BT.*Rain off.*Next irrigation.*Disconnect.*Read stored program.*visible/i)
+      a.doesNotMatch(note(),/pause is active|cancel rain off/i)
+      a.equal(field('rain-report')['data-tone'],'attention')
+    }
+    await readSchedule(ui,storedWeek)
+    a.ok(field('rain-report').hidden)
+    await rain(0)
+    ordinary()
+    a.equal(ui.sent.length,1)
+    a.equal(state.calls.length,previous==='none'?3:4)
+    a.equal(state.writes,0)
+  }
+})
+
 test('a refused read keeps only current hourly weather and never downgrades a previous nonzero indicator',async()=>{
   for(const indicator of [false,true]){
     const ui=await withWeather(),{$,state,field}=ui
@@ -1700,6 +1735,8 @@ for(const manual of [false,true])for(const cyclic of [false,true]){
     at.oninput()
     held('start restored')
     await indicator(0)
+    a.match(field('rain-title').textContent,/Rain advice is still on hold/)
+    a.match(field('rain-note').textContent,/Read stored program/)
     held('zero alone cannot establish a release time')
     $('pauseHours').value='until'
     $('pauseUntil').value='2027-01-01T07:02'

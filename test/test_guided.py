@@ -262,6 +262,13 @@ class GuidedTerminal(unittest.TestCase):
             self.assertEqual(screen.count(b'8750 ms for a Home display read'),int(finish))
             self.assertEqual(screen.count(b'{'),int(finish))
             self.assertEqual(screen.count(b'Setup check'),int(hint is not None))
+            rain_hint = hint == b'could not interpret the status'
+            self.assertEqual(screen.count(b'Rain off'),int(rain_hint))
+            if rain_hint:
+                self.assertIn(b'Next irrigation',screen)
+                self.assertIn(b'Keep intentional or unfamiliar pauses',screen)
+                self.assertIn(b'Disconnect',screen)
+                self.assertNotIn(b'Cancel Rain Off',screen)
             if hint is not None:
                 self.assertIn(hint,screen)
                 self.assertLess(screen.index(b'CLOSED'),screen.index(b'Setup check'))

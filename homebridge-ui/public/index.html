@@ -3371,7 +3371,7 @@ function weekly(snapshot){
   if(snapshot?.source==='editor'){
     example()
     return Object.freeze(fullEditor?{...files,pending,pendingMessage,holdAdvice,setWeeklyReader,retireTimerReview,
-      observeStored,interruptedStored,focusedReading,rainReview,programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
+      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
   }
   $('bottom').innerHTML='<span class="sub">Preview only</span><button id="next" class="primary">Return to setup'+icon.next+'</button>'
   $('next').onclick=()=>{stopPreviewClock?.();clearTimer();summary.remove();welcome();window.scrollTo(0,0);$('plan').focus({preventScroll:true})}

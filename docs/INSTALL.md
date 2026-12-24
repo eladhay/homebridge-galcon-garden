@@ -187,6 +187,12 @@ Paste the single-line discovery record unchanged and confirm `STATUS` followed b
 
 ### When setup cannot confirm idle
 
+**Idle could not be verified** can mean a connection problem, watering in progress or a status Garden cannot interpret. A rain pause can also prevent verification. This message alone cannot tell you which happened.
+
+1. Check Bluetooth range and water flow. Keep manual access off. If the timer is watering, let it finish before linking.
+2. Connect to the timer in Galcon BT. Check **Rain off** and **Status → Next irrigation**. Keep intentional or unfamiliar pauses in place. You can wait for a pause to end. Only use **Cancel Rain Off** if the pause is yours and you want to end it. If you do, confirm the next irrigation again.
+3. Disconnect Galcon BT. Once the timer is idle and any pause has ended, start a fresh check. Plugin Config needs a saved link before it can read Rain off itself.
+
 | Message | Next step |
 | --- | --- |
 | **Time expired** or **Selection expired** | Wait for the shell prompt. Start over only when ready to verify the identifier. |

@@ -3019,7 +3019,7 @@ function weekly(snapshot){
   if(snapshot?.source==='editor'){
     example()
     return Object.freeze(fullEditor?{...files,pending,pendingMessage,holdAdvice,setWeeklyReader,retireTimerReview,
-      observeStored,interruptedStored,focusedReading,rainReview,programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
+      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
   }
   $('bottom').innerHTML='<span class="sub">Preview only</span><button id="next" class="primary">Return to setup'+icon.next+'</button>'
   $('next').onclick=()=>{stopPreviewClock?.();clearTimer();summary.remove();welcome();window.scrollTo(0,0);$('plan').focus({preventScroll:true})}
@@ -3474,7 +3474,8 @@ function weekly(snapshot){
               'not-found':'No unique match. Check the Bluetooth name, range and other connections.',
               'busy':'The server is busy. Wait for the current check to finish.',
               'configuration':'Settings changed or could not be verified. Close without saving and reopen Plugin Config.',
-              'unverified':'Idle could not be verified. Check the timer and its Bluetooth connection.',
+              'unverified':'Idle could not be verified. Check Bluetooth range. In Galcon BT, check Rain off and Status → Next irrigation. '+
+                'Keep intentional or unfamiliar pauses in place. Disconnect the app and try again only when the timer is idle.',
               'expired':'The check expired. Check range before trying again.'
             }
             note(typeof reply.state==='string'&&Object.hasOwn(explanations,reply.state)?
@@ -4006,9 +4007,13 @@ function weekly(snapshot){
         if(!refresh())return
         recheckIndicator=refresh
         const n=result.indicator
-        report.setAttribute('data-tone',n===0?'neutral':'attention')
-        title.textContent=n===0?'No pause signal in this check':'Check Rain off in Galcon BT'
-        note.textContent=n===0?
+        // The last status field cannot release a hold on either draft.
+        const held=n===0&&panel.hasRainHold?.()===true
+        report.setAttribute('data-tone',n===0&&!held?'neutral':'attention')
+        title.textContent=held?'Rain advice is still on hold':n===0?'No pause signal in this check':'Check Rain off in Galcon BT'
+        note.textContent=held?
+          'A zero alone cannot clear this hold. In Galcon BT, check Rain off and Status → Next irrigation. Keep intentional or unfamiliar pauses in place. '+
+          'Disconnect the app. When idle, choose Read stored program and keep it visible until the check finishes.':n===0?
           'Both readings matched the normal pattern. Confirm the next irrigation in the app before relying on it.':
           'A pause may be active. Check the Until date and next irrigation before changing anything. Only cancel a pause you intend to end.'
         value.textContent='Two matching readings · Indicator '+n+'. This value does not confirm a number of days.'

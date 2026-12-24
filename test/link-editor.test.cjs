@@ -327,6 +327,24 @@ test('an already scoped or changed modal cannot receive the identifier',async()=
   a.ok(field('apply').disabled&&!state.canSave&&!state.writes)
 })
 
+test('unverified idle explains how to check Rain off without guessing a cause or linking',async()=>{
+  for(const reply of [{state:'unverified'},{state:'unverified',detail:name},{state:'not-found'}]){
+    const {state,field,find}=await begin()
+    state.answer=()=>reply
+    await find.onclick(click)
+    const note=field('link-note').textContent
+    if(reply.state==='unverified'&&!reply.detail){
+      a.match(note,/Idle could not be verified.*Bluetooth.*Galcon BT.*Rain off.*Status → Next irrigation/)
+      a.match(note,/Keep intentional or unfamiliar pauses.*Disconnect.*idle/)
+      a.doesNotMatch(note,/pause is active|Cancel Rain Off|Read stored program/i)
+    }else a.doesNotMatch(note,/Rain off/)
+    a.ok(!note.includes(name))
+    a.deepEqual(state.calls.map(([route])=>route),['/check-host','/link-timer'])
+    a.ok(!field('enabled').checked&&field('apply').disabled&&!state.canSave&&!state.writes)
+    a.equal(field('identifier').value,'')
+  }
+})
+
 test('an incomplete or malformed result offers no link and no private text',async()=>{
   for(const reply of [null,{},new Error(name),{state:'not-found'},{state:'expired'},{state:'busy'},
     {state:name}, {...result,leak:name},{...result,linkId:'other'},{...result,elapsedMs:39000},

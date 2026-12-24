@@ -699,6 +699,19 @@ class Device(unittest.TestCase):
         self.t.sample()
         with self.assertRaises(ValueError):self.t.act({'action':'start','seconds':60})
         self.assertEqual(self.p.writes(),[REQ])
+    def test_nonzero_indicator_cannot_prove_idle_or_reuse_a_previous_sample(self):
+        from transport import failure
+        for value in (1,7,255):
+            with self.subTest(indicator=value):
+                self.p.status=IDLE
+                self.t.sample()
+                self.p.status=IDLE[:-1]+bytes([value])
+                with self.assertRaises(ValueError) as rejected:self.t.sample()
+                self.assertEqual(failure(rejected.exception),'status-format')
+                self.assertIsNone(self.t.last)
+                with self.assertRaisesRegex(ValueError,'^no-sample$'):
+                    self.t.act({'action':'start','seconds':60})
+        self.assertEqual(self.p.writes(),[REQ]*6)
     def test_block_other_frames(self):
         for b in [b'',bytes(7),bytes([89,0,0,1,0,71,0]),bytes([89,1,0,1,0,71,255]),
                   bytes([152,0,0,0,0,71,0]),bytes([88,0,0,1,0,71,0]),bytes([89,1,0,0,0,71,0])]:

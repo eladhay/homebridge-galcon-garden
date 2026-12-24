@@ -44,7 +44,7 @@ Guided terminal setup on the same account also requires discovery access. An exi
 4. Keep **Refresh status over Bluetooth** on and **Allow manual watering** off. Enter a short valve name and verify **Status only**. Apply within five minutes, then save and follow the host’s restart prompt.
 5. Reopen the editor to check the saved selection. [Verify Home twice](INSTALL.md#check-the-home-tile-after-an-update) before considering manual access.
 
-A missing match, busy timer or expired selection leaves the link unverified. Check the [setup hints](INSTALL.md#when-setup-cannot-confirm-idle). Do not reuse an expired selection.
+A missing match, busy timer or expired selection leaves the link unverified. If idle is unverified, [check the connection and Rain off in Galcon BT](INSTALL.md#when-setup-cannot-confirm-idle). Do not reuse an expired selection.
 
 ### Link with a terminal result
 
@@ -67,7 +67,7 @@ The installed Linux Homebridge UI X editor can check a saved GL7001A with **Stat
 3. **No pause signal in this check** means the two readings matched the ordinary idle pattern. For any other value, check **Rain off**, the **Until** date if shown and **Status → Next irrigation** in the connected app. The indicator is a number from the status report. Its meaning in days is unknown. A zero alone cannot confirm that irrigation will resume.
 4. The result clears after at most one minute or when you close the section. A new check retires previous timer comparisons and their weather advice. Read the program again for new advice. If the editor asks you to reopen settings, close without saving and reopen before applying anything.
 
-A nonzero indicator puts rain advice on hold in both Weekly and Cyclic, even if you have only a draft. The warning stays in this editor after the result clears. A zero by itself cannot lift it. Check Galcon BT, leave any intended pause in place and disconnect. When the timer is idle, open **Program on the timer** and choose **Read stored program**. Keep the section visible until the reading finishes. Review any differences before using the forecast.
+A nonzero indicator puts rain advice on hold in both Weekly and Cyclic, even if you have only a draft. The warning stays in this editor after the result clears. If the next reading is zero, **Rain advice is still on hold** explains why. A zero by itself cannot lift it. Check Galcon BT, leave any intended pause in place and disconnect. When the timer is idle, open **Program on the timer** and choose **Read stored program**. Keep the section visible until the reading finishes. Review any differences before using the forecast.
 
 The [weather guide](WEATHER.md#check-pause-coverage) explains how to assess other starts during a pause. Garden leaves setting and cancelling the pause to the connected app.
 

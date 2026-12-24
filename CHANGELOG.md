@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- When setup cannot verify idle, [check Rain off in Galcon BT](docs/INSTALL.md#when-setup-cannot-confirm-idle) before retrying. A later zero reading now explains how to resume rain advice if a warning still applies.
+
 - [Read stored program](docs/CONFIG.md#read-the-stored-program) can try one more Bluetooth connection if the first drops before discovery. The check keeps its original time limit and sends at most one status refresh.
 
 - If a program check cannot confirm idle and asks you to check Rain off, the editor now withholds recommendations on both drafts. The same rule applies to a nonzero Rain off indicator. You can still see hourly weather. Keep **Read stored program** visible until a fresh check finishes.

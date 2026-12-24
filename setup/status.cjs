@@ -25,7 +25,8 @@ function sampleFailure(error){
       return new SetupHint('The Bluetooth profile did not match. Stop here and confirm the model and identifier.')
     case 'status-format':
     case 'unknown-state':
-      return new SetupHint('Garden could not interpret the status. Check the timer in Galcon BT before continuing.')
+      return new SetupHint('Garden could not interpret the status. In Galcon BT, check Rain off and Status > Next irrigation. '+
+        'Keep intentional or unfamiliar pauses in place. Disconnect the app and try again only when the timer is idle.')
     default:return error
   }
 }
