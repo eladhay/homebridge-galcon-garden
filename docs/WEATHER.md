@@ -96,12 +96,14 @@ node tools/rain-advice.cjs --city --draft Garden-weekly-draft.json --save-foreca
 
 ### What leaves your device
 
-Open-Meteo receives latitude and longitude rounded to one decimal place, forecast parameters and your IP address. The request excludes your schedule, timer identifiers and draft filename. The installed editor requests a seven-day forecast from a sandboxed browser frame without cookies or a referrer. Garden compares the response locally. A forecast grid point more than 25 km from the rounded request requires review.
+Open-Meteo receives latitude and longitude rounded to one decimal place, forecast parameters and your IP address. Its [privacy policy](https://open-meteo.com/en/terms) says troubleshooting logs may contain coordinates and are deleted after 90 days. Choose a nearby town if you prefer, or use sample weather without sharing an area. The request excludes your schedule, timer identifiers and draft filename. The installed editor requests a seven-day forecast from a sandboxed browser frame without cookies or a referrer. Garden compares the response locally. A forecast grid point more than 25 km from the rounded request requires review.
 
 Keep downloads and terminal contents private. A forecast export contains receipt time, hourly UTC timestamps, rain, showers and precipitation probabilities. It excludes the coordinates and watering plan. Draft and comparison files contain schedule details. Removing a saved draft does not delete downloads or backups.
 
 ## Forecast credit and permitted use
 
 Forecast data by [Open-Meteo](https://open-meteo.com/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Garden selects hourly values, filters them by probability, totals qualifying rain and showers and calculates the recommendation. The service supplies the forecast.
+
+The built-in lookup uses the free endpoint for personal home automation. The [service terms](https://open-meteo.com/en/terms) allow voluntary donations. Donating is optional and unlocks no features. Commercial deployments need separate service arrangements. If you share forecast values, include the provider link, the data license and an explanation of your calculations.
 
 The examples use the free endpoint for personal, non-commercial evaluation. Check the provider’s [API terms](https://open-meteo.com/en/terms), [service plans](https://open-meteo.com/en/pricing) and [attribution guidance](https://open-meteo.com/en/licence) before using it in a product or shared service. The data license and permission to use the hosted API are separate.

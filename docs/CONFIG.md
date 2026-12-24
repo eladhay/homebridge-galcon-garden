@@ -120,6 +120,8 @@ In the sample below, Friday’s 24-minute run would finish at 07:01. A pause end
 
 ![Sample Friday forecast, projected pause end and following Monday start in UTC](images/program-rain.png)
 
+Look for **Weather by Open-Meteo** below the comparison. Garden calculates the rainfall total and the advice. The links open the provider and [data license](https://creativecommons.org/licenses/by/4.0/). This screenshot uses a simulated program and forecast file. Before a real lookup, [check what sharing an area sends to the provider](WEATHER.md#what-leaves-your-device).
+
 A mismatch, clock change, stale forecast or missing coverage can prevent a result. The comparison clears after at most five minutes, at the start time or when you leave or edit the plan. It cannot pause a timer.
 
 **If Galcon BT shows an Until date without a time**, choose **Check pause coverage → Days or date · no time**. The forecast stays visible, but the stored program card hides the example end time and the claim that only one start would be skipped. You can still review the next draft starts. [Check the pause in the connected app](WEATHER.md#check-pause-coverage) before relying on the next irrigation.

@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- The stored program comparison now credits Open-Meteo beside the forecast result. Before sharing an area, review [what the provider receives and may log](docs/WEATHER.md#what-leaves-your-device).
+
 - When setup cannot verify idle, [check Rain off in Galcon BT](docs/INSTALL.md#when-setup-cannot-confirm-idle) before retrying. A later zero reading now explains how to resume rain advice if a warning still applies.
 
 - [Read stored program](docs/CONFIG.md#read-the-stored-program) can try one more Bluetooth connection if the first drops before discovery. The check keeps its original time limit and sends at most one status refresh.

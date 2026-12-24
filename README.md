@@ -10,7 +10,7 @@ Bring one **Galcon GL7001A** irrigation timer into **Apple Home** through Homebr
 
 ## Support development
 
-Contributions are optional through [GitHub Sponsors](https://github.com/sponsors/eladhay), [PayPal](https://paypal.me/eladhay) or [Ko-fi](https://ko-fi.com/eladhay).
+Contributions are optional through [GitHub Sponsors](https://github.com/sponsors/eladhay), [PayPal](https://paypal.me/eladhay) or [Ko-fi](https://ko-fi.com/eladhay). All features work without a donation.
 
 ## Try the editor offline
 

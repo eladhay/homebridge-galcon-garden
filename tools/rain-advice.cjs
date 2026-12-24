@@ -191,6 +191,7 @@ async function cli(args,{get=globalThis.fetch,now=Date.now,tick=()=>performance.
         log('Draft starts · '+draft.zone+' · '+starts.join(' · '))
       }
       log('One request to Open-Meteo. Use a nearby city centre. Its coordinates are rounded to 0.1 degrees before sending.')
+      log('Personal use only. The provider sees your IP address and may log these coordinates for 90 days.')
       const input=await tty.question('City latitude, longitude (decimal degrees) > ')
       const values=input.split(',').map(v=>v.trim())
       if(values.length!==2||!values.every(v=>/^[+-]?\d{1,3}(?:\.\d{1,7})?$/.test(v)))throw Error('Invalid input')

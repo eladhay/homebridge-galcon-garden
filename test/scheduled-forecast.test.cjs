@@ -75,6 +75,21 @@ test('draft requires one explicit mode and one valid regular file before city co
     a.equal(r.calls.length+r.opened,0)
   }
 })
+test('city mode discloses logging before asking for an area and can be cancelled',async()=>{
+  const lines=[],answers=['52.52, 13.41','']
+  let requests=0
+  const code=await cli(['--city'],{
+    log:text=>lines.push(text),
+    prompt:()=>({question:async()=>{
+      if(answers.length===2)a.match(lines.join(' '),/Open-Meteo.*IP address.*coordinates.*90 days/)
+      return answers.shift()
+    },close(){}}),
+    get:async()=>{requests++;return forecast()}
+  })
+  a.equal(code,0)
+  a.equal(requests,0)
+  a.equal(answers.length,0)
+})
 test('disabled drafts stay offline in both modes, and city consent must be exact',async t=>{
   const file=fixture(t)
   for(const answer of ['','forecast','FORECAST ']){

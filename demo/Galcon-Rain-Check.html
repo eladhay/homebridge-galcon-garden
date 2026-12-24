@@ -133,13 +133,13 @@ footer{display:block;margin:-6px 0 15px}
       <h2>Check local weather</h2>
       <label for="area">City latitude, longitude</label>
       <input id="area" type="text" maxlength="44" placeholder="e.g. 52.52, 13.41" autocomplete="off" autocorrect="off" spellcheck="false" aria-describedby="privacy rounded">
-      <p class="small" id="privacy">Use a nearby town. Open-Meteo receives the rounded coordinates and your network address. The plan stays in this tab.</p>
+      <p class="small" id="privacy">For personal use, choose a nearby town. Open-Meteo receives the rounded coordinates and sees your IP address. Its logs may include these coordinates for 90 days. The plan stays in this tab.</p>
       <p id="rounded" aria-live="polite"></p>
       <div class="flex delay">
         <label for="lead">Minutes before start</label>
         <select id="lead" autocomplete="off" aria-describedby="when"></select>
       </div>
-      <label class="consent"><input id="consent" type="checkbox" autocomplete="off" disabled>Share the rounded area once</label>
+      <label class="consent"><input id="consent" type="checkbox" autocomplete="off" aria-describedby="privacy rounded" disabled>Share the rounded area once</label>
       <div id="actions">
         <button class="primary" id="now" disabled>Check now</button>
         <button class="secondary" id="later" aria-describedby="when" disabled>Check 30 min before start</button>

@@ -7,6 +7,20 @@ const Draft=require('../demo/draft'),Plan=require('../demo/planner'),Rain=requir
 const Provider=require('../tools/forecast-client')
 const Window=require('../demo/rain-window')(Plan,Draft,Rain,Provider)
 const now=Date.UTC(2026,0,1,5)
+test('both area checkboxes describe sharing and retention before consent',()=>{
+  for(const [file,policy,control,area] of [
+    ['demo/Galcon-Rain-Check.html','privacy','consent','rounded'],
+    ['homebridge-ui/public/index.html','areaPrivacy','areaConsent','areaStatus']
+  ]){
+    const page=fs.readFileSync(join(__dirname,'..',file),'utf8')
+    const notice=page.match(new RegExp('<p[^>]* id="'+policy+'">([^<]+)</p>'))
+    a.ok(notice,file)
+    a.match(notice[1],/Open-Meteo.*rounded.*IP address.*logs.*coordinates.*90 days/i)
+    const consent=page.match(new RegExp('<input id="'+control+'"[^>]+>'))
+    a.ok(consent&&consent.index>notice.index,file)
+    a.ok(consent[0].includes('aria-describedby="'+policy+' '+area+'"'),file)
+  }
+})
 test('the full editors carry the exact sample Rain check file without activating it',()=>{
   const expected=fs.readFileSync(join(__dirname,'../demo/Galcon-Rain-Check.html'))
   for(const file of ['demo/Galcon-Plugin-Config.html','demo/Galcon-Setup-Preview.html','homebridge-ui/public/index.html']){

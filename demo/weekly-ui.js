@@ -876,7 +876,10 @@ function weekly(snapshot){
     const pause=forecast.decision==='skip'&&!forecast.refreshBeforeStart?storedPause(draft,row,started):''
     // A day label cannot establish the end of a pause. Keep the original
     // forecast and start even if the display choice changes after the read.
-    return {when,utc:row.utc,get result(){
+    // Only a measured comparison needs the same credit as the planner.
+    // No links are derived from the file, the provider or a timer reply.
+    if(typeof forecastCredit!=='function')return
+    return {when,utc:row.utc,credit:forecastCredit,get result(){
       return result+(pause&&$('pauseHours').value==='days'?
         '\n\nSuspension end unknown. Check Rain off in Galcon BT.':pause)
     }}

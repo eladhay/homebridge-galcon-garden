@@ -7,7 +7,7 @@ __RAIN_WINDOW__
   })()
   $('forecastMessage').insertAdjacentHTML('afterend',
     '<details id="areaPanel"><summary>Check weather here</summary><div>'+
-    '<p>Use a nearby town. Open-Meteo receives the rounded area below and sees your IP address. Your schedule and timer details stay here.</p>'+
+    '<p id="areaPrivacy">For personal use, choose a nearby town. Open-Meteo receives the rounded area below and sees your IP address. Its logs may include these coordinates for 90 days. Your schedule and timer details stay here.</p>'+
     '<div class="areaInputs"><label>Latitude<input type="text" id="areaLat" autocomplete="off" maxlength="20" spellcheck="false" placeholder="−90 to 90"></label>'+
     '<label>Longitude<input type="text" id="areaLon" autocomplete="off" maxlength="20" spellcheck="false" placeholder="−180 to 180"></label></div>'+
     '<label class="check"><input id="areaLater" type="checkbox" autocomplete="off" aria-describedby="areaTiming">'+
@@ -16,7 +16,7 @@ __RAIN_WINDOW__
     '<select id="areaLead" autocomplete="off" aria-describedby="areaTiming" disabled></select></label>'+
     '<p id="areaTiming" class="sub">Leave this editor open and the computer awake for a delayed check. Closing the panel cancels it.</p>'+
     '<p id="areaStatus" role="status"></p>'+
-    '<label class="check"><input id="areaConsent" type="checkbox" autocomplete="off" disabled aria-describedby="areaStatus">'+
+    '<label class="check"><input id="areaConsent" type="checkbox" autocomplete="off" disabled aria-describedby="areaPrivacy areaStatus">'+
     '<span>Share this rounded area once with Open-Meteo.</span></label>'+
     '<button type="button" id="areaCheck" disabled>Check now</button>'+
     '<button type="button" id="areaCancel" hidden>Cancel</button>'+

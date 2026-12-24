@@ -91,8 +91,8 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
         1018
     ],
     "docs/images/program-rain.png": [
-        1232,
-        1182
+        1242,
+        1282
     ],
     "docs/images/rain-hours.png": [
         1344,

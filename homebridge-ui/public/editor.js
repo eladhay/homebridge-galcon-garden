@@ -693,10 +693,18 @@
     function reportRain(summary,lifetime,atZone,started){
       const box=$('stored-rain'),when=$('stored-when'),result=$('stored-rain-result')
       if(!box||!when||!result)return
-      box.hidden=true
-      when.textContent=result.textContent=''
+      const credit=$('stored-credit')
+      function clearResult(){
+        box.hidden=true
+        when.textContent=result.textContent=''
+        if(credit){credit.hidden=true;credit.textContent=''}
+      }
+      clearResult()
       const {rain,zone}=summary
       if(!rain||zone!==atZone||!summary.current())return
+      // An older shell may still be open during an upgrade. Only display
+      // forecast data with a matching credit. Review messages need no links.
+      if(rain.utc!==undefined&&(!credit||typeof rain.credit!=='function'))return
       // The displayed comparison belongs to this reading alone. Discard
       // on a hidden page, changes or expiry without affecting Copy or Stop.
       const remaining=()=>{
@@ -711,8 +719,7 @@
         clearTimeout(timer)
         clearRain=wakeRain=undefined
         unwatch()
-        box.hidden=true
-        when.textContent=result.textContent=''
+        clearResult()
       }
       // Sleep can suspend both setTimeout and the monotonic clock. Recheck
       // the original deadline locally. Never request another reading.
@@ -735,6 +742,7 @@
       wakeRain=()=>check(true)
       const unwatch=rain.watch(dismiss,wakeRain)
       clearRain=dismiss
+      if(rain.utc!==undefined)rain.credit(credit,true)
       when.textContent=rain.when
       box.hidden=false
       check()

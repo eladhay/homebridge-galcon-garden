@@ -74,8 +74,8 @@ async function readSchedule({state,field},reply){
   state.answer=()=>reply
   await field('read-program').onclick()
 }
-async function withWeather({cyclic=false,manual=false,when=due,wet=true,pageEvents,integrated=false}={}){
-  const ui=await editor({blocks:[{...saved,enableControl:manual}],pageEvents,integrated})
+async function withWeather({cyclic=false,manual=false,when=due,wet=true,pageEvents,integrated=false,missing}={}){
+  const ui=await editor({blocks:[{...saved,enableControl:manual}],pageEvents,integrated,missing})
   if(cyclic)ui.$('cyclicMode').onclick()
   await ui.advance(when)
   ui.begin().send()
@@ -84,12 +84,34 @@ async function withWeather({cyclic=false,manual=false,when=due,wet=true,pageEven
   ui.sent[0].port.onmessage({data:sample})
   return ui
 }
+test('an older page without the credit still shows the program and review messages',async()=>{
+  for(const withData of [false,true]){
+    const opts={missing:'stored-credit'}
+    const ui=withData?await withWeather(opts):await editor(opts)
+    const {field,state,sent}=ui
+    await readSchedule(ui,storedWeek)
+    a.equal(field('stored-card').hidden,false)
+    a.equal(field('stored-time').textContent,'07:00')
+    a.equal(field('stored-rain').hidden,withData)
+    if(withData)a.equal(field('stored-rain-result').textContent,'')
+    else a.match(field('stored-rain-result').textContent,/Sample weather/)
+    a.equal(state.writes,0)
+    a.deepEqual(state.calls.map(([path])=>path),['/program-status'])
+    a.equal(sent.length,Number(withData))
+  }
+})
 test('a stored reading compares the matching first start with the received forecast, preserving access and the draft',async()=>{
   for(const manual of [true,false])for(const cyclic of [true,false])for(const wet of [true,false]){
     const ui=await withWeather({manual,cyclic,wet}),{field,state,panel}=ui
     const draft=panel.encode()
     await readSchedule(ui,cyclic?storedCycle:storedWeek)
     a.equal(field('stored-rain').hidden,false)
+    const credit=field('stored-credit')
+    a.equal(credit.hidden,false)
+    a.deepEqual(Array.from(credit.innerHTML.matchAll(/<a href="([^"]+)" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">([^<]+)<\/a>/g),
+      ([,url,label])=>[url,label]),[['https://open-meteo.com/','Open-Meteo'],['https://creativecommons.org/licenses/by/4.0/','CC BY 4.0']])
+    a.match(credit.innerHTML,/Garden calculates the advice/)
+    a.equal(credit.innerHTML.match(/<a\b/g).length,2)
     a.match(field('stored-when').textContent,/2027-01-01.*07:00.*UTC/)
     a.match(field('stored-when').textContent,cyclic?/Assumed/:/Estimated/)
     a.match(field('stored-rain-result').textContent,wet?/Threshold met.*12 mm/:/Below threshold.*0 mm/)
@@ -104,6 +126,8 @@ test('a stored reading compares the matching first start with the received forec
     field('stored').open=false
     field('stored').ontoggle()
     a.ok(field('stored-rain').hidden)
+    a.equal(credit.hidden,true)
+    a.equal(credit.innerHTML,'')
     a.equal(field('stored-rain-result').textContent,'')
   }
 })
@@ -395,6 +419,10 @@ test('the timer card cannot use fictional rain or reassociate a forecast with di
     if(reason==='too early')a.match(field('stored-rain-result').textContent,/expire/i)
     if(reason==='slot')a.match(field('stored-rain-result').textContent,/differ/i)
     if(reason==='sample')a.match(field('stored-rain-result').textContent,/forecast/i)
+    if(reason!=='too early'){
+      a.equal(field('stored-credit').hidden,true,reason)
+      a.equal(field('stored-credit').innerHTML,'',reason)
+    }
     a.equal(ui.state.writes,0,reason)
     a.deepEqual(ui.state.calls.map(([path])=>path),['/program-status'],reason)
     a.equal(ui.sent.length,['off','sample'].includes(reason)?0:1,reason)
