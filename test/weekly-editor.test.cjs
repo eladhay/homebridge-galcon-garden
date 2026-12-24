@@ -2402,8 +2402,8 @@ test('a conflicting day count holds weather and pause advice in either order wit
   }
 })
 
-test('a day count can repeat its own failed check but cannot clear a Rain off warning',async()=>{
-  const ui=await forecastEditor(currentCycle),{$,state}=ui
+test('a focused day count or detailed Cyclic estimate cannot clear a Rain off warning',async()=>{
+  const ui=await forecastEditor(currentCycle),{$,state,field}=ui
   const check=async reply=>{
     state.answer=()=>reply
     await checkDays(ui)
@@ -2421,6 +2421,11 @@ test('a day count can repeat its own failed check but cannot clear a Rain off wa
   a.match($('differenceText').textContent,/Rain off/)
   a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
   await check(cycleSettings)
+  a.match($('differenceText').textContent,/Rain off/)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
+  field('stored').open=true
+  state.answer=()=>({...cycleSettings,state:'program',pattern:'cyclic'})
+  await field('read-program').onclick()
   a.match($('occurrences').innerHTML,/Threshold met/)
   a.equal(state.writes,0)
 })
@@ -2817,10 +2822,10 @@ test('a superseded interval or settings read cannot replace the next review',asy
   }
 })
 
-test('Weekly and Cyclic retire matching timer advice on a refused status, with or without a refresh',async()=>{
-  for(const cyclic of [true,false])for(const refresh of [true,false]){
+test('Weekly and Cyclic focused refusals need a fresh stored read, with or without a prior match or refresh',async()=>{
+  for(const cyclic of [true,false])for(const refresh of [true,false])for(const prior of [false,true]){
     const ui=await forecastEditor(cyclic?currentCycle:friday)
-    const {$,state,panel}=ui,before=panel.encode()
+    const {$,state,panel,field}=ui,before=panel.encode()
     const run=()=>{
       const action=cyclic?'refreshCycleDays':'refreshWeekly'
       if(!refresh)return cyclic?checkDays(ui):ui.read()
@@ -2833,7 +2838,7 @@ test('Weekly and Cyclic retire matching timer advice on a refused status, with o
     }
     const reply=cyclic?cycleSettings:{...estimate,line:fridayLine('00:30')}
     state.answer=()=>reply
-    await run()
+    if(prior)await run()
     a.match($('occurrences').innerHTML,/Threshold met/)
     state.answer=()=>({state:'check-rain'})
     await run()
@@ -2845,8 +2850,17 @@ test('Weekly and Cyclic retire matching timer advice on a refused status, with o
     a.equal(panel.encode(),before)
     state.answer=()=>reply
     await run()
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met/)
+    a.match($('differenceText').textContent,/Rain off.*Read stored program/)
+    a.ok($('discardCheck').hidden)
+    a.equal($('rainBreakdown').hidden,false)
+    a.doesNotMatch($('rainRule').textContent,/mm counted/)
+    field('stored').open=true
+    state.answer=()=>cyclic?{...cycleSettings,state:'program',pattern:'cyclic'}:
+      {state:'program',pattern:'weekly',line:reply.line}
+    await field('read-program').onclick()
     a.match($('occurrences').innerHTML,/Threshold met/)
-    a.equal(state.calls.length,3)
+    a.equal(state.calls.length,prior?4:3)
     a.equal(state.writes,0)
   }
 })

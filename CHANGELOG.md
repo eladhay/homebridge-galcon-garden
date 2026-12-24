@@ -6,7 +6,7 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
-- A nonzero Rain off indicator suspends rain advice across Weekly and Cyclic drafts. Only a new full program check in the same visible editor can clear the warning. Garden discards superseded reads.
+- If a program check cannot confirm idle and asks you to check Rain off, the editor now withholds recommendations on both drafts. The same rule applies to a nonzero Rain off indicator. You can still see hourly weather. Keep **Read stored program** visible until a fresh check finishes.
 
 - [Check Rain off](docs/CONFIG.md#check-rain-off) in the installed Linux Homebridge UI X editor. Two matching status readings can prompt a check in Galcon BT. Garden leaves the pause and watering schedule unchanged.
 - After the bridge sees manual access removed from a controlled valve, restoring permission also requires **Enable Zone** in Home before Start. [Check the saved settings and valve cache](SECURITY.md#old-settings-windows).

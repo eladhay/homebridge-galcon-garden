@@ -1999,8 +1999,9 @@ function weekly(snapshot){
     const hourly=forecastSource.data.payload.hourly
     const start=hourly.time.indexOf((Math.ceil(row.utc/3600000)+1)*3600)
     const changed=offset(row.utc)!==offset(hourly.time[start+11]*1000)
-    const rule=(forecast.refreshBeforeStart?'Recheck before this start. The forecast expires first. ':'')+
-      forecast.mm+' mm counted toward '+minimum+' mm. Rain and showers count at '+chance+'% chance or higher.'+
+    const rule=(rainAlert?'Forecast only. Check Rain off in Galcon BT before using rain advice.':
+      (forecast.refreshBeforeStart?'Recheck before this start. The forecast expires first. ':'')+
+      forecast.mm+' mm counted toward '+minimum+' mm. Rain and showers count at '+chance+'% chance or higher.')+
       (changed?' Clock change in this window. Follow the GMT offsets.':'')
     if(note.textContent!==rule)note.textContent=rule
     caption.textContent='12 full hours after '+local.format(row.utc)+' · '+zone+(forecastSource.online?' · One-time Open-Meteo forecast':' · Imported Open-Meteo forecast')
@@ -2008,9 +2009,9 @@ function weekly(snapshot){
       const i=start+n,when=local.format(hourly.time[i]*1000-3600000)
       const mm=hourly.rain[i]+hourly.showers[i],probability=hourly.precipitation_probability[i]
       const amount=mm>0&&mm<1e-6?'&lt;0.000001':Number(mm.toFixed(6))
-      const counts=mm>0&&probability>=chance
+      const counts=!rainAlert&&mm>0&&probability>=chance
       return '<tr'+(counts?' class="counts"':'')+'><th scope="row">'+toText(when)+'</th><td>'+amount+
-        '</td><td>'+probability+'%</td><td>'+(counts?'Yes':mm?'No':'Dry')+'</td></tr>'
+        '</td><td>'+probability+'%</td><td>'+(rainAlert?'—':counts?'Yes':mm?'No':'Dry')+'</td></tr>'
     }).join('')
     if(table.innerHTML!==body)table.innerHTML=body
   }
@@ -2039,9 +2040,9 @@ function weekly(snapshot){
   // fields the estimate can report. It cannot authorize or change anything.
   const comparisons={weekly:new Map(),cyclic:new Map()}
   const rainCheck='Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.'
-  let pastedCycle,rainAlert=false
-  const rainWarning='A pause may be active. Check Rain off and Status → Next irrigation in Galcon BT. Disconnect the app and choose Read stored program before using rain advice.'
-  // A nonzero indicator applies across drafts, even on a first read.
+  let pastedCycle,rainAlert=''
+  const rainReviewSteps='Check Rain off and Status → Next irrigation in Galcon BT. Disconnect the app and choose Read stored program before using rain advice.'
+  // Both a refused program check and a nonzero indicator apply across drafts.
   // Only a new full program check on the same visible visit can retire it.
   function rainReview(){
     if(!rainAlert)return
@@ -2064,8 +2065,11 @@ function weekly(snapshot){
   // superseded reply cannot establish a new match on either tab. Keep
   // independent pasted warnings and leave draft-only tabs alone.
   function focusedReading(pattern,refusal){
-    if(refusal==='rain-indicator'){
-      rainAlert=true
+    if(refusal==='rain-indicator'||refusal==='check-rain'){
+      // A refused program read reports no indicator value. Preserve any
+      // earlier explicit warning without inferring that a pause is active.
+      if(refusal==='rain-indicator')rainAlert='A pause may be active. '+rainReviewSteps
+      else if(!rainAlert)rainAlert='Could not confirm idle. '+rainReviewSteps
       example(true)
       return
     }
@@ -2074,9 +2078,8 @@ function weekly(snapshot){
       if(type===pattern||(!checks.has('Stored')&&!checks.has('Timer')))continue
       const prior=checks.get('Timer')
       if(refusal==='unavailable'){
-        // Keep a more specific refusal or conflict. A day-only reader
-        // can retry its own check but cannot settle a full comparison.
-        if(checks.get('Stored')?.refusal==='check-rain')continue
+        // A day-only reader can retry its own check but cannot settle
+        // a full comparison or clear an independent Rain off warning.
         if(type==='cyclic'&&!checks.has('Stored')&&!prior.cycleKey){
           if(!prior.text)checks.set('Timer',{refusal})
           if(type===mode)redraw=true
@@ -2242,7 +2245,7 @@ function weekly(snapshot){
       let verified=false
       try{verified=canReviewRain()===true}catch{}
       if(verified){
-        rainAlert=false
+        rainAlert=''
         firstRain=compare()
       }
     }
@@ -2286,7 +2289,6 @@ function weekly(snapshot){
   }
   function showDifference(key,timing){
     const warnings=Array.from(comparisons[mode],([origin,item])=>{
-      if(item.refusal==='check-rain')return rainCheck+' Compare the program again before using rain advice.'
       if(item.refusal)return 'The latest check could not confirm the program. Compare this draft with the timer again.'
       if(item.interrupted)return 'The stored program check closed before comparison. Read the program again.'
       if(item.focused)return 'A newer timer reading suggests a different program type. Compare this draft with the timer again.'
@@ -2314,10 +2316,10 @@ function weekly(snapshot){
       if(item.fromCycle)return origin+' estimate reviewed in Cyclic. Compare again in Weekly for this plan.'
       return origin+' estimate matched an earlier draft. Compare again for this plan.'
     })
-    if(rainAlert)warnings.unshift(rainWarning)
+    if(rainAlert)warnings.unshift(rainAlert)
     const message=warnings.filter(Boolean).join(' ')
-    $('differenceHelp').hidden=rainAlert
-    $('discardCheck').hidden=rainAlert
+    $('differenceHelp').hidden=!!rainAlert
+    $('discardCheck').hidden=!!rainAlert
     $('programDifference').hidden=!message
     if($('differenceText').textContent!==message)$('differenceText').textContent=message
     return !!message
@@ -2412,7 +2414,7 @@ function weekly(snapshot){
       showPause({mode,plan,minutes,zone,rain:{enabled:advice}},from,advice&&(!forecastSource||forecastSource.data)?
         {source:forecastSource?.online?'Open-Meteo check':forecastSource?'Forecast file':'Sample weather',real:!!forecastSource,check:rainFor}:null,
         latest,conflict||held||restored,area?.leadMinutes())
-      if(rainAlert&&$('pauseCheck').open)$('pauseNote').textContent=rainWarning
+      if(rainAlert&&$('pauseCheck').open)$('pauseNote').textContent=rainAlert
       else if(held&&$('pauseCheck').open)$('pauseNote').textContent=settingsHold.message
       else if(restored&&!conflict&&$('pauseCheck').open)
         $('pauseNote').textContent='Review the draft and choose Refresh under Next three times before comparing a pause.'
@@ -2456,13 +2458,19 @@ function weekly(snapshot){
     }
     const describe=choices.find(([key])=>key===scenario)[2]
     $('planAsOf').textContent='Calculated at '+new Intl.DateTimeFormat('en-GB',{timeZone:zone,hour:'2-digit',minute:'2-digit'}).format(from)+' · '+zone.replaceAll('_',' ')
-    const covered=[]
+    const covered=[],rawHours=[]
     $('occurrences').innerHTML=planned.map(row=>{
       const ctx=conditions(row)
       const forecast=rainFor(row,ctx)
       let r=Plan.assess(row,ctx)
-      if(r==='example'&&scenario==='good'&&forecastSource?.data&&['skip','clear'].includes(forecast.decision))
-        covered.push({...row,forecast})
+      if(r==='example'&&scenario==='good'&&forecastSource?.data){
+        // Keep verified hourly weather visible while withholding all
+        // recommendations. Raw hours never enter a stored-program match.
+        if(rainAlert&&enabled&&!restored&&row.utc>latest){
+          const raw=assessRain(row,samples,from,enabled,chance,minimum,ctx,forecastAge)
+          if(['skip','clear'].includes(raw.decision))rawHours.push({...row,forecast:raw})
+        }else if(['skip','clear'].includes(forecast.decision))covered.push({...row,forecast})
+      }
       let hint=r==='example'&&(enabled||forecast.reason==='preview')?(forecast.decision==='review'?
         forecastIssues[forecast.reason]||'Forecast unavailable':forecast.peak+'% peak · '+forecast.mm+' mm counted'):''
       if(hint&&!forecastSource&&(forecast.decision!=='review'||forecast.reason==='stale'))hint='Sample weather · '+hint
@@ -2482,7 +2490,7 @@ function weekly(snapshot){
         (hint?'<div class="hint">'+toText(hint)+'</div>':'')+
         (reasons[r]?'<p class="sub">'+reasons[r]+'. This slot is skipped.</p>':'')
     }).join('')
-    showHours(covered,key,chance,minimum)
+    showHours(rainAlert?rawHours:covered,key,chance,minimum)
     $('planWhy').textContent=(enabled&&scenario==='good'?'Only hours with at least '+chance+'% chance count toward '+minimum+' mm. Incomplete or outdated forecasts need review.':describe)+' No automation is created.'
     const shown=JSON.stringify(currentDraft())
     if(!clockTick){
@@ -3850,6 +3858,10 @@ function weekly(snapshot){
       ui['read-program'].onclick=async()=>{
         if(reading||!storedReady()||!ui.stored.open||ui.stored.hidden||ui['read-program'].disabled)return
         clearStored()
+        // Retiring a focused review advances the draft revision. Do that
+        // before taking the snapshot for this new full check.
+        panel.cancelWeather?.()
+        panel.retireTimerReview()
         const forecastVisit=document.hidden?undefined:rainVisit
         const visit=programVisit,started=Date.now(),lifetime=hostDeadline(programLifetimeMs)
         const atZone=panel.programZone?.()
@@ -4021,10 +4033,7 @@ function weekly(snapshot){
       if(reading||!permitted()||!unchanged())return {state:'changed'}
       // A rejected comparison can be the first sign that the saved
       // timer or access changed in another window.
-      if(program){
-        panel.cancelWeather?.()
-        panel.retireTimerReview()
-      }else if(operation!=='copy-draft')clearStored()
+      if(!program&&operation!=='copy-draft')clearStored()
       if(indicatorCheck){
         // This status can supersede an old match, even if the section is
         // dismissed before it returns. A zero cannot reinstate an old one.

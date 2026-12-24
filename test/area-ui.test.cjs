@@ -1467,23 +1467,179 @@ test('a refusal after closing the stored view reaches both timer comparisons, an
   a.ok(panel.encode())
 })
 
-test('Rain off guidance never comes from an extra field or an obsolete host, and standalone weather stays independent',async()=>{
-  const ui=await withWeather(),{state,field,$}=ui
-  await readSchedule(ui,{state:'check-rain'})
-  a.match(field('stored-note').textContent,/Rain off/)
-  a.match($('occurrences').innerHTML,/Threshold met/)
+test('Rain off guidance never comes from an extra field or a changed host',async()=>{
   for(const value of [{state:'check-rain',extra:1},{state:'check-rain',line:'unexpected'}]){
+    const ui=await withWeather(),{field,$}=ui
     await readSchedule(ui,value)
     a.doesNotMatch(field('stored-note').textContent,/Rain off|unexpected/)
+    a.doesNotMatch($('differenceText').textContent,/Rain off/)
   }
+  const ui=await withWeather(),{state,field,$}=ui
   const reply=deferred(), pending=readSchedule(ui,reply.promise)
   await settle()
   state.blocks[0].enabled=false
   reply.resolve({state:'check-rain'})
   await pending
   a.doesNotMatch(field('stored-note').textContent,/Rain off/)
+  a.doesNotMatch($('differenceText').textContent,/Rain off/)
   a.match(field('stored-note').textContent,/Settings changed/)
   a.equal(state.writes,0)
+})
+
+function expectRainRefusal({$,state}){
+  a.equal($('programDifference').hidden,false)
+  a.match($('differenceText').textContent,/could not confirm idle.*Rain off.*Read stored program/i)
+  a.doesNotMatch($('differenceText').textContent,/paused|pause may be active|will resume|days left/i)
+  a.ok($('discardCheck').hidden&&$('differenceHelp').hidden)
+  a.doesNotMatch($('occurrences').innerHTML,/Threshold met|mm counted/)
+  a.ok($('pauseCompare').hidden)
+  a.match($('pauseNote').textContent,/Rain off/)
+  for(const id of ['pauseWindow','pauseRain','pauseOffer','pauseNext','pauseTiming','pauseWhen'])
+    a.equal($(id).textContent,'',id)
+  a.equal(state.writes,0)
+}
+
+for(const manual of [false,true])for(const cyclic of [false,true]){
+  test('a refused program check protects both tabs until a fresh stored read · '+
+       (cyclic?'Cyclic':'Weekly')+(manual?' · Manual':' · Status only'),async()=>{
+    for(const prior of [false,true]){
+      const ui=await withWeather({manual,cyclic}),{$,field,state,panel}=ui
+      const draft=panel.encode(),program=cyclic?storedCycle:storedWeek
+      $('pauseHours').value='12'
+      $('pauseCheck').open=true
+      $('pauseCheck').ontoggle()
+      if(prior)await readSchedule(ui,program)
+      a.match($('occurrences').innerHTML,/Threshold met/)
+      await readSchedule(ui,{state:'check-rain'})
+      expectRainRefusal(ui)
+      // Keep hourly weather available without counting it toward a pause.
+      a.equal($('rainBreakdown').hidden,false)
+      a.match($('rainHours').innerHTML,/<td>1<\/td><td>90%<\/td>/)
+      a.doesNotMatch($('rainHours').innerHTML,/class="counts"|<td>(?:Yes|No)<\/td>/)
+      a.doesNotMatch($('rainRule').textContent,/mm counted/)
+      a.match($('rainRule').textContent,/Rain off/)
+      field('stored').open=false
+      field('stored').ontoggle()
+      $('discardCheck').onclick()
+      expectRainRefusal(ui)
+      $(cyclic?'weeklyMode':'cyclicMode').onclick()
+      expectRainRefusal(ui)
+      $(cyclic?'cyclicMode':'weeklyMode').onclick()
+      const time=$(cyclic?'cycleTime':'planTime')
+      time.value='08:00'
+      time.oninput()
+      expectRainRefusal(ui)
+      time.value='07:00'
+      time.oninput()
+      expectRainRefusal(ui)
+      a.equal(panel.encode(),draft)
+      a.equal(state.calls.length,prior?2:1)
+      field('rain-check').open=true
+      state.answer=()=>({state:'rain-indicator',indicator:0})
+      await field('rain-read').onclick(trusted)
+      expectRainRefusal(ui)
+      await readSchedule(ui,program)
+      a.ok($('programDifference').hidden)
+      a.match($('occurrences').innerHTML,/Threshold met/)
+      a.match($('rainRule').textContent,/mm counted/)
+      a.match(field('stored-rain-result').textContent,/Threshold met/)
+      a.equal(state.calls.length,prior?4:3)
+      a.equal(ui.sent.length,1)
+      a.equal(state.writes,0)
+      a.equal(panel.encode(),draft)
+    }
+  })
+}
+
+test('a refused read keeps only current hourly weather and never downgrades a previous nonzero indicator',async()=>{
+  for(const indicator of [false,true]){
+    const ui=await withWeather(),{$,state,field}=ui
+    if(indicator){
+      field('rain-check').open=true
+      state.answer=()=>({state:'rain-indicator',indicator:7})
+      await field('rain-read').onclick(trusted)
+    }
+    await readSchedule(ui,{state:'check-rain'})
+    a.equal($('rainBreakdown').hidden,false)
+    a.match($('rainHours').innerHTML,/<td>1<\/td><td>90%<\/td>/)
+    await ui.advance(3000,true)
+    $('rainBreakdown').open=true
+    $('rainBreakdown').ontoggle()
+    a.ok($('rainBreakdown').hidden)
+    a.equal($('rainHours').innerHTML,'')
+    a.match($('differenceText').textContent,indicator?/pause may be active/i:/could not confirm idle/i)
+    a.match($('differenceText').textContent,/Rain off/)
+    a.equal(ui.sent.length,1)
+    a.equal(state.calls.length,indicator?2:1)
+    a.equal(state.writes,0)
+  }
+})
+
+test('an obsolete stored read never clears a prior Rain off refusal',async()=>{
+  for(const why of ['dismissed','hidden','changed-link','changed-draft','expired','busy','wrong-shape']){
+    const gate=deferred(),pageEvents={}
+    const ui=await withWeather({pageEvents}),{document,field,state,$}=ui
+    $('pauseHours').value='12'
+    $('pauseCheck').open=true
+    $('pauseCheck').ontoggle()
+    await readSchedule(ui,{state:'check-rain'})
+    const pending=readSchedule(ui,gate.promise)
+    await settle()
+    if(why==='dismissed'){
+      field('stored').open=false
+      field('stored').ontoggle()
+      field('stored').open=true
+    }
+    if(why==='hidden'){
+      document.hidden=true
+      pageEvents.visibilitychange()
+      document.hidden=false
+      pageEvents.visibilitychange()
+    }
+    if(why==='changed-link')state.blocks[0].address=Array(6).fill('c3').join(':')
+    if(why==='changed-draft'){
+      $('planTime').value='08:00'
+      $('planTime').oninput()
+    }
+    if(why==='expired')await ui.advance(56000)
+    gate.resolve(why==='busy'?{state:'busy'}:why==='wrong-shape'?{...storedWeek,extra:true}:storedWeek)
+    await pending
+    expectRainRefusal(ui)
+    a.equal(state.calls.length,2)
+    a.equal(ui.sent.length,1)
+  }
+})
+
+test('a delayed first Rain off refusal outlives closing the linked program card',async()=>{
+  const ui=await withWeather(),{$,field}=ui
+  $('pauseHours').value='12'
+  $('pauseCheck').open=true
+  $('pauseCheck').ontoggle()
+  const reply=deferred(),pending=readSchedule(ui,reply.promise)
+  await settle()
+  field('stored').open=false
+  field('stored').ontoggle()
+  reply.resolve({state:'check-rain'})
+  await pending
+  expectRainRefusal(ui)
+  a.equal(field('stored-note').textContent,'')
+})
+
+test('draft weather remains independent without a timer and on ordinary first failures',async()=>{
+  const offline=await open({blocks:[],practice:true,request:false})
+  offline.$('rainOpt').checked=true
+  offline.$('rainOpt').oninput()
+  offline.$('sky').value='rain'
+  offline.$('sky').oninput()
+  a.ok(offline.$('programDifference').hidden)
+  a.match(offline.$('occurrences').innerHTML,/Threshold met/)
+  a.equal(offline.state.writes,0)
+  for(const state of ['busy','unavailable']){
+    const ui=await withWeather()
+    await readSchedule(ui,{state})
+    a.ok(ui.$('programDifference').hidden)
+    a.match(ui.$('occurrences').innerHTML,/Threshold met/)
+  }
 })
 
 for(const manual of [false,true])for(const cyclic of [false,true]){

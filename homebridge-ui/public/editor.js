@@ -825,6 +825,10 @@
       ui['read-program'].onclick=async()=>{
         if(reading||!storedReady()||!ui.stored.open||ui.stored.hidden||ui['read-program'].disabled)return
         clearStored()
+        // Retiring a focused review advances the draft revision. Do that
+        // before taking the snapshot for this new full check.
+        panel.cancelWeather?.()
+        panel.retireTimerReview()
         const forecastVisit=document.hidden?undefined:rainVisit
         const visit=programVisit,started=Date.now(),lifetime=hostDeadline(programLifetimeMs)
         const atZone=panel.programZone?.()
@@ -996,10 +1000,7 @@
       if(reading||!permitted()||!unchanged())return {state:'changed'}
       // A rejected comparison can be the first sign that the saved
       // timer or access changed in another window.
-      if(program){
-        panel.cancelWeather?.()
-        panel.retireTimerReview()
-      }else if(operation!=='copy-draft')clearStored()
+      if(!program&&operation!=='copy-draft')clearStored()
       if(indicatorCheck){
         // This status can supersede an old match, even if the section is
         // dismissed before it returns. A zero cannot reinstate an old one.

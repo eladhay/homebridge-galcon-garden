@@ -31,7 +31,9 @@ Garden uses the next 12 **complete** forecast hours. For a 07:15 UTC start, the 
 
 A result marked **Sample weather** uses fictional measurements. **Forecast file** uses data you opened. **One-time forecast** uses the last check you requested. To compare a real forecast with your timer, [read the stored program](CONFIG.md#compare-a-forecast-with-the-stored-program).
 
-If a timer check asks you to check **Rain off**, Garden withdraws advice based on the previous timer comparison. Your draft stays intact. Check **Rain off** and **Status → Next irrigation** in the connected app. Once the timer is idle, disconnect the app and compare again. A draft or forecast alone cannot tell you whether the timer will run.
+If a program check says **Could not confirm idle** and asks you to check **Rain off**, Garden withholds recommendations and projected restart times for both Weekly and Cyclic in this editor. This can happen on the first check, even without a prior match. The drafts and available hourly weather remain accessible. A busy connection alone does not indicate a pause.
+
+Check **Rain off** and **Status → Next irrigation** in Galcon BT. Leave any intended pause in place. Disconnect the app and, when idle, [read the stored program](CONFIG.md#read-the-stored-program) again on the same link. A draft or forecast alone cannot tell you whether the timer will run.
 
 The two-hour limit runs from receipt. A file can be fresh now and already too old for a later start. The underlying weather model may be older still. Files dated in the future or older than two hours cannot support a fresh decision.
 

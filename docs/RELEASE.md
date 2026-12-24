@@ -37,6 +37,8 @@ The installed editor’s separate [Rain off check](CONFIG.md#check-rain-off) dis
 
 One comparison cannot establish the meaning of that byte. No scheduled start or natural expiry was observed during this check. Garden cannot yet detect a pause reliably, cancel one or enable automatic rain skips.
 
+In synthetic editor tests, a program check that prompted a Rain off review withheld recommendations and possible restart times across both drafts. The warning survived a switch of tabs, a focused reading and a discarded comparison. A current, visible full reading on the same link could clear it. These checks cover the open editor and do not establish whether a physical timer paused or resumed.
+
 ### Rain off timing
 
 A separate read of an idle GL7001A matched the original program twice. After connection and profile checks, the first status took about 1.7 seconds from the start of the refresh step. The final status after both program reads arrived about 3.8 seconds from that same starting point. The reader sent no suspension or watering command.
