@@ -728,7 +728,18 @@ function weekly(snapshot){
   // fields the estimate can report. It cannot authorize or change anything.
   const comparisons={weekly:new Map(),cyclic:new Map()}
   const rainCheck='Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.'
-  let pastedCycle
+  let pastedCycle,rainAlert=false
+  const rainWarning='A pause may be active. Check Rain off and Status → Next irrigation in Galcon BT. Disconnect the app and choose Read stored program before using rain advice.'
+  // A nonzero indicator applies across drafts, even on a first read.
+  // Only a new full program check on the same visible visit can retire it.
+  function rainReview(){
+    if(!rainAlert)return
+    const snapshot=()=>JSON.stringify([revision,forecastRevision,programInputs(),files.encode()])
+    try{
+      const before=snapshot()
+      return ()=>before===snapshot()
+    }catch{return}
+  }
   function planKey({mode,zone,plan,minutes}){
     return JSON.stringify([mode,zone,plan,minutes])
   }
@@ -742,6 +753,11 @@ function weekly(snapshot){
   // superseded reply cannot establish a new match on either tab. Keep
   // independent pasted warnings and leave draft-only tabs alone.
   function focusedReading(pattern,refusal){
+    if(refusal==='rain-indicator'){
+      rainAlert=true
+      example(true)
+      return
+    }
     let redraw=false
     for(const [type,checks] of Object.entries(comparisons)){
       if(type===pattern||(!checks.has('Stored')&&!checks.has('Timer')))continue
@@ -865,7 +881,7 @@ function weekly(snapshot){
   // Reading never edits a draft. Compare against both tabs so changing
   // tabs cannot hide a mismatch. A reviewed copy may refresh this one
   // comparison, leaving independent pasted and focused warnings intact.
-  function observeStored(record,started){
+  function observeStored(record,started,canReviewRain){
     observedProgram=undefined
     const zone=$('planZone').value,now=Date.now()
     const weekly=record.pattern==='weekly'
@@ -890,7 +906,7 @@ function weekly(snapshot){
       comparisons[other].set('Stored',{pattern:here})
       return example(true)
     }
-    const firstRain=compare()
+    let firstRain=compare()
     observedProgram={started,zone,encoded,now,tick:performance.now()}
     // A display remains useful even when a partial draft cannot be replaced.
     let original
@@ -909,6 +925,15 @@ function weekly(snapshot){
       if(!current())throw Error('changed')
       files.load(encoded)
       compare()
+    }
+    // Copy can call compare() again. It cannot supply fresh evidence.
+    if(rainAlert&&canReviewRain&&current()){
+      let verified=false
+      try{verified=canReviewRain()===true}catch{}
+      if(verified){
+        rainAlert=false
+        firstRain=compare()
+      }
     }
     const rain=storedRain(draft,started,now,firstRain)
     // The stored plan and its forecast have independent clocks. A clock
@@ -949,7 +974,7 @@ function weekly(snapshot){
     example(true)
   }
   function showDifference(key,timing){
-    const message=Array.from(comparisons[mode],([origin,item])=>{
+    const warnings=Array.from(comparisons[mode],([origin,item])=>{
       if(item.refusal==='check-rain')return rainCheck+' Compare the program again before using rain advice.'
       if(item.refusal)return 'The latest check could not confirm the program. Compare this draft with the timer again.'
       if(item.interrupted)return 'The stored program check closed before comparison. Read the program again.'
@@ -977,13 +1002,16 @@ function weekly(snapshot){
       item.changed=true
       if(item.fromCycle)return origin+' estimate reviewed in Cyclic. Compare again in Weekly for this plan.'
       return origin+' estimate matched an earlier draft. Compare again for this plan.'
-    }).filter(Boolean).join(' ')
+    })
+    if(rainAlert)warnings.unshift(rainWarning)
+    const message=warnings.filter(Boolean).join(' ')
+    $('discardCheck').hidden=rainAlert
     $('programDifference').hidden=!message
     if($('differenceText').textContent!==message)$('differenceText').textContent=message
     return !!message
   }
   $('discardCheck').onclick=()=>{
-    if(reading)return
+    if(reading||rainAlert)return
     comparisons[mode].clear()
     clearReview()
     example(true)
@@ -1072,7 +1100,8 @@ function weekly(snapshot){
       showPause({mode,plan,minutes,zone,rain:{enabled:advice}},from,advice&&(!forecastSource||forecastSource.data)?
         {source:forecastSource?.online?'Open-Meteo check':forecastSource?'Forecast file':'Sample weather',real:!!forecastSource,check:rainFor}:null,
         latest,conflict||held||restored,area?.leadMinutes())
-      if(held&&$('pauseCheck').open)$('pauseNote').textContent=settingsHold.message
+      if(rainAlert&&$('pauseCheck').open)$('pauseNote').textContent=rainWarning
+      else if(held&&$('pauseCheck').open)$('pauseNote').textContent=settingsHold.message
       else if(restored&&!conflict&&$('pauseCheck').open)
         $('pauseNote').textContent='Review the draft and choose Refresh under Next three times before comparing a pause.'
       summarize(planned,minutes,starts,from,clockTick,restored)
@@ -1670,7 +1699,7 @@ function weekly(snapshot){
   if(snapshot?.source==='editor'){
     example()
     return Object.freeze(fullEditor?{...files,pending,pendingMessage,holdAdvice,setWeeklyReader,retireTimerReview,
-      observeStored,interruptedStored,focusedReading,programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
+      observeStored,interruptedStored,focusedReading,rainReview,programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
   }
   $('bottom').innerHTML='<span class="sub">Preview only</span><button id="next" class="primary">Return to setup'+icon.next+'</button>'
   $('next').onclick=()=>{stopPreviewClock?.();clearTimer();summary.remove();welcome();window.scrollTo(0,0);$('plan').focus({preventScroll:true})}

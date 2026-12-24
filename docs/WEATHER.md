@@ -37,6 +37,8 @@ The two-hour limit runs from receipt. A file can be fresh now and already too ol
 
 The installed Linux editor also offers a [read-only Rain off check](CONFIG.md#check-rain-off). It compares two current status readings. Starting it clears any previous timer match, even if it returns zero or fails. Drafts remain available. A number alone cannot tell you how many days a pause lasts, when it ends or whether water will run.
 
+**A pause may be active** means the editor received a nonzero indicator. Garden hides forecast recommendations and possible restart times on both tabs for this visit. You can still edit your draft. Closing the warning, changing tabs or seeing zero on a later status check cannot settle it. Confirm the pause and next irrigation in Galcon BT. Disconnect the app, wait for idle, then choose **Read stored program**. Keep the check visible and leave the draft unchanged until it finishes. Resolve any other differences with your draft.
+
 ## Check pause coverage
 
 A pause on a controller can affect several starts. The planner models the timing only. A choice shown here does not establish that the timer offers it or resumes automatically.

@@ -627,7 +627,7 @@ test('any later read attempt retires copy permission, even if the attempt fails 
     a.deepEqual(copy(),{state:'configuration'})
   }
 })
-test('another request during a program read prevents the late response from authorizing a copy',async t=>{
+test('another request during a program read prevents the late response from clearing rain advice or authorizing a copy',async t=>{
   let now=0,finish
   t.mock.method(performance,'now',()=>now)
   const {program,copy,read,handler,history}=setup(t,()=>new Promise(resolve=>{finish=resolve}))
@@ -638,10 +638,38 @@ test('another request during a program read prevents the late response from auth
     a.deepEqual(await attempt(),reply)
     now+=2600
     finish(estimate)
-    a.deepEqual(await pending,weeklyProgram)
+    a.deepEqual(await pending,{state:'unavailable'})
     a.deepEqual(copy(),denied)
   }
   a.equal(history.length,5)
+})
+test('only a current stored program can clear rain advice after another request or a loss of host access',async t=>{
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  const denied={state:'configuration'}
+  for(const value of [estimate,cycleDetails])for(const action of ['access','retire','link','rain']){
+    let finish,allowed=true
+    const {handler,program,copy,history}=setup(t,()=>new Promise(done=>{finish=done}),{allowed:()=>allowed})
+    const job=program()
+    if(action==='access')allowed=false
+    if(action==='retire')handler.retireProgram()
+    if(action==='link')a.deepEqual(handler.confirmLink({}),denied)
+    if(action==='rain')a.deepEqual(await handler.rainStatus(rainStatus),{state:'busy'})
+    now+=2700
+    finish(value)
+    a.deepEqual(await job,action==='access'?denied:{state:'unavailable'})
+    allowed=true
+    a.deepEqual(copy(),denied)
+    // A new, fully verified read can still offer one copy.
+    const fresh=program()
+    now+=2700
+    finish(value)
+    const expected=value===estimate?weeklyProgram:{state:'program',pattern:'cyclic',...cycleDetails}
+    a.deepEqual(await fresh,expected)
+    a.deepEqual(copy(),expected)
+    a.deepEqual(copy(),denied)
+    a.deepEqual(history,[peer,peer])
+  }
 })
 test('status and program checks require monotonic settling time and reject either clock at the deadline',async t=>{
   let wall=1000,mono=1000,advance

@@ -418,7 +418,10 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     if(weekly)pendingWeekly=pending
     if(operation==='program-status')pendingProgram=pending
     function stored(result){
-      if(pendingProgram===pending){
+      if(operation==='program-status'){
+        // Even a display-only result can clear a rain warning. Discard a
+        // superseded read without forcing a settings reload on overlap.
+        if(pendingRead!==pending||pendingProgram!==pending)return unavailable()
         // Keep only the sanitized flat fields, independent of both the
         // helper's value and the object handed back to the editor.
         program=Object.freeze({result:Object.freeze({...result}),binding:Object.freeze({...saved.binding}),
@@ -450,6 +453,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       if(!local)try{
         requireMatch(snapshot(file,request,confirmation).revision===saved.revision)
         if(viewing||rain||value===checkRain)requireMatch(pendingRead===pending && allowed())
+        else if(operation==='program-status')requireMatch(allowed())
       }catch{return {state:'configuration'}}
       const left=remaining()
       if(expired || !(left>0 && left<=timeout))return timedOut()

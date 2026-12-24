@@ -1485,3 +1485,123 @@ test('Rain off guidance never comes from an extra field or an obsolete host, and
   a.match(field('stored-note').textContent,/Settings changed/)
   a.equal(state.writes,0)
 })
+
+for(const manual of [false,true])for(const cyclic of [false,true]){
+  test('first nonzero rain indicator holds pause advice across drafts · '+(cyclic?'Cyclic':'Weekly')+
+       (manual?' · Manual':' · Status only'),async()=>{
+    const ui=await withWeather({manual,cyclic,integrated:true}),{$,field,state,panel}=ui
+    const draft=panel.encode()
+    $('pauseHours').value='12'
+    $('pauseCheck').open=true
+    $('pauseCheck').ontoggle()
+    a.match($('pauseRain').textContent,/1 at threshold/)
+    a.match($('pauseNext').textContent,/07:00/)
+    a.deepEqual(state.calls,[])
+    async function indicator(value){
+      field('rain-check').open=true
+      state.answer=()=>({state:'rain-indicator',indicator:value})
+      await field('rain-read').onclick(trusted)
+      a.match(field('rain-value').textContent,new RegExp('Indicator '+value+'\\.'))
+    }
+    function held(stage){
+      const caution=[$('programDifference').hidden?'':$('differenceText').textContent,
+        $('pauseSummary').textContent,$('pauseNote').textContent].join(' ')
+      a.doesNotMatch(caution,/No pause has been set|only the next start falls inside/i,stage)
+      a.match(caution,/Rain off/i,stage)
+      a.ok($('pauseCompare').hidden,stage)
+      for(const id of ['pauseWindow','pauseNext','pauseOffer','pauseWhen','pauseTiming'])
+        a.doesNotMatch($(id).textContent,/\d\d:\d\d|Forecast received in time|after the pause/i,stage+' '+id)
+      a.doesNotMatch($('pauseRain').textContent,/at threshold/,stage)
+      a.ok($('rainOpt').checked,stage)
+      a.equal(state.writes,0,stage)
+    }
+    await indicator(7)
+    a.match(field('rain-note').textContent,/pause may be active/i)
+    held('first observation')
+    a.ok($('discardCheck').hidden)
+    $('discardCheck').onclick()
+    held('discarding a comparison cannot clear a timer warning')
+    a.equal(panel.encode(),draft)
+    field('rain-check').open=false
+    field('rain-check').ontoggle()
+    a.ok(field('rain-report').hidden)
+    held('reading closed')
+    $('pauseCheck').open=false
+    $('pauseCheck').ontoggle()
+    $('pauseCheck').open=true
+    $('pauseCheck').ontoggle()
+    held('preview reopened')
+    $(cyclic?'weeklyMode':'cyclicMode').onclick()
+    held('other tab')
+    $(cyclic?'cyclicMode':'weeklyMode').onclick()
+    const at=$(cyclic?'cycleTime':'planTime'),previous=at.value
+    at.value='08:00'
+    at.oninput()
+    held('start changed')
+    at.value=previous
+    at.oninput()
+    held('start restored')
+    await indicator(0)
+    held('zero alone cannot establish a release time')
+    $('pauseHours').value='until'
+    $('pauseUntil').value='2027-01-01T07:02'
+    $('pauseHours').onchange()
+    held('typed end after zero')
+    a.equal(panel.encode(),draft)
+    a.equal(ui.sent.length,1)
+    a.equal(field('control').checked,manual)
+    const route=manual?'/view-rain':'/rain-status'
+    a.deepEqual(state.calls.map(([path])=>path),[route,route])
+    const fresh=cyclic?storedCycle:storedWeek
+    await readSchedule(ui,{state:'unavailable'})
+    held('unavailable')
+    await readSchedule(ui,fresh)
+    a.ok($('programDifference').hidden)
+    a.match($('occurrences').innerHTML,/Threshold met/)
+    a.match(field('stored-rain-result').textContent,/Threshold met/)
+    a.equal(panel.encode(),draft)
+    a.equal(state.writes,0)
+  })
+}
+
+test('only a current full program check releases a nonzero Rain off warning',async()=>{
+  for(const scenario of ['close','hide','edited','partial','clock','busy','invalid']){
+    const pageEvents={},gate=deferred()
+    const ui=await withWeather({pageEvents,integrated:true}),{field,document,$,state}=ui
+    const draft=ui.panel.encode()
+    field('rain-check').open=true
+    state.answer=()=>({state:'rain-indicator',indicator:255})
+    await field('rain-read').onclick(trusted)
+    if(scenario==='partial')await focusedRead(ui,false,'07:00')
+    const work=scenario==='partial'?Promise.resolve():readSchedule(ui,gate.promise)
+    await settle()
+    a.equal(state.calls.length,2)
+    if(scenario==='close'){
+      const section=field('stored')
+      section.open=false
+      section.open=true
+      pageEvents.stored([{attributeName:'open',oldValue:''},{attributeName:'open',oldValue:null}])
+      section.ontoggle()
+    }
+    if(scenario==='hide'){
+      document.hidden=true
+      pageEvents.visibilitychange()
+      document.hidden=false
+      pageEvents.visibilitychange()
+    }
+    if(scenario==='edited'){
+      const at=$('planTime'),prior=at.value
+      at.value='08:00'
+      at.oninput()
+      at.value=prior
+      at.oninput()
+    }
+    if(scenario==='clock')await ui.advance(301000)
+    if(scenario!=='partial')gate.resolve(scenario==='invalid'?{...storedWeek,extra:1}:scenario==='busy'?{state:'busy'}:storedWeek)
+    await work
+    a.match($('differenceText').textContent,/pause may be active/i,scenario)
+    a.doesNotMatch($('occurrences').innerHTML,/Threshold met/,scenario)
+    a.equal(state.writes,0)
+    a.equal(ui.panel.encode(),draft)
+  }
+})

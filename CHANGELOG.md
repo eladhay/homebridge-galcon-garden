@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- A nonzero Rain off indicator suspends rain advice across Weekly and Cyclic drafts. Only a new full program check in the same visible editor can clear the warning. Garden discards superseded reads.
+
 - [Check Rain off](docs/CONFIG.md#check-rain-off) in the installed Linux Homebridge UI X editor. Two matching status readings can prompt a check in Galcon BT. Garden leaves the pause and watering schedule unchanged.
 - After the bridge sees manual access removed from a controlled valve, restoring permission also requires **Enable Zone** in Home before Start. [Check the saved settings and valve cache](SECURITY.md#old-settings-windows).
 - The Homebridge plugin card uses the name **Galcon Garden**. The package name stays `homebridge-galcon-garden`.

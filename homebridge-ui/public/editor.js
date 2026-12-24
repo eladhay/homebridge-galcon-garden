@@ -828,6 +828,7 @@
         const forecastVisit=document.hidden?undefined:rainVisit
         const visit=programVisit,started=Date.now(),lifetime=hostDeadline(programLifetimeMs)
         const atZone=panel.programZone?.()
+        const sameDraft=panel.rainReview?.()
         const attached=()=>storedReady()&&ui.stored.open&&visit===programVisit
         const note=ui['stored-note']
         note.textContent='Checking for idle, then reading twice. Allow up to 55 seconds.'
@@ -835,7 +836,9 @@
         if(!attached())return
         if(result.state==='program'){
           try{
-            const summary=panel.observeStored(result,started)
+            const summary=panel.observeStored(result,started,()=>forecastVisit===rainVisit&&
+              !document.hidden&&!ui.stored.hidden&&!ui.stored.inert&&attached()&&atZone===panel.programZone?.()&&
+              lifetime.check()>0&&sameDraft?.())
             if(!attached())return
             const weekly=summary.pattern==='weekly'
             ui['stored-kind'].textContent=weekly?'Weekly pattern':'Cyclic days pattern'
@@ -1114,7 +1117,7 @@
           const indicator=result.indicator
           if(keys!=='indicator|state'||!Number.isInteger(indicator)||indicator<0||indicator>255||
              Object.is(indicator,-0))return rejectSaved()
-          if(indicator!==0&&mounted())panel.focusedReading(null,'check-rain')
+          if(indicator!==0&&mounted())panel.focusedReading(null,'rain-indicator')
           return attached&&active()?{state,indicator}:{state:'changed'}
         }
         const completeDays=[3,4,6].includes(days)&&

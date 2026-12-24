@@ -1174,7 +1174,7 @@ function pausePanel($,Plan,Rain,refresh){
     const label=next.date+' at '+next.at
     const warning={gap:'missing local time',repeat:'repeated local time',shift:'clock change during this run'}
     $('pauseNext').textContent=next.reason?'Review the next draft time · '+label+' · '+warning[next.reason]:
-      'First start after the pause · '+label
+      'First start after this example pause · '+label
     // The whole-pause check also needs an unambiguous following run.
     // Keep the individual weather results without implying the pause is clear.
     if(rows.length&&next.reason){
@@ -1190,8 +1190,8 @@ function pausePanel($,Plan,Rain,refresh){
       $('pauseNote').textContent=review?'Review includes missing data and forecasts that expire before a start.':
         clear&&skip?'A pause this long would also cover starts below your rain threshold.':
         clear?'No start in this window meets your rain threshold.':
-        weather.real?'Every start shown meets your rain threshold. No pause has been set.':
-        'Sample weather meets the threshold at every start. No pause has been set.'
+        weather.real?'Every start shown meets your rain threshold. Garden sent no pause.':
+        'Sample weather meets the threshold at every start. Garden sent no pause.'
     }
     if(!exact&&rows.length>1)offerFirst(value,result,fmt,planKey)
     if(rows.length&&value.rain?.enabled)timing(value,result,hours,fmt,weather?.real&&!counts.review,lead,latest)
