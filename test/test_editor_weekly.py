@@ -522,6 +522,7 @@ class EditorWeekly(unittest.TestCase):
         class OtherLoss(weekly.transport.ConnectLost):
             pass
 
+        self.status_clock()
         for args in ACTIONS:
             for failure, number, lost in (
                 (weekly.transport.ConnectLost, errno.EHOSTUNREACH, True),
@@ -529,10 +530,265 @@ class EditorWeekly(unittest.TestCase):
                 (OtherLoss, errno.EHOSTUNREACH, False), (OSError, errno.EHOSTUNREACH, False),
             ):
                 with self.subTest(args=args, failure=failure):
-                    self.connect.side_effect = failure(number, 'connect')
-                    self.check(args=args, opened=True, lost=lost and args == IDLE)
-                    self.assertFalse(self.device.sent)
-        self.sleep.assert_not_called()
+                    self.sleep.reset_mock()
+                    if args == PROGRAM_STATUS and lost:
+                        def fail(*_):
+                            raise failure(number, 'connect')
+                        devices = self.program_attempt(fail)
+                        self.assertEqual(len(devices), 2)
+                        self.assertTrue(all(not d.sent for d in devices))
+                    else:
+                        self.connect.side_effect = failure(number, 'connect')
+                        self.check(args=args, opened=True, lost=lost and args == IDLE)
+                        self.assertFalse(self.device.sent)
+                        self.sleep.assert_not_called()
+
+    def program_attempt(self, connect, *, outcome=1, frame=None, closing=None):
+        """Distinct, exhaustible socket lifetimes and real reader locks."""
+        self.now = 0
+        self.pipe.poll.return_value = [(1, select.POLLOUT)]
+        self.connect.reset_mock()
+        self.refresh.reset_mock()
+        self.write.reset_mock()
+        self.stdin.buffer = BytesIO(REQUEST)
+        self.sleep.reset_mock()
+        events, devices = [], []
+
+        def opening(*args):
+            self.assertEqual(args, (31, 5, 0))
+            self.assertLess(len(devices), 2)
+            self.assertTrue(all(d.fileno() < 0 for d in devices))
+            index = len(devices)
+            raw = frame or week()
+            device = RequestDevice(first=raw, second=raw)
+            device.fileno = Mock(return_value=10 + index)
+            device.setblocking = Mock()
+            devices.append(device)
+            events.append('open')
+            def close(*_):
+                events.append('close')
+                device.fileno.return_value = -1
+                if closing:
+                    closing(index, device)
+            cm = MagicMock()
+            cm.__enter__.return_value = device
+            cm.__exit__.side_effect = close
+            return cm
+
+        def attempt(device, peer, *, guard):
+            self.assertEqual(peer, bytes([5, 4, 3, 2, 1, 194, 2]))
+            self.assertIs(device, devices[-1])
+            events.append('connect')
+            return connect(len(devices) - 1, device, peer, guard)
+
+        with patch.object(weekly.socket, 'socket', side_effect=opening), \
+                patch.object(weekly, 'connect_once', side_effect=attempt), \
+                redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
+            code = editor.main(PROGRAM_STATUS)
+        self.assertEqual((out.getvalue(), err.getvalue()), ('', ''))
+        self.assertEqual(code, outcome)
+        if code:
+            self.write.assert_not_called()
+        else:
+            self.write.assert_called_once_with(1, ((CYCLIC_LINE if frame else LINE) + '\n').encode())
+        self.assertEqual(events, ['open', 'connect', 'close'] * len(devices))
+        self.assertLessEqual(self.refresh.call_count, 1)
+        self.assertTrue(all(not d.sent for d in devices[:-1]))
+        return devices
+
+    def test_stored_reopens_once_before_discovery_with_original_reader_lock(self):
+        self.status_clock()
+        for failure, ms, frame in ((weekly.transport.ConnectLost, 4000, None),
+                                   (weekly.transport.PendingConnectLost, 11000, cycle())):
+            with self.subTest(failure=failure), open(weekly.__file__, 'rb') as other:
+                def locked():
+                    with self.assertRaises(BlockingIOError):
+                        fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                def attempt(index, device, peer, guard):
+                    locked()
+                    guard()
+                    if not index:
+                        self.advance(ms)
+                        raise failure(errno.EIO if frame else errno.EHOSTUNREACH, 'connect')
+                    self.assertGreater(self.now, ms)
+                    self.advance(1500)
+                def sleep(seconds):
+                    locked()
+                    self.advance(round(seconds*1000))
+                self.sleep.side_effect = sleep
+                devices = self.program_attempt(attempt, outcome=0, frame=frame,
+                                               closing=lambda *_: locked())
+                self.assertEqual(len(devices), 2)
+                self.assertEqual([p[0] for p in devices[1].sent], [16]*5 + [8]*11 + [18, 10, 10, 10, 10])
+                self.assertEqual(devices[1].values, [SESSION] + READS)
+                self.assertFalse(devices[1].queue)
+                self.assertEqual(self.refresh.call_count, 1)
+                fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_stored_real_connect_recovers_pending_only_and_never_binds_twice_on_other_errors(self):
+        self.status_clock()
+        for where, error, recover in [('bind', errno.ENOTCONN, False), ('connect', errno.EIO, False),
+                                      ('pending', errno.ECONNREFUSED, False), ('pending', errno.ENOSYS, True),
+                                      ('pending', errno.EIO, True), ('connect', errno.ETIMEDOUT, True)]:
+            with self.subTest(where=where, error=error), patch('ctypes.CDLL') as lib, \
+                    patch('socket.AF_BLUETOOTH', 31, create=True), \
+                    patch('ctypes.get_errno', return_value=errno.EINPROGRESS if where == 'pending' else error), \
+                    patch('select.select', side_effect=lambda r, w, x, t: ([], w, [])):
+                def attempt(index, device, peer, guard):
+                    lib.return_value.bind.return_value = -1 if where == 'bind' else 0
+                    lib.return_value.connect.return_value = -1 if not index or where == 'pending' else 0
+                    device.getsockopt = Mock(return_value=0 if index else error)
+                    weekly.transport.connect_once(device, peer, guard=guard)
+                devices = self.program_attempt(attempt, outcome=int(not recover))
+                self.assertEqual(len(devices), 2 if recover else 1)
+                self.assertEqual(lib.return_value.bind.call_count, len(devices))
+                self.assertEqual(lib.return_value.connect.call_count, 0 if where == 'bind' else len(devices))
+                self.assertTrue(all(d.getsockopt.call_count == int(where == 'pending') for d in devices))
+                self.assertEqual(devices[-1].values, [SESSION] + READS if recover else [])
+
+    def test_stored_never_renews_the_open_deadline(self):
+        self.status_clock()
+        for stage in ('first', 'first-close', 'delay', 'second', 'post-connect', 'guard'):
+            with self.subTest(stage=stage):
+                def close(index, device):
+                    if not index and stage == 'first-close':
+                        self.now = 13000
+                def attempt(index, device, peer, guard):
+                    if not index:
+                        self.now = {'first':13000, 'delay':12999}.get(stage, 11000)
+                        raise weekly.transport.ConnectLost(errno.ENOTCONN, 'connect')
+                    if stage == 'post-connect':
+                        def late(_):
+                            self.now = 13000
+                            return [(1, select.POLLOUT)]
+                        self.pipe.poll.side_effect = late
+                    else:
+                        self.now = 13000
+                        if stage == 'guard':
+                            guard()
+                devices = self.program_attempt(attempt, closing=close)
+                self.pipe.poll.side_effect = None
+                self.assertEqual(len(devices), 1 if stage in ('first', 'first-close', 'delay') else 2)
+                self.assertTrue(all(not d.sent for d in devices))
+
+    def test_stored_cancel_worker_or_close_error_prevents_another_socket(self):
+        self.status_clock()
+        for stage in ('cancel', 'worker', 'cleanup', 'not-closed', 'guard', 'moved', 'backoff'):
+            with self.subTest(stage=stage), open(weekly.transport.__file__, 'rb') as worker, \
+                    patch.object(weekly.os.path, 'samefile', wraps=weekly.os.path.samefile) as samefile:
+                def fail():
+                    raise weekly.transport.PendingConnectLost(errno.EIO, 'connect')
+                def attempt(index, device, peer, guard):
+                    if stage == 'guard':
+                        self.pipe.poll.side_effect = lambda _: fail()
+                        guard()
+                    fail()
+                def close(index, device):
+                    if stage == 'cancel':
+                        self.pipe.poll.return_value = []
+                    if stage == 'worker':
+                        self.assertTrue(weekly.transport.mark_worker(worker))
+                    if stage == 'cleanup':
+                        fail()
+                    if stage == 'not-closed':
+                        device.fileno.return_value = 10
+                    if stage == 'moved':
+                        samefile.return_value = False
+                def delay(seconds):
+                    self.advance(round(seconds * 1000))
+                    if stage == 'backoff':
+                        self.pipe.poll.return_value = []
+                self.sleep.side_effect = delay
+                outcome = 75 if stage in ('worker', 'moved') else 1
+                devices = self.program_attempt(attempt, closing=close, outcome=outcome)
+                self.pipe.poll.side_effect = None
+                self.assertEqual(len(devices), 1)
+                self.assertFalse(devices[0].sent)
+
+    def test_stored_closed_descriptors_or_typed_failures_outside_connect_abort(self):
+        self.status_clock()
+        for stage in ('reader', 'worker', 'guard', 'post-connect', 'final-close'):
+            with self.subTest(stage=stage), \
+                    patch.object(weekly, 'check_reader', wraps=weekly.check_reader) as probe:
+                def attempt(index, device, peer, guard):
+                    if stage == 'final-close':
+                        return
+                    if stage in ('reader', 'worker'):
+                        probe.call_args.args[int(stage == 'worker')].close()
+                        raise weekly.transport.PendingConnectLost(errno.EIO, 'connect')
+                    probe.side_effect = weekly.transport.ConnectLost(errno.ENOTCONN, 'guard')
+                    if stage == 'guard':
+                        guard()
+
+                def close(index, device):
+                    if stage == 'final-close':
+                        raise weekly.transport.PendingConnectLost(errno.EIO, 'cleanup')
+
+                devices = self.program_attempt(attempt, closing=close)
+                self.assertEqual(len(devices), 1)
+                self.assertEqual(devices[0].values, [SESSION] + READS if stage == 'final-close' else [])
+                self.assertEqual(self.refresh.call_count, int(stage == 'final-close'))
+                if stage != 'final-close':
+                    self.sleep.assert_not_called()
+
+    def test_stored_worker_or_detached_client_during_second_pending_connect(self):
+        self.status_clock()
+        for stage in ('worker', 'cancel', 'timeout', 'near-end', 'clock-backwards'):
+            with self.subTest(stage=stage), open(weekly.transport.__file__, 'rb') as worker, \
+                    patch('ctypes.CDLL') as lib, patch('socket.AF_BLUETOOTH', 31, create=True), \
+                    patch('ctypes.get_errno', return_value=errno.EINPROGRESS), \
+                    patch('select.select') as wait:
+                def pending(r, w, x, seconds):
+                    self.assertLessEqual(self.now + round(seconds * 1000), 13000)
+                    self.assertEqual(wait.call_count, 1)
+                    if stage == 'worker':
+                        self.assertTrue(weekly.transport.mark_worker(worker))
+                    if stage == 'cancel':
+                        self.pipe.poll.return_value = []
+                    if stage == 'timeout':
+                        self.now = 13000
+                    if stage == 'near-end':
+                        self.now = 12999
+                        return [], [], []
+                    if stage == 'clock-backwards':
+                        self.now -= 1
+                    return [], w, []
+
+                def attempt(index, device, peer, guard):
+                    if not index:
+                        self.advance(11000)
+                        raise weekly.transport.PendingConnectLost(errno.EIO, 'connect')
+                    lib.return_value.bind.return_value = 0
+                    lib.return_value.connect.return_value = -1
+                    device.getsockopt = Mock(return_value=0)
+                    weekly.transport.connect_once(device, peer, guard=guard)
+
+                wait.side_effect = pending
+                devices = self.program_attempt(attempt, outcome=75 if stage == 'worker' else 1)
+                self.assertEqual(len(devices), 2)
+                self.assertFalse(devices[1].sent)
+                devices[1].getsockopt.assert_not_called()
+                self.assertEqual(wait.call_count, 1)
+
+    def test_stored_typed_loss_never_reopens_after_connect_or_replays_a_refresh(self):
+        self.status_clock()
+        for index in (0, 1, 16, 17, 18, 19, 20, 21):
+            with self.subTest(index=index):
+                def attempt(number, device, peer, guard):
+                    if not index and not number:
+                        raise weekly.transport.ConnectLost(errno.ENOTCONN, 'connect')
+                    if not index:
+                        raise weekly.transport.PendingConnectLost(errno.EIO, 'connect')
+                    receive = device.recv
+                    def fail(size):
+                        if len(device.sent) == index:
+                            raise weekly.transport.ConnectLost(errno.ENOTCONN, 'connect')
+                        return receive(size)
+                    device.recv = fail
+                devices = self.program_attempt(attempt)
+                self.assertEqual(len(devices), 1 if index else 2)
+                self.assertEqual(len(devices[-1].sent), index)
+                self.assertEqual(devices[-1].values, ([SESSION]+READS)[:max(0,index-16)])
 
     def test_idle_guards_and_cleanup_cannot_report_connection_loss(self):
         failure = weekly.transport.ConnectLost

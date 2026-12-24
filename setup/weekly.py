@@ -306,32 +306,70 @@ class ProgramLink:
 
 
 @contextmanager
-def channel(peer, *, report_connect_loss=False):
+def channel(peer, *, report_connect_loss=False, stored_client=None):
     # One reader per installation across both editor and terminal processes.
     # Releasing the descriptor on exit also handles cancellation or a crash.
+    stored = stored_client is not None
+    if stored:
+        require(callable(stored_client) and not report_connect_loss)
     with open(__file__, 'rb') as reader, open(transport.__file__, 'rb') as worker:
-        check_reader(reader, worker)
-        with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET, 0) as link:
+        checking_reader = False
+        if stored:
+            last = time.monotonic()
+            until = last + 13
+
+        def guard():
+            nonlocal checking_reader, last
+            checking_reader = True
+            if stored:
+                stored_client()
+            check_reader(reader, worker)
+            if stored:
+                now = time.monotonic()
+                require(last <= now < until)
+                last = now
             checking_reader = False
 
-            def guard():
-                nonlocal checking_reader
-                checking_reader = True
-                check_reader(reader, worker)
-                checking_reader = False
+        def pending():
+            # transport may wait up to one full probe after each guard.
+            # Do not start that wait if it could exceed the original budget.
+            guard()
+            require(until - last >= PROBE_SECONDS)
 
-            # Only the transport's two explicit connect outcomes qualify.
-            # A failed guard, socket cleanup or later I/O cannot report one.
-            try:
-                connect_once(link, peer, guard=guard)
-            except OSError as error:
-                if (report_connect_loss and not checking_reader and
-                        type(error) in (transport.ConnectLost, transport.PendingConnectLost)):
-                    raise ConnectionAttemptLost() from None
-                raise
-            check_reader(reader, worker)
-            yield ProgramLink(link,worker,reader)
-            check_reader(reader, worker)
+        guard()
+        previous = None
+        for attempt in range(2 if stored else 1):
+            if attempt:
+                # Only --program-status can reach this point. Keep the reader
+                # lock and original opening budget across close and backoff.
+                require(previous is not None and previous.fileno() == -1)
+                guard()
+                for _ in range(2):
+                    require(until - last > PROBE_SECONDS)
+                    time.sleep(PROBE_SECONDS)
+                    guard()
+                require(until - last >= PROBE_SECONDS)
+            with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET, 0) as link:
+                if stored:
+                    require(link is not previous)
+                    guard()
+                try:
+                    connect_once(link, peer, guard=pending if stored else guard)
+                except OSError as error:
+                    if checking_reader or type(error) not in (transport.ConnectLost, transport.PendingConnectLost):
+                        raise
+                    if report_connect_loss:
+                        raise ConnectionAttemptLost() from None
+                    if not stored or attempt:
+                        raise
+                    # Neither discovery nor a request has begun. A failed
+                    # __exit__ propagates instead of opening a second socket.
+                    previous = link
+                    continue
+                guard()
+                yield ProgramLink(link, worker, reader)
+                check_reader(reader, worker)
+                return
 
 
 def refresh_once(link, session, deadline):

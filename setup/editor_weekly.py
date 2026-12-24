@@ -3,7 +3,8 @@
 The UI server checks the saved link and access mode before launching this
 helper. The stored program and countdown views also accept manual access.
 The three *-status estimates request status once before reading
-the program. Matching samples can still be stale. --time-idle, --countdown
+the program. Only --program-status may reopen a lost initial connection,
+before discovery. Matching samples can still be stale. --time-idle, --countdown
 and --rain-status request status once and never read a program. The rain
 indicator cannot authorize control or verify a pause. Fail without output.
 """
@@ -111,7 +112,9 @@ def estimate(weekly, data, fd, *, cycle_days=False, request_status=False, stored
         from read_status import read_cycle_days
     result = None
     try:
-        with weekly.channel(peer) as link:
+        # Only an explicit stored-program check can reopen before discovery.
+        channel = weekly.channel(peer, stored_client=check_client) if stored else weekly.channel(peer)
+        with channel as link:
             if request_status:
                 link = RequestedLink(link.link, link.worker, link.reader)
             try:

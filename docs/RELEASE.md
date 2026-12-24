@@ -56,6 +56,12 @@ In a test dashboard, the packaged editor in Chrome used a temporary copy of the 
 
 No settings were saved. This check did not exercise the native HOOBS form, suspend irrigation or verify when watering would resume.
 
+### Reconnecting before a program read
+
+In simulated Bluetooth tests, **Read stored program** closed a failed socket and connected once more within the original 13 seconds. The reader sent one status refresh and obtained two matching program samples. A busy bridge or a disconnected editor stopped the check. After discovery began, the reader never retried.
+
+Recovery on a physical timer remains unverified. This change leaves manual watering unchanged.
+
 ### Program reads during an update
 
 Local socket tests replaced the reader or Bluetooth worker file during a lock check. The reader stopped before sending a ready request, left an unread reply on the socket and discarded a reply already received. A worker that keeps using an older copy can hold a different lock. The reader also checks for [known Garden workers](../SECURITY.md#how-garden-detects-a-busy-bridge) on the same Linux host.
