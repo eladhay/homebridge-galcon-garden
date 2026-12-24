@@ -84,6 +84,30 @@ async function withWeather({cyclic=false,manual=false,when=due,wet=true,pageEven
   ui.sent[0].port.onmessage({data:sample})
   return ui
 }
+test('a cached display can read the program and guidance but cannot show a forecast without credit',async()=>{
+  for(const cyclic of [false,true])for(const measured of [false,true]){
+    const ui=measured?await withWeather({cyclic}):await editor()
+    if(!measured&&cyclic)ui.$('cyclicMode').onclick()
+    const {panel,state,sent}=ui,draft=panel.encode()
+    const started=Date.UTC(2027,0,1)+(measured?due:0)
+    const summary=panel.observeStored(cyclic?storedCycle:storedWeek,started,()=>true)
+    a.equal(summary.pattern,cyclic?'cyclic':'weekly')
+    a.equal(summary.at,'07:00')
+    a.equal(summary.current(),true)
+    if(measured){
+      a.equal(summary.rain,undefined)
+      a.match(summary.forecast.result,/12 mm counted/)
+      a.equal(typeof summary.forecast.credit,'function')
+    }else{
+      a.match(summary.rain.result,/Sample weather/)
+      a.equal(summary.forecast,undefined)
+    }
+    a.equal(panel.encode(),draft)
+    a.equal(state.writes,0)
+    a.deepEqual(state.calls,[])
+    a.equal(sent.length,Number(measured))
+  }
+})
 test('an older page without the credit still shows the program and review messages',async()=>{
   for(const withData of [false,true]){
     const opts={missing:'stored-credit'}

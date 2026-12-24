@@ -2636,7 +2636,10 @@ function weekly(snapshot){
       rainNotice=notice
       return ()=>{if(rainNotice===notice)rainNotice=undefined}
     }
-    return {...summary,zone,first:plan.first,current,replace,rain}
+    // A cached editor reads only rain and cannot render the data credit.
+    // Keep that field for guidance and give measured results their own field.
+    const report=rain?.utc===undefined?{rain}:{forecast:rain}
+    return {...summary,zone,first:plan.first,current,replace,...report}
   }
   function interruptedStored(){
     observedProgram=undefined

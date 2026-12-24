@@ -700,7 +700,8 @@
         if(credit){credit.hidden=true;credit.textContent=''}
       }
       clearResult()
-      const {rain,zone}=summary
+      const {zone}=summary
+      const rain=summary.forecast??summary.rain
       if(!rain||zone!==atZone||!summary.current())return
       // An older shell may still be open during an upgrade. Only display
       // forecast data with a matching credit. Review messages need no links.
