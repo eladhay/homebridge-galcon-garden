@@ -2244,7 +2244,7 @@ function weekly(snapshot){
     '<p role="status" id="modeDiffStatus"></p><table id="modeDiffTable" hidden></table></details>'+
     '<label class="field" for="planScenario">Simulate conditions</label><select id="planScenario">'+choices.map(([id,title])=>'<option value="'+id+'">'+title+'</option>').join('')+'</select>'+
     '<section id="programDifference" hidden><strong>Check the program before using rain advice</strong>'+
-    '<p id="differenceText" role="status"></p><p>Estimates can be old. Check the saved program and next irrigation in Galcon BT. You can also set this check aside to explore your draft.</p>'+
+    '<p id="differenceText" role="status"></p><p id="differenceHelp">Estimates can be old. Check the saved program and next irrigation in Galcon BT.</p>'+
     '<div class="weekActions"><button type="button" id="discardCheck">Continue with draft only</button></div></section>'+
     '<section class="forecast"><label class="check"><input type="checkbox" id="rainOpt"><span><b>Rain advice</b><span class="sub">Check 12 full hours after each start. Watering stays unchanged.</span></span></label>'+
     '<div id="rainSettings" hidden><div id="forecastSource"><label>Sample forecast<select id="sky"><option value="mixed">Mixed week</option><option value="rain">Rainy</option><option value="dry">Dry</option><option value="stale">Out of date</option></select></label></div>'+
@@ -3171,6 +3171,7 @@ function weekly(snapshot){
     })
     if(rainAlert)warnings.unshift(rainWarning)
     const message=warnings.filter(Boolean).join(' ')
+    $('differenceHelp').hidden=rainAlert
     $('discardCheck').hidden=rainAlert
     $('programDifference').hidden=!message
     if($('differenceText').textContent!==message)$('differenceText').textContent=message

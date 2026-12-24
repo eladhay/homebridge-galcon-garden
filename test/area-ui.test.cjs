@@ -1508,6 +1508,8 @@ for(const manual of [false,true])for(const cyclic of [false,true]){
         $('pauseSummary').textContent,$('pauseNote').textContent].join(' ')
       a.doesNotMatch(caution,/No pause has been set|only the next start falls inside/i,stage)
       a.match(caution,/Rain off/i,stage)
+      a.ok($('differenceHelp').hidden,stage)
+      a.ok($('discardCheck').hidden,stage)
       a.ok($('pauseCompare').hidden,stage)
       for(const id of ['pauseWindow','pauseNext','pauseOffer','pauseWhen','pauseTiming'])
         a.doesNotMatch($(id).textContent,/\d\d:\d\d|Forecast received in time|after the pause/i,stage+' '+id)
