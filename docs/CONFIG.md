@@ -188,6 +188,12 @@ The example below shows the initial five-minute maximum. Lower it before the one
 
 **Enable Zone** gates new manual starts. Switching it off does not end a run or suspend a program. With manual permission, Garden still accepts Stop for a recognized manual run while the zone is disabled. Some clients hide disabled controls.
 
+### If Homebridge restarts during watering
+
+A restart leaves the timer in charge. Check the water directly if the tile looks wrong. If you need to stop the flow, use **Off** and confirm the result. Use the local shutoff if needed. Never repeat an uncertain Start.
+
+If the first reading on a restored valve shows 60 seconds or less of manual watering, Garden can keep checking while a HomeKit client listens for activity. This requires manual access and the same Bluetooth connection. Garden reports Off only after the timer confirms idle. If the connection drops or the client subscribes late, open the valve details to request a fresh reading.
+
 ### Restoring manual access
 
 If the bridge has seen you remove manual access, turning it back on in settings leaves **Enable Zone** off in Home. This also applies after turning Bluetooth off on a previously controlled valve. Check the saved timer, limits and fresh idle status. If you intend to restore Start, turn on **Enable Zone** in Home as a separate step. This action starts no water. A new status-only link keeps its zone setting on the first grant.

@@ -486,8 +486,16 @@ function programWindow(previous, {at, seconds}) {
   return { at, seconds, earliest, latest }
 }
 
+function manualDelay(seconds) {
+  return seconds <= 10 ? Math.max(3100, seconds*1000+1300) : 7000
+}
+
 class Valve {
-  constructor(io, duration, onChange, clock = () => performance.now(), limit = 6000, maximumDuration = DEFAULT_LIMIT) {
+  #restored
+  #listening = false
+  #startup
+  constructor(io, duration, onChange, clock = () => performance.now(), limit = 6000, maximumDuration = DEFAULT_LIMIT, restored = false) {
+    this.#restored = restored
     this.io = io
     this.clock = clock
     this.limit = limit
@@ -647,7 +655,49 @@ class Valve {
     if (!now) throw new ValveError('unknown')
     return now
   }
-  monitor(value) {
+  // A restored accessory can find a manual run in progress. Its first
+  // reading cannot tell us who started it. Never claim local ownership.
+  activityListener(present) {
+    if (present === this.#listening) return
+    this.#listening = present
+    if (!this.#startup) return
+    if (present) this.#scheduleStartup()
+    else {
+      clearTimeout(this.watcher)
+      this.watcher = undefined
+      this.#startup = undefined
+    }
+  }
+  #stillHere(window) {
+    return this.#startup === window && this.#listening && !this.closed && !this.stopWaiting &&
+      this.io.ready === true && this.io.sampledWorker === true && this.io.child &&
+      this.io.child === window.worker.deref() && this.deadline === window.end &&
+      this.io.holdUntil === window.hold && this.clock() < window.until
+  }
+  #scheduleStartup() {
+    const window = this.#startup
+    const current = this.snapshot()
+    if (!window || !current || !this.#stillHere(window)) return
+    const delay = manualDelay(current.seconds)
+    if (this.clock()+delay >= window.until) return
+    const timer = setTimeout(() => {
+      if (this.watcher !== timer) return
+      this.watcher = undefined
+      if (this.pending || !this.#stillHere(window)) return
+      // Pin before sampling. A Start cannot adopt this observation, and a
+      // queued Stop retains the existing independent preflight.
+      this.run('read', signal => {
+        if (!this.#stillHere(window) || this.io.pinWorker(signal) !== true)
+          throw new LocalRefusal('busy')
+        return this.observe(signal)
+      }, {allowStart:false}).catch(()=>{})
+    }, delay)
+    this.watcher = timer
+    timer.unref()
+  }
+  monitor(value, initialRead = false) {
+    const startup = this.#startup
+    this.#startup = undefined
     clearTimeout(this.watcher)
     this.watcher = undefined
     const recovery = this.recovery
@@ -676,7 +726,21 @@ class Valve {
     // a disconnect. Never adopt a different run or extend the old bound.
     if (this.watchUntil === undefined && recovery && this.deadline === recovery.deadline &&
         this.clock() <= recovery.until) this.watchUntil = recovery.until
-    if (this.watchUntil === undefined) return
+    if (this.watchUntil === undefined) {
+      // One short countdown on the original worker only. Neither a late
+      // subscriber nor a second read can move the observation deadline.
+      // A duplicate tap can confirm the same run. It cannot start a new window.
+      const duplicate = startup && this.pending?.kind === 'start' && !this.pending.dispatched
+      if ((!duplicate && this.pending?.kind !== 'read') || this.stopWaiting || !this.io.homeSession ||
+          !this.io.sampledWorker || !this.io.child || typeof this.io.child !== 'object' ||
+          typeof this.io.pinWorker !== 'function') return
+      if (initialRead && this.latest.seconds <= 60 && Number.isFinite(this.io.holdUntil)) {
+        this.#startup = {worker:new WeakRef(this.io.child), end:this.deadline, hold:this.io.holdUntil,
+          until:Math.min(this.deadline+5500, this.io.holdUntil)}
+      } else this.#startup = startup
+      this.#scheduleStartup()
+      return
+    }
     if (this.clock() > this.watchUntil) {
       this.watchUntil = undefined
       this.latest = undefined
@@ -686,7 +750,7 @@ class Valve {
     // Issue refreshes only while our confirmed run is active. Never assume
     // expiration means a stopped valve. Do not write valve commands from a timer.
     // Avoid sampling in the same tick that the controller reaches zero.
-    const next = value.seconds <= 10 ? Math.max(3100, value.seconds*1000+1300) : 7000
+    const next = manualDelay(value.seconds)
     this.watcher = setTimeout(() => {
       this.watcher = undefined
       if (this.pending || this.stopWaiting || this.closed) return
@@ -718,6 +782,8 @@ class Valve {
     if (kind!=='read' && this.io.ready===true && this.io.pinWorker?.(controller.signal)===false) {
       return Promise.reject(new ValveError('busy'))
     }
+    const initialRead = this.#restored && kind==='read'
+    this.#restored = false
     this.pending = op
     const stop = new Promise((_, reject) => {
       controller.signal.addEventListener('abort', () => reject(new ValveError('unknown')), { once: true })
@@ -738,7 +804,7 @@ class Valve {
       const value=this.snapshot()
       if (!value || value.mode!==observed.mode) throw new ValveError('unknown')
       this.onChange(value)
-      this.monitor(value)
+      this.monitor(value,initialRead)
       if (value.mode === 'idle') this.clearManual()
       if (op.kind === 'read' && value.mode === 'idle') op.releaseProgram = this.programVeto
       return value

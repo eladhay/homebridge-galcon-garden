@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- After a restart, a previously configured valve can [report the end of a short manual run](docs/CONFIG.md#if-homebridge-restarts-during-watering) to a subscribed HomeKit client. Garden checks the same Bluetooth connection and waits for the timer to confirm idle.
+
 - The stored program comparison now credits Open-Meteo beside the forecast result. Before sharing an area, review [what the provider receives and may log](docs/WEATHER.md#what-leaves-your-device).
 
 - When setup cannot verify idle, [check Rain off in Galcon BT](docs/INSTALL.md#when-setup-cannot-confirm-idle) before retrying. A later zero reading now explains how to resume rain advice if a warning still applies.

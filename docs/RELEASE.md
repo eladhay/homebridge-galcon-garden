@@ -23,6 +23,8 @@ In an offline replay, a missing catalog result stopped the page before the clien
 
 ### Manual access after a restart
 
+The [short countdown check](CONFIG.md#if-homebridge-restarts-during-watering) uses simulated timer responses. Tests cover a listener arriving before or just after the first manual reading, a duplicate Start, an overlapping Stop and loss of the original connection. A missing final reading cannot establish that water stopped. A test client receiving a HomeKit event cannot establish what Apple Home displayed.
+
 An isolated host test with simulated Bluetooth reproduced an old form restoring manual permission after the bridge had seen it revoked. The updated plugin kept **Enable Zone** off on reload, refused Start and still accepted Stop for a simulated manual run with permission. This did not prevent the host from saving the stale form. If the bridge never saw revocation, it could not distinguish the old form from an ordinary restart. See [cache limitations](../SECURITY.md#old-settings-windows). A paired hardware check remains open.
 
 ### Rain off comparison

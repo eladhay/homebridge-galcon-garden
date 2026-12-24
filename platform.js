@@ -121,7 +121,7 @@ function diagnostics(log,valve) {
   return {status,due,warn,failedStartup,unknown,missedStop}
 }
 
-function bind(api, accessory, io, preferences, clock, log, persist) {
+function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   const { duration, maximumDuration } = preferences
   const { Characteristic: C, Service, HAPStatus: H, HapStatusError } = api.hap
   const service = accessory.getService(Service.Valve) || accessory.addService(Service.Valve, accessory.displayName)
@@ -220,7 +220,7 @@ function bind(api, accessory, io, preferences, clock, log, persist) {
       }
     }
   }
-  const valve = new Valve(io, duration, changed, clock, io.limit, maximumDuration)
+  const valve = new Valve(io, duration, changed, clock, io.limit, maximumDuration, restored)
   const messages=diagnostics(log,valve)
   const current=()=>valve.snapshot() || valve.displayIdle()
   // A Stop can complete while a failed opening is waiting to retry. Do
@@ -464,6 +464,7 @@ function bind(api, accessory, io, preferences, clock, log, persist) {
     const unsubscribe=()=>{
       cancelIdle(key)
       listening.delete(key)
+      if (!listening.size) valve.activityListener(false)
       expiredActivity.delete(key)
       pendingActivity.delete(key)
       // The last hub may leave while the Stop writer is still away.
@@ -473,6 +474,7 @@ function bind(api, accessory, io, preferences, clock, log, persist) {
     }
     const subscribe=()=>{
       listening.add(key)
+      valve.activityListener(true)
       const evidence=published
       if (!evidence || !readReply) return
       const prior=offered.get(key)
@@ -1132,7 +1134,7 @@ function register(api, connect, clock) {
             cachedService.getCharacteristic(C.RemainingDuration).props.maxValue!==MAX_MANUAL_SECONDS
           const accessChanged=typeof io.binding?.control==='boolean' &&
             rememberAccess(accessory,io.binding.control,!!prior)
-          this.valve = bind(api,accessory,io,preferences,clock,log,!!prior && (limitsChanged || accessChanged))
+          this.valve = bind(api,accessory,io,preferences,clock,log,!!prior && (limitsChanged || accessChanged),!!prior)
           if (!prior) api.registerPlatformAccessories(ID, ALIAS, [accessory])
         } catch {
           this.valve?.close()
