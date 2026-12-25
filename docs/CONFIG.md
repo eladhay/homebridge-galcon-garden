@@ -16,6 +16,8 @@ Open `demo/Galcon-Plugin-Config.html` from the extracted source. Choose **Try fi
 2. A new configuration shows **Plan a draft or link a timer**. For an existing link, check **Saved timer ending** against your private record. A suffix alone cannot verify identity.
 3. **Apply to Homebridge** stages an edit. Review it in the host, choose **Save**, follow any restart prompt and reopen the editor to confirm. If settings changed elsewhere, cancel and reopen before editing.
 
+On a new server, Homebridge may ask you to save a child bridge after you save a draft. If that second Save fails, [check the saved draft and child separately](INSTALL.md#if-saving-the-child-bridge-fails).
+
 If the page is [blank or missing](INSTALL.md#if-plugin-config-is-missing-or-blank), keep existing settings and pairing. A basic form or embedded view may omit file controls, live checks or external links. The source demo cannot connect to a real timer.
 
 ## Link a timer for status

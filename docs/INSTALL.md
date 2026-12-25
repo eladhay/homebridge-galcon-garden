@@ -37,11 +37,22 @@ printf '%s\n' "$GARDEN_PLUGINS" &&
 cd "$GARDEN_PLUGINS/homebridge-galcon-garden"
 ~~~
 
-1. Give both test launchers the printed `node_modules` directory as their plugin path (`-P`) and the same private test storage directory (`-U`). The UI scans **inside** the plugin path.
-2. Enable `--strict-plugin-resolution` on Homebridge and set `UIX_STRICT_PLUGIN_RESOLUTION=1` for standalone UI X. Start both test processes using their normal launchers.
-3. Open **Plugins → Galcon Garden → Plugin Actions → Plugin Config**. A new installation should show **Plan a draft or link a timer**. Follow the [editor instructions](CONFIG.md#link-in-plugin-config) for a new link, or use [guided setup](#guided-setup) below.
+1. Use the normal Homebridge service for the test profile. The tested layout puts `homebridge`, `homebridge-config-ui-x` and `homebridge-galcon-garden` side by side in one `node_modules` directory. With the test service stopped, move the newly installed `homebridge-galcon-garden` folder there from the printed staging directory. Stop if a copy already exists. For later terminal checks, use the plugin folder in its new location.
+2. Point the test service at that shared `node_modules` directory with `-P` and at the test profile with `-U`. We used `hb-service run` with `--strict-plugin-resolution` in an isolated Linux environment. Let the service start both Homebridge and its dashboard. Avoid running a second dashboard on the same profile.
+3. On a new dashboard choose **Get Started** and create the local administrator account. Open **Plugins → Galcon Garden → Plugin Actions → Plugin Config**. Look for **Plan a draft or link a timer**. To [save a draft](CONFIG.md#store-or-remove-a-draft) before linking hardware, choose **Store this draft with the plugin** → **Apply draft only** → **Save**. Leave the zone and manual control off.
+4. Homebridge may offer a separate child bridge after saving the draft. On a new, unpaired profile, accept the offer if you want Garden in its own process. Follow the restart prompt and check that the draft reopens and there is only one Garden bridge. Then [link the timer for status](CONFIG.md#link-in-plugin-config) or use [guided setup](#guided-setup).
 
 For a source-only test without the dashboard, use [configuration file setup](#homebridge-configuration-file). Avoid installing a second copy into a managed host.
+
+### If saving the child bridge fails
+
+Homebridge saves the draft and the child bridge in two separate steps. If the second **Save** fails, check what Homebridge kept before doing anything else. Use the steps below only if you started the dashboard separately on a new, unpaired test profile with a saved draft, no linked timer and no Garden child. If Homebridge already manages the dashboard or you have an existing link, pairing or child, preserve the current setup and use [troubleshooting](#troubleshooting-and-rollback). Do not start a second service.
+
+1. Stop the standalone dashboard and any separate Homebridge process using this test profile. Back up the profile. Start the normal Homebridge service with the same storage directory and plugins. Sign in with the same account. If the setup wizard returns, stop and check the storage path.
+2. Check that the draft is still there and that a child is still missing. Close Plugin Config without saving. On the Garden plugin card, choose **Set Up Child Bridge**. Turn on **Use Child Bridge** and choose **Save** once.
+3. Restart as prompted. Check that one Garden child starts and the original draft reopens. If either check fails, stop and review the profile. Leave pairing and valve controls alone.
+
+We reproduced HTTP 500 on the original child Save in an offline standalone dashboard using Homebridge UI X 5.31.0. The dashboard reported no Homebridge version. The same profile under the Homebridge service reported 2.6.0 and saved the child. Two restarts preserved its identity. This test used no Bluetooth adapter, pairing or timer.
 
 ## Check local access
 
