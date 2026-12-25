@@ -1,10 +1,12 @@
 """Offline checks for every source path and the actual standard package."""
 import gzip
+import hashlib
 import io
 import json
 import os
 from pathlib import Path
 import re
+import runpy
 import sys
 import subprocess
 import tarfile
@@ -37,6 +39,56 @@ def package(entries):
 
 
 class DistributionPrivacy(unittest.TestCase):
+    def test_linux_upgrade_package(self):
+        # The selected version changes with the build. The verified old
+        # package must remain distinct so the exercise really is an upgrade.
+        select = runpy.run_path(str(audit.ROOT / 'test/linux-linked.py'))['candidate']
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            stage = root / 'stage'
+            stage.mkdir()
+            name = 'homebridge-galcon-garden'
+            (root / 'README.md').write_bytes(b'Example')
+
+            def fixture(version, private=True):
+                contents = json.dumps(dict(name=name, version=version, private=private,
+                                           files=['README.md'])).encode()
+                (root / 'package.json').write_bytes(contents)
+                archive = stage / f'{name}-{version}.tgz'
+                archive.write_bytes(package([('package.json', contents), ('README.md', b'Example')]))
+                return archive
+
+            for version in ('1.2.3-preview.17', '1.2.3'):
+                archive = fixture(version)
+                chosen, data, files = select(stage, root)
+                self.assertEqual(chosen, version)
+                self.assertEqual(data, archive.read_bytes())
+                self.assertEqual(files, {k: hashlib.sha256((root / k).read_bytes()).hexdigest()
+                                         for k in ('package.json', 'README.md')})
+                archive.unlink()
+
+            old = fixture('0.3.0-preview.4')
+            with self.assertRaises(ValueError):
+                select(stage, root)
+            current = fixture('1.2.3')
+            with self.assertRaises(ValueError):
+                select(stage, root)
+            old.unlink()
+            current.rename(old)
+            with self.assertRaises(ValueError):
+                select(stage, root)
+            old.rename(current)
+            (root / 'README.md').write_bytes(b'New content')
+            with self.assertRaises(audit.Finding):
+                select(stage, root)
+            (root / 'README.md').write_bytes(b'Example')
+            fixture('1.2.3', private=False)
+            with self.assertRaises(audit.Finding):
+                select(stage, root)
+            current.unlink()
+            with self.assertRaises(ValueError):
+                select(stage, root)
+
     def test_source_tree(self):
         count = audit.check_tree()
         print(f'Checked {count} source files.')

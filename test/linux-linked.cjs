@@ -13,7 +13,8 @@ const exp=require('./expected.json')
 process.umask(0o077)
 const id='homebridge-galcon-garden',root=process.cwd(),site=path.join(root,'instance')
 const hw='host/node_modules/homebridge',plugin=site+'/node_modules/'+id,store=root+'/storage'
-const prev='0.3.0-preview.4',next='0.3.0-preview.5'
+const prev='0.3.0-preview.4'
+const [next]=Object.keys(exp)
 // Repeat the full upgrade and rollback with the same pairing and cached zone.
 const launches=[prev,next,prev,next,prev]
 const port=53458
@@ -51,6 +52,8 @@ async function main(){
   a.match(read('/proc/self/status','utf8'),/^CapEff:\s*0+$/m)
   a.equal(parse(hw+'/package.json').version,'2.5.1')
   a.deepEqual(Object.keys(exp),[next])
+  a.match(next,/^\d+\.\d+\.\d+(?:-preview\.\d+)?$/)
+  a.notEqual(next,prev)
   const previous=filesIn(root+'/prior')
   const baseline=['index.js','package.json','platform.js','transport.js','transport.py','valve.js']
   a.deepEqual(Object.keys(previous).sort(),baseline)
@@ -102,6 +105,7 @@ async function main(){
     a.equal(sha(read(tgz)),exp[version].sha)
     npm('install','--prefix',site,'--no-package-lock','--no-save',tgz)
     a.deepEqual(filesIn(plugin),exp[version].files)
+    a.equal(parse(plugin+'/package.json').name,id)
     a.equal(parse(plugin+'/package.json').version,version)
     a.equal(parse(plugin+'/package.json').private,true)
     a.equal(read(store+'/config.json','utf8'),settings)

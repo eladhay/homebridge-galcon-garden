@@ -10,10 +10,13 @@ import sys
 import tarfile
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import distribution_privacy as audit
+
 
 BASELINE_HASH = 'dd3fa29033b4ceec7818fdcfa603c1430cea1ad185c7bf74588662267a2694a3'
 NAME = 'homebridge-galcon-garden'
-VERSION = '0.3.0-preview.5'
+PREVIOUS = '0.3.0-preview.4'
 IMAGE = 'node@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f'
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -39,7 +42,7 @@ def previous():
     assert set(hashes) == set(files)
     contents = {name: checked(name + '.txt', hashes[name]) for name in files}
     old = json.loads(contents['package.json'])
-    assert old['version'] == '0.3.0-preview.4' and old['name'] == NAME and old['private'] is True
+    assert old['version'] == PREVIOUS and old['name'] == NAME and old['private'] is True
     assert old['files'] == runtime
     return contents
 
@@ -65,6 +68,23 @@ def runtime(modules, name, version):
             yield f.relative_to(modules.parent).as_posix(), f.read_bytes()
 
 
+def candidate(stage, root=ROOT):
+    """Bind the upgrade target to the exact package produced by this build."""
+    archives = list(stage.glob('*.tgz'))
+    if len(archives) != 1 or archives[0].is_symlink() or not archives[0].is_file():
+        raise ValueError('Expected one regular npm archive')
+    path = archives[0]
+    data = path.read_bytes()
+    count, meta = audit.verified_archive(data, root)
+    version = meta['version']
+    if version == PREVIOUS or path.name != f'{NAME}-{version}.tgz':
+        raise ValueError('Expected a distinct upgrade package matching its manifest')
+    with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as package:
+        files = {item.name[8:]: sha(package.extractfile(item).read()) for item in package}
+    assert len(files) == count and set(files) == {'package.json', *meta['files']}
+    return version, data, files
+
+
 def build(stage):
     subprocess.run(['node', '--check', 'test/linux-linked.cjs'], check=True, timeout=15)
     subprocess.run(['npm', 'pack', '--silent', '--offline', '--ignore-scripts',
@@ -82,20 +102,10 @@ def build(stage):
 
         for file, data in previous().items():
             add('prior/' + file, data)
-        data = (stage / f'{NAME}-{VERSION}.tgz').read_bytes()
-        with tarfile.open(fileobj=io.BytesIO(data), mode='r:gz') as package:
-            files = {}
-            for item in package:
-                assert item.isfile() and item.name.startswith('package/')
-                path = item.name[8:]
-                assert path not in files and not path.startswith('/') and '..' not in Path(path).parts
-                files[path] = sha(package.extractfile(item).read())
-            meta = json.loads(package.extractfile('package/package.json').read())
-        assert meta['name'] == NAME and meta['version'] == VERSION and meta['private'] is True
-        assert set(files) == {'package.json', *meta['files']}
-        expected = {VERSION: dict(sha=sha(data), files=files)}
-        print('Testing', VERSION, len(files), 'files', sha(data), flush=True)
-        add(VERSION + '.tgz', data)
+        version, data, files = candidate(stage)
+        expected = {version: dict(sha=sha(data), files=files)}
+        print('Testing', version, len(files), 'files', sha(data), flush=True)
+        add(version + '.tgz', data)
         add('expected.json', json.dumps(expected).encode())
         host = Path(os.environ['HOMEBRIDGE_ROOT'])
         assert host.name == 'homebridge'
