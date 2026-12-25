@@ -3119,7 +3119,7 @@ function weekly(snapshot){
   // Reading never edits a draft. Compare against both tabs so changing
   // tabs cannot hide a mismatch. A reviewed copy may refresh this one
   // comparison, leaving independent pasted and focused warnings intact.
-  function observeStored(record,started,canReviewRain){
+  function observeStored(record,started,canReviewRain,{weatherOnly=false}={}){
     observedProgram=undefined
     const zone=$('planZone').value,now=Date.now()
     const weekly=record.pattern==='weekly'
@@ -3145,6 +3145,9 @@ function weekly(snapshot){
       return example(true)
     }
     let firstRain=compare()
+    // A forecast may record a difference but cannot create a reference
+    // for copying a program into the draft.
+    if(weatherOnly)return !rainAlert&&planKey(draft)===planKey(currentDraft({forSave:true}))
     observedProgram={started,zone,encoded,now,tick:performance.now()}
     // A display remains useful even when a partial draft cannot be replaced.
     let original
@@ -3932,9 +3935,24 @@ function weekly(snapshot){
     box.ontoggle=()=>{if(box.open&&box===$('rainBreakdown'))example(true)}
     $('rainStart').onchange=()=>example(true)
   }
-  function enableWeather(available){
+  function enableWeather(available,timer){
     if(area||!fullEditor||typeof areaTools!=='function')return
-    area=areaTools({
+    // Keep timer records in the planner. The area check learns only
+    // whether this particular request can proceed.
+    const linked=timer&&{
+      manual:timer.manual,capture:timer.capture,
+      async match(current){
+        const started=Date.now()
+        const record=await timer.read(current)
+        if(record?.state!=='program')return false
+        try{
+          if(current()&&!rainAlert)return observeStored(record,started,null,{weatherOnly:true})
+        }catch{}
+        interruptedStored()
+        return false
+      }
+    }
+    area=areaTools({linked,
       ready:()=>available()&&!reading&&!files.pending()&&forecastSource!==settingsHold&&
         (!forecastSource?.loading||forecastSource.online)&&$('rainOpt').checked&&
         $('planScenario').value==='good'&&$('programDifference').hidden,

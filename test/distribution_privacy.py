@@ -74,6 +74,7 @@ REVIEWED_IMAGES = {
     'demo/scene.svg': '755b93750aa540ee616f2d5660e902053151a6ed0db3db246bec0ca49367a651',
     'docs/images/cyclic-draft.png': '6baddd2fbcf315346c04e4072ce79c000ed279336ec87a1d51458ed863f626d1',
     'docs/images/link-timer.png': '5acde59f4f3f7521c77e4f71dba917a683c1004f8461ef20057d6c9dd88a80f8',
+    'docs/images/linked-weather.png': '3af987ec029b5b2cf607dbbdc63d7d3d5647567e7130b3a509845a96832c0822',
     'docs/images/manual-control.png': '9dd7cbd49b0c8fbd50dc3c9e1ca25ee7ed18ffdf737390d34f4a4172ed00c268',
     'docs/images/pause-coverage.png': 'f083f4e968dcd8b1fb70502b6f0d6cb646a465016440faa1b7528989142012d5',
     'docs/images/pause-until.png': 'e7c3ba6fd42cae642068b047e8181ac5b361562e47729a95838c0a009dfd1f54',

@@ -75,8 +75,22 @@ This is optional. [Review what the service receives](#what-leaves-your-device) b
 
 1. In the installed full editor, select **Ready and idle → Rain advice → Check weather here**. Check the time zone and the next start.
 2. Enter decimal latitude and longitude for a nearby area. Confirm the rounded **Area to share**. Leave the timing box clear to check now, or select **Check before the next start** and choose a lead time.
-3. If you agree, select **Share this rounded area once with Open-Meteo**. Choose **Check now** or **Schedule one check** within one minute.
-4. For a delayed request, keep the panel open and the computer awake. Closing the panel, changing the draft or missing the scheduled minute cancels the pending check. Cancel cannot recall a sent request. A scheduled check never rolls forward to another start.
+3. If you agree, select **Share this rounded area once with Open-Meteo**. Choose one of the actions below within one minute.
+
+| What you want | Check now | Check later |
+| --- | --- | --- |
+| Use just the draft, without Bluetooth | **Check now** | **Schedule one check** |
+| Compare with a linked timer before sharing the area | **Check timer, then weather** | **Schedule with timer check** with Status only |
+
+The first row is marked **Draft only** when both options are available. The second requires a saved, enabled link and a supported [stored program](PROGRAM.md#what-the-reader-recognizes). If the second choice is missing, stop here if you want a timer comparison.
+
+![Example of the two forecast choices with manual access enabled](images/linked-weather.png)
+
+**For a timer check**, close Galcon BT and allow up to 55 seconds. Check only when the valve is idle. A Bluetooth read can briefly delay Stop. With manual watering enabled, the editor offers only an immediate timer check. The example above uses a fictional location and program.
+
+The reader checks the stored pattern against the draft at read time. A possible pause, mismatch or failed read stops the forecast request. Garden does not switch to a draft forecast automatically. To investigate a mismatch, [read the stored program](CONFIG.md#read-the-stored-program) and compare the fields. A match cannot confirm the next physical start or detect changes made after the read.
+
+**For a delayed check**, keep the panel visible and the computer awake. A scheduled timer check uses Bluetooth at the selected time. Closing the panel, changing the draft or missing the scheduled minute cancels the pending check. A read already in progress can finish, and cancelling cannot recall an area already shared. No check rolls forward to another start.
 
 Read the result without saving. With a supported idle timer you can also [compare the forecast with a stored pattern](CONFIG.md#compare-a-forecast-with-the-stored-program). That comparison makes no additional forecast request.
 

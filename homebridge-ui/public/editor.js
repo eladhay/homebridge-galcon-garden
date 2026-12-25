@@ -1337,9 +1337,41 @@
     // check. It never receives an area through its settings or request API.
     if(!settingsOnly&&!practice&&typeof host.request==='function'&&panel?.enableWeather){
       const programs=$('programs')
-      panel.enableWeather(()=>mounted()&&typeof host.request==='function'&&hasSaveGuard()&&!sent&&!reading&&!fields.disabled&&
-        !$('planner').inert&&programs?.open&&programs===$('programs'))
+      // This optional read can never supply a copy or an
+      // authorization to water. A delayed read needs Status only access.
+      let checkingWeather=false
+      const canCompare=()=>rainReady()&&storedReady()&&!document.hidden&&
+        !programs.hidden&&!programs.inert&&programs.open&&!programs.closest?.('[hidden],[inert]')&&
+        !panel.hasRainHold()
+      const timer=offerIndicator&&typeof panel.hasRainHold==='function'?{
+        manual:viewOnly,
+        capture(){
+          if(!canCompare()||reading)return
+          // Consent itself bubbles through the planner and advances revision.
+          // Bind the actual fields here. checkTimer also pins the revision
+          // during the Bluetooth request and checks saved settings twice.
+          const token=()=>JSON.stringify([rainVisit,$('name').value,accessKey(),draftAction.value])
+          const before=token()
+          return ()=>canCompare()&&token()===before
+        },
+        async read(current){
+          if(reading||!canCompare()||!current())return
+          clearStored()
+          panel.retireTimerReview()
+          checkingWeather=true
+          try{
+            return await checkTimer(current,viewOnly?'view-program':'program-status')
+          }finally{checkingWeather=false}
+        }
+      }:undefined
+      panel.enableWeather(()=>mounted()&&typeof host.request==='function'&&hasSaveGuard()&&!sent&&
+        (!reading||checkingWeather)&&!fields.disabled&&!$('planner').inert&&programs?.open&&programs===$('programs'),timer)
       programs?.addEventListener?.('toggle',()=>{if(!programs.open)panel.cancelWeather()})
+      if(timer&&programs&&typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))panel.cancelWeather()
+        }).observe(programs,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+      }
     }
     $('apply').onclick=async()=>{
       if(!current()||sent||reading||reopenRequired||$('apply').disabled)return

@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- Plugin Config can [check a linked timer before a forecast](docs/WEATHER.md#in-homebridge-ui-x). A mismatch or an uncertain reading stops that request. Draft forecasts remain a separate choice.
+
 - After a restart, a previously configured valve can [report the end of a short manual run](docs/CONFIG.md#if-homebridge-restarts-during-watering) to a subscribed HomeKit client. Garden checks the same Bluetooth connection and waits for the timer to confirm idle.
 
 - The stored program comparison now credits Open-Meteo beside the forecast result. Before sharing an area, review [what the provider receives and may log](docs/WEATHER.md#what-leaves-your-device).

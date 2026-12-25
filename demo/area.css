@@ -18,5 +18,8 @@
 #areaPanel button{min-height:44px;border-radius:9px;padding:8px 14px;margin-top:12px;font-size:14px}
 #areaCheck{background:var(--g);color:white}
 #areaCheck:disabled{background:#e2ebe8;color:#496258;cursor:default}
+#areaPanel .areaActions{display:flex;flex-wrap:wrap;gap:0 8px}
+#areaLinked{color:var(--g);background:white;border:1px solid var(--g)}
+#areaLinked:disabled{background:white;border-color:#bdd5cb;color:#496258;cursor:default}
 #areaCancel{color:var(--g);background:white;border:1px solid #bdd5cb;margin-left:6px}
 #areaPanel [hidden]{display:none}

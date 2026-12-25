@@ -17,7 +17,7 @@ const Plan=require('../demo/planner')
 const origin='https://garden.invalid'
 const provider='https://api.open-meteo.com'
 const immediateForecasts=['wet','denied','distant','timeout','cancel']
-const forecasts=[...immediateForecasts,'scheduled']
+const forecasts=[...immediateForecasts,'scheduled','linked']
 const version='5.30.2'
 
 function settings(){
@@ -118,6 +118,7 @@ function channel(name,state){
         if(packet[1]?.path==='/view-program'){
           const body={...state.weeklyBinding,confirm:'view-program'}
           assert.deepEqual(packet,['request',{action:'request',path:'/view-program',body,requestId}])
+          state.views=(state.views||0)+1
           const data=await state.reader.viewProgram(body)
           assert.equal(data.state,'program')
           send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
@@ -381,6 +382,9 @@ async function checkArea({page,field,save,state,configPath}){
   const cancel=field('areaCancel'),later=field('areaLater'),lead=field('areaLead')
   if(!await field('areaPanel').evaluate(panel=>panel.open))await field('areaPanel > summary').click()
   assert.ok(!await later.isChecked()&&!await consent.isChecked()&&await check.isDisabled())
+  assert.match(await field('areaPrivacy').innerText(),/receives.*IP address.*90 days/)
+  assert.equal(await consent.getAttribute('aria-describedby'),'areaPrivacy areaStatus')
+  console.log('Checked disclosure before forecast consent.')
   await lat.fill('91')
   await lon.fill('-13.4789')
   assert.ok(await consent.isDisabled()&&await check.isDisabled())
@@ -924,6 +928,48 @@ async function linkedVisits({field,open,close,save,store,state}){
   await field('enable3').check()
   await field('time4').fill('06:37')
   await field('rainOpt').check()
+  // Use the installed reader with synthetic radio data. The area, clocks
+  // and responses are fixtures. The existing route inspects the URL,
+  // origin, credentials and actual browser sandbox before fulfilling it.
+  await field('areaPanel > summary').click()
+  await field('areaLater').check()
+  assert.ok(await field('areaLinked').isHidden())
+  await field('areaLater').uncheck()
+  await field('areaLat').fill('52.543')
+  await field('areaLon').fill('-13.478')
+  await field('areaConsent').check()
+  assert.equal(await field('areaLinked').textContent(),'Check timer, then weather')
+  assert.match(await field('areaCheck').textContent(),/Draft only/)
+  assert.ok(await field('areaLinked').isEnabled())
+  if(process.argv.includes('--capture-linked-weather')){
+    await field('areaPanel').screenshot({path:'docs/images/linked-weather.png',animations:'disabled'})
+  }
+  const priorLookup=state.lookups
+  assert.equal(priorLookup,6)
+  assert.deepEqual(state.probes,[])
+  let checked=false
+  state.forecast={midnight:Date.UTC(2027,0,1)/1000,kind:'linked',
+    checked(){assert.deepEqual(state.probes,['program-status']);checked=true},release:Promise.resolve()}
+  const routeCount=state.views||0
+  await field('areaLinked').click()
+  await field('areaStatus').filter({hasText:/Checking the linked timer/}).waitFor()
+  assert.equal(state.lookups,priorLookup)
+  assert.ok(await field('gg-read-program').isDisabled())
+  await field('forecastMessage').filter({hasText:/One-time forecast · Open-Meteo/}).waitFor()
+  assert.ok(checked)
+  assert.equal(state.views,routeCount+1)
+  assert.equal(state.lookups,priorLookup+1)
+  assert.deepEqual(state.probes,['program-status'])
+  assert.equal(await field('areaLat').inputValue(),'')
+  assert.equal(await field('areaLon').inputValue(),'')
+  assert.ok(!await field('areaConsent').isChecked())
+  assert.ok(await field('gg-stored-card').isHidden())
+  assert.ok(await save.isDisabled()&&await apply.isDisabled()&&await control.isChecked())
+  assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
+  assert.equal(await field('areaPanel iframe').count(),0)
+  console.log('Linked check completed after one installed view read. One intercepted request. Manual access and configuration unchanged.')
+  state.probes=[]
+  await field('areaPanel > summary').click()
   const time=Array.from({length:48},(_,i)=>Date.UTC(2027,0,1,i)/1000)
   const sample={version:1,received,time,rain:time.map((_,i)=>i===8?2.6:0),
     showers:time.map(()=>0),precipitation_probability:time.map(()=>75)}
@@ -940,6 +986,18 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.match(await field('gg-stored-rain-result').innerText(),/Threshold met.*2.6 mm/)
   // Friday 06:37 for 24 minutes. Only the forecast for Friday was checked.
   // The following Monday is outside the forecast and outside the preview.
+  const supportLinks=await field('gg-project').locator('a').evaluateAll(nodes=>nodes.map(a=>[a.textContent.trim(),a.href,
+    a.target,a.rel,a.referrerPolicy,a.getBoundingClientRect().width>0&&a.getBoundingClientRect().height>0]))
+  assert.deepEqual(supportLinks,[
+    ['Author · Elad Hayun (eladhay)','https://github.com/eladhay'],
+    ['GitHub Sponsors','https://github.com/sponsors/eladhay'],['PayPal','https://paypal.me/eladhay'],['Ko-fi','https://ko-fi.com/eladhay']
+  ].map(entry=>[...entry,'_blank','noopener noreferrer','no-referrer',true]))
+  const attribution=field('gg-stored-credit')
+  assert.ok(await attribution.isVisible())
+  assert.match(await attribution.innerText(),/Garden calculates the advice/)
+  assert.deepEqual(await attribution.locator('a').evaluateAll(links=>links.map(el=>[el.href,el.target,el.rel,el.referrerPolicy,el.getBoundingClientRect().width>0])),
+       ['https://open-meteo.com/','https://creativecommons.org/licenses/by/4.0/'].map(url=>[url,'_blank','noopener noreferrer','no-referrer',true]))
+  console.log('Checked saved program, provider, attribution, author and three support links.')
   const conditional=await field('gg-stored-rain-result').innerText()
   assert.match(conditional,/2027-01-01 07:02[\s\S]*2027-01-04 06:37/)
   assert.match(conditional,/preview only · separate example/i)
@@ -970,6 +1028,10 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
   await field('day1').click()
   assert.ok(await field('gg-stored-rain').isHidden())
+  assert.ok(await attribution.isHidden())
+  assert.equal(await attribution.locator('a').count(),0)
+  assert.equal(await attribution.textContent(),'')
+  console.log('Checked attribution removed with stale forecast.')
   assert.ok(await field('programDifference').isVisible())
   assert.equal(state.lookups,lookups)
   for(const part of ['gg-learn','gg-change'])assert.equal(await field(part).count(),0)
@@ -1330,7 +1392,7 @@ module.exports=async function dashboard(options){
   let linked
   const browser=await load('playwright-core').chromium.launch({
     ...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'}),
-    headless:true,chromiumSandbox:true,timeout:30000,
+    headless:true,chromiumSandbox:true,timeout:30000,ignoreDefaultArgs:['--disable-breakpad'],
     args:['--disable-background-networking','--disable-component-update','--host-resolver-rules=MAP * ~NOTFOUND'],
     env:{HOME:tmp,TMPDIR:tmp,TZ:'UTC',LANG:'en_US.UTF-8',PATH:process.env.PATH}
   })

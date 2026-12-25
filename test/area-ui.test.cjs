@@ -726,7 +726,8 @@ test('an invalid or expired lead cannot silently turn into a different check',as
   $('areaLater').checked=false
   $('areaLater').onchange()
   a.ok($('areaLeadField').hidden&&$('areaLead').disabled&&!$('areaConsent').checked)
-  a.equal($('areaCheck').textContent,'Check now')
+  a.equal($('areaCheck').textContent,'Check now · Draft only')
+  a.equal($('areaLinked').textContent,'Check timer, then weather')
   a.equal($('areaPanel').children.length+ui.sent.length,0)
 })
 
@@ -1850,5 +1851,221 @@ test('only a current full program check releases a nonzero Rain off warning',asy
     a.doesNotMatch($('occurrences').innerHTML,/Threshold met/,scenario)
     a.equal(state.writes,0)
     a.equal(ui.panel.encode(),draft)
+  }
+})
+
+// One optional program read at forecast time. None of these tests talks to
+// Bluetooth or Open-Meteo. Load the frame by hand to cover late dispatch.
+test('linked forecast checks the complete program once and sends only the rounded area and clocks',async()=>{
+  for(const cyclic of [false,true])for(const manual of [false,true]){
+    const ui=await editor({blocks:[{...saved,enableControl:manual}]})
+    const {$,state,field,panel}=ui,gate=deferred()
+    if(cyclic)$('cyclicMode').onclick()
+    const before=panel.encode()
+    state.answer=()=>gate.promise
+    ui.approve()
+    a.equal($('areaLinked').hidden,false)
+    a.equal($('areaLinked').disabled,false)
+    $('areaLinked').onclick(trusted)
+    await settle()
+    a.deepEqual(state.calls,[[manual?'/view-program':'/program-status',
+      {address:saved.address.toUpperCase(),addressType:saved.addressType,confirm:manual?'view-program':'program-status'}]])
+    a.equal($('areaPanel').children.length,0)
+    a.equal(field('read-program').disabled,true)
+    a.match($('areaStatus').textContent,/Checking the linked timer/)
+    gate.resolve(cyclic?storedCycle:storedWeek)
+    await settle()
+    const {send}=ui.wired()
+    send();send()
+    a.equal(ui.sent.length,1)
+    a.deepEqual(Object.keys(ui.sent[0].args).sort(),['coords','mono','wall'])
+    a.deepEqual(ui.sent[0].args.coords,[52.5,-13.5])
+    ui.sent[0].port.onmessage({data:hourly()})
+    a.match($('areaStatus').textContent,/Forecast ready/)
+    a.equal(panel.encode(),before)
+    a.equal(state.calls.length,1)
+    a.equal(state.writes,0)
+    a.equal(field('stored-card').hidden,true)
+    a.equal(field('read-program').disabled,false)
+  }
+})
+test('scheduled linked forecast waits until its chosen time and requires the original visible editor',async()=>{
+  for(const why of ['match','cancel','host','replaced','hidden','late']){
+    const pageEvents={},ui=await editor({pageEvents})
+    const {$,state,document,host}=ui
+    $('cyclicMode').onclick()
+    state.answer=()=>storedCycle
+    ui.delay()
+    ui.approve()
+    a.equal($('areaLinked').textContent,'Schedule with timer check')
+    $('areaLinked').onclick(trusted)
+    await ui.advance(due-1)
+    a.deepEqual(state.calls,[])
+    a.equal($('areaPanel').children.length,0)
+    if(why==='cancel')$('areaCancel').onclick()
+    if(why==='host')state.blocks[0].name='Other'
+    if(why==='replaced')host.request=()=>storedCycle
+    if(why==='hidden'){document.hidden=true;pageEvents.visibilitychange();document.hidden=false}
+    await ui.advance(why==='late'?60001:1)
+    if(why==='match'){
+      a.equal(state.calls.length,1)
+      ui.wired().send()
+      a.equal(ui.sent.length,1)
+    }else{
+      a.deepEqual(state.calls,[],why)
+      a.equal($('areaPanel').children.length,0,why)
+      a.equal(ui.sent.length,0)
+    }
+    a.equal(state.writes,0)
+  }
+})
+test('linked forecast refuses every program difference, uncertain reading or pause without fallback',async()=>{
+  const weekly=line=>({...storedWeek,line})
+  for(const cyclic of [false,true]){
+    const bad=cyclic?[storedWeek,{...storedCycle,delay:1},{...storedCycle,minutes:2},
+      {...storedCycle,at:'08:00'},{...storedCycle,days:4,delay:1}]:
+      [storedCycle, ...[['Mon Wed Fri','Mon Fri'],['07:00','07:01'],['Start 1','Start 4'],['1 min','2 min']]
+        .map(([x,y])=>weekly(storedWeek.line.replace(x,y))),weekly('no estimate'),{...storedWeek,extra:true}]
+    for(const reply of [...bad,...['check-rain','expired','unavailable','busy','no-link','configuration'].map(state=>({state})),undefined]){
+      const ui=await editor()
+      const {$,state}=ui
+      if(cyclic)$('cyclicMode').onclick()
+      state.answer=()=>reply
+      ui.approve()
+      $('areaLinked').onclick(trusted)
+      await settle()
+      a.equal(state.calls.length,1)
+      a.equal($('areaPanel').children.length,0,JSON.stringify(reply))
+      a.equal(ui.sent.length,0)
+      a.equal(ui.panel.pending(),false)
+      a.equal($('areaConsent').checked,false)
+      if(reply?.state==='check-rain')a.equal(ui.panel.hasRainHold(),true)
+      a.equal(state.writes,0)
+    }
+  }
+})
+test('a revoked or overdue Bluetooth result cannot initiate a forecast or restart a check',async()=>{
+  for(const why of ['cancel','changed','clock','timeout','closed','settings','after-read','replacement','hidden']){
+    const ui=await editor(),gate=deferred()
+    const {$,state,field}=ui
+    state.answer=()=>gate.promise
+    ui.approve()
+    $('areaLinked').onclick(trusted)
+    await settle()
+    if(why==='cancel')$('areaCancel').onclick()
+    if(why==='changed')$('planMinutes').value='2'
+    if(why==='clock')await ui.advance(60000,true)
+    if(why==='timeout')await ui.advance(55001)
+    if(why==='closed')$('areaPanel').open=false
+    if(why==='settings')state.blocks[0].name='Changed'
+    if(why==='replacement')field('control').checked=true
+    if(why==='hidden')ui.document.hidden=true
+    gate.resolve(storedWeek)
+    await settle()
+    if(why==='after-read'){
+      const {send}=ui.wired()
+      field('name').value='Different'
+      send()
+    }else a.equal($('areaPanel').children.length,0,why)
+    a.equal(ui.sent.length,0,why)
+    a.equal(state.calls.length,1)
+    a.equal(state.writes,0)
+  }
+})
+test('draft-only consent, stale editors and manual access cannot arm a delayed Bluetooth read',async()=>{
+  for(const why of ['draft','untrusted','manual','unbound','legacy','changed']){
+    const ui=await editor({missing:why==='legacy'?'rain-read':undefined,blocks:why==='unbound'?[]:[{...saved,enableControl:why==='manual'}]})
+    const {$,state}=ui
+    if(why==='manual')ui.delay()
+    ui.approve()
+    if(why==='draft')ui.begin().send()
+    else if(why==='untrusted')$('areaLinked').onclick({isTrusted:false})
+    else if(why==='changed'){
+      ui.field('name').value='Changed'
+      $('areaLinked').onclick(trusted)
+    }else{
+      a.equal($('areaLinked').hidden,true,why)
+      $('areaLinked').onclick?.(trusted)
+    }
+    await ui.advance(due)
+    a.deepEqual(state.calls,[],why)
+    a.equal(ui.sent.length,Number(why==='draft'))
+    a.equal(state.writes,0)
+  }
+})
+
+test('closing or hiding either panel revokes a linked check even if the panel reopens before toggle',async()=>{
+  for(const why of ['areaPanel','programs','hidden','inert','caption','help','deadline']){
+    const pageEvents={},ui=await editor({pageEvents}),{$,state}=ui
+    state.answer=()=>storedWeek
+    ui.delay()
+    ui.approve()
+    $('areaLinked').onclick(trusted)
+    if(why==='areaPanel'||why==='programs'){
+      pageEvents[why]([{attributeName:'open',oldValue:''},{attributeName:'open',oldValue:null}])
+      a.equal(ui.panel.pending(),false,why)
+    }
+    if(why==='hidden')$('areaPanel').hidden=true
+    if(why==='inert')ui.field('programs').inert=true
+    if(why==='caption')$('areaLinked').textContent='Check now'
+    if(why==='help')$('areaLinkedHelp').hidden=true
+    await ui.advance(due+(why==='deadline'?57500:0))
+    a.deepEqual(state.calls,[],why)
+    a.equal($('areaPanel').children.length,0,why)
+    a.equal(ui.panel.pending(),false,why)
+    a.equal(state.writes,0)
+  }
+})
+test('changing a linked action label before click spends consent without sharing',async()=>{
+  const ui=await editor(),{$,state}=ui
+  ui.approve()
+  $('areaLinked').textContent='Check weather for this draft'
+  $('areaLinked').onclick(trusted)
+  await settle()
+  a.deepEqual(state.calls,[])
+  a.equal($('areaConsent').checked,false)
+  a.equal($('areaPanel').children.length,0)
+})
+
+// A scoped response can lose its platform and still normalize to the
+// original block. A forecast comparison requires the explicit active link.
+test('linked weather checks the actual platform on both sides of a Bluetooth read',async()=>{
+  for(const changed of ['before','after'])for(const manual of [false,true]){
+    const {platform,...details}=saved
+    const ui=await editor({blocks:[{...details,enableControl:manual,platform}]})
+    const {$,state}=ui
+    state.answer=()=>{
+      if(changed==='after')delete state.blocks[0].platform
+      return storedWeek
+    }
+    ui.approve()
+    if(changed==='before')delete state.blocks[0].platform
+    $('areaLinked').onclick(trusted)
+    await settle()
+    a.equal(state.calls.length,Number(changed==='after'),changed)
+    a.equal($('areaPanel').children.length,0,changed)
+    a.equal(ui.sent.length+state.writes,0)
+    a.equal(ui.panel.pending(),false)
+    a.equal($('areaConsent').checked,false)
+  }
+})
+
+test('a possible pause arriving after weather cancellation still protects both drafts',async()=>{
+  for(const manual of [false,true]){
+    const ui=await editor({blocks:[{...saved,enableControl:manual}]})
+    const {$,state,panel}=ui,gate=deferred()
+    state.answer=()=>gate.promise
+    ui.approve()
+    $('areaLinked').onclick(trusted)
+    await settle()
+    $('areaCancel').onclick()
+    gate.resolve({state:'check-rain'})
+    await settle()
+    a.equal(panel.hasRainHold(),true)
+    $('cyclicMode').onclick()
+    a.equal(panel.hasRainHold(),true)
+    a.equal($('areaPanel').children.length,0)
+    a.equal(ui.sent.length+state.writes,0)
+    a.equal(state.calls.length,1)
   }
 })

@@ -160,7 +160,9 @@ If the cached reading is inconclusive, confirm idle independently and open **Req
 
 ### Check weather here
 
-The full installed dashboard can make [one approved area forecast request](WEATHER.md#in-homebridge-ui-x). For offline practice, choose **Ready and idle → Rain advice → Mixed week** under the sample forecast. Review [pause coverage](WEATHER.md#check-pause-coverage) before treating one recommendation as relevant to another start.
+In the full Homebridge UI X editor, [check the linked timer before a forecast](WEATHER.md#in-homebridge-ui-x) to avoid sharing an area when the stored program differs from the draft. For a forecast without Bluetooth, choose **Draft only** when both actions are shown. Neither action changes the program.
+
+For offline practice, choose **Ready and idle → Rain advice → Mixed week** under the sample forecast. Review [pause coverage](WEATHER.md#check-pause-coverage) before treating one recommendation as relevant to another start.
 
 ### Store or remove a draft
 

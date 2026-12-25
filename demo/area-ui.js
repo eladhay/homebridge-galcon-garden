@@ -1,5 +1,5 @@
 // Installed UI X only. No access to timer settings, host requests or files.
-function areaTools({ready,read,source,select,redraw,refreshTiming,observedTime}){
+function areaTools({linked,ready,read,source,select,redraw,refreshTiming,observedTime}){
   const helpers=(()=>{
     const module={exports:{}}
 __RAIN_WINDOW__
@@ -18,11 +18,19 @@ __RAIN_WINDOW__
     '<p id="areaStatus" role="status"></p>'+
     '<label class="check"><input id="areaConsent" type="checkbox" autocomplete="off" disabled aria-describedby="areaPrivacy areaStatus">'+
     '<span>Share this rounded area once with Open-Meteo.</span></label>'+
-    '<button type="button" id="areaCheck" disabled>Check now</button>'+
+    '<div class="areaActions"><button type="button" id="areaCheck" disabled>Check now</button>'+
+    '<button type="button" id="areaLinked" aria-describedby="areaLinkedHelp" hidden disabled>Check timer, then weather</button></div>'+
+    '<p id="areaLinkedHelp" class="sub" hidden></p>'+
     '<button type="button" id="areaCancel" hidden>Cancel</button>'+
     '<p class="sub">Garden keeps only the rounded area while waiting. The forecast is for this preview only. Your timer keeps its program.</p></div></details>')
   const panel=$('areaPanel'),lat=$('areaLat'),lon=$('areaLon'),status=$('areaStatus')
   const consent=$('areaConsent'),check=$('areaCheck'),cancel=$('areaCancel')
+  const guard=$('areaLinked'),hint=$('areaLinkedHelp')
+  const explanation='Check the linked timer first. Close Galcon BT. Allow up to 55 seconds. Share the area only if the timer reports idle and its program matches this draft. '+
+    (linked?.manual?'Check now only when watering is off. Bluetooth can briefly delay Stop.':
+      'For a delayed check, leave the editor visible. Bluetooth runs at the chosen time.')
+  const checking='Checking the linked timer before sharing the area…'
+  const withheld='No area shared. Check the timer connection, Rain off and the stored program before trying again.'
   const later=$('areaLater'),lead=$('areaLead'),leadField=$('areaLeadField')
   for(const n of helpers.leads)lead.add(new Option(String(n),String(n),n===30,n===30))
   lead.value='30'
@@ -68,6 +76,7 @@ __RAIN_WINDOW__
   }
   function valid(item,view=preview(),slack=0){
     if(!item||!view||view.key!==item.key||view.slot!==item.slot||view.at!==item.at||item.source!==source())return false
+    if(item.bound&&(!item.bound()||!controlsHere()))return false
     const now=Date.now(),elapsed=performance.now()
     if(!Rain.clockOK(item.began,item.tick,now,elapsed,item.last))return false
     const latest=Math.max(observedTime(now,elapsed,item.began,item.tick),item.began+Math.ceil(elapsed-item.tick))
@@ -82,7 +91,7 @@ __RAIN_WINDOW__
     clearTimeout(expire)
     approval=undefined
     consent.checked=false
-    check.disabled=true
+    check.disabled=guard.disabled=true
   }
   function clearArea(){
     shown=undefined
@@ -112,6 +121,13 @@ __RAIN_WINDOW__
     const span=rest===30?hours+'½ hours':hours+' hours'+(rest?' '+rest+' minutes':'')
     return 'Choose a start more than '+minutes+' minutes and up to '+span+' away. Uncheck the option to check now.'
   }
+  const caption=()=>later.checked?'Schedule with timer check':'Check timer, then weather'
+  function controlsHere(){
+    return !panel.hidden&&!panel.inert&&!panel.closest?.('[hidden],[inert]')&&
+      guard.textContent===caption()&&consent===$('areaConsent')&&cancel===$('areaCancel')&&
+      guard===$('areaLinked')&&hint===$('areaLinkedHelp')&&guard.isConnected!==false&&
+      !guard.hidden&&!hint.hidden&&hint.textContent===explanation&&(!later.checked||!linked?.manual)
+  }
   function refresh(){
     // Restored fields can change without input events. Never display a
     // previous area's forecast alongside silently replaced coordinates.
@@ -130,6 +146,12 @@ __RAIN_WINDOW__
     consent.disabled=!!active||!coords||!available(view)
     check.textContent=later.checked?'Schedule one check':'Check now'
     check.disabled=consent.disabled||!approval
+    const offer=active?!!active.bound:!!(approval?approval.canCheck?.():linked?.capture())
+    guard.hidden=hint.hidden=!offer||later.checked&&!!linked?.manual
+    if(hint.textContent!==explanation)hint.textContent=explanation
+    if(guard.textContent!==caption())guard.textContent=caption()
+    if(!guard.hidden)check.textContent+=' · Draft only'
+    guard.disabled=check.disabled||guard.hidden
     const message=active?active.source.message:
       leadMinutes()===null?'Choose how many minutes before the start to check.':
       !view?'Choose Ready and idle and review a valid start within the forecast window.':
@@ -189,31 +211,35 @@ __RAIN_WINDOW__
       return refresh()
     }
     const raw=JSON.stringify([lat.value,lon.value])
-    approval={...view,source:source(),raw,began:Date.now(),tick:performance.now(),limit:60000}
+    approval={...view,source:source(),canCheck:controlsHere()?linked?.capture():undefined,raw,began:Date.now(),tick:performance.now(),limit:60000}
     clearTimeout(expire)
     expire=setTimeout(()=>{forget();refresh()},approval.limit)
     refresh()
   }
-  check.onclick=event=>{
+  check.onclick=event=>start(event,false)
+  guard.onclick=event=>start(event,true)
+  function start(event,guarded){
     const coords=area(),item=approval
     if(!event.isTrusted||active||!coords||!consent.checked||
         item?.raw!==JSON.stringify([lat.value,lon.value])||!valid(item))return stop()
+    const bound=guarded?item.canCheck:null
+    if(guarded&&(guard.disabled||!controlsHere()||!bound?.()))return stop()
     const began=Date.now(),tick=performance.now()
     if(!available(item,began))return stop()
     clearArea()
-    const message=item.when?'Scheduled for '+item.when+' · Next draft start '+item.label+'. Keep the editor open.':'Checking Open-Meteo…'
+    const message=item.when?'Scheduled for '+item.when+' · Next draft start '+item.label+'. Keep the editor open.':guarded?checking:'Checking Open-Meteo…'
     const receipt={online:true,message,reason:'loading',loading:true,began,tick}
     select(receipt)
     if(source()!==receipt)return refresh()
     // A trusted click spends the short-lived approval. A delay belongs to
     // this one start only and cannot be moved to tomorrow on tab resume.
-    const limit=item.when?item.at-began+60000:Math.min(9000,item.limit-Math.max(began-item.began,tick-item.tick))
-    const job=active={source:receipt,key:item.key,slot:item.slot,began,tick,limit,at:item.at}
+    const limit=item.when?item.at-began+60000:Math.min(guarded?60000:9000,item.limit-Math.max(began-item.began,tick-item.tick))
+    const job=active={bound,source:receipt,key:item.key,slot:item.slot,began,tick,limit,at:item.at}
     redraw()
     launch(job,coords)
   }
-  function launch(job,coords){
-    if(active!==job||job.frame)return
+  async function launch(job,coords){
+    if(active!==job||job.frame||job.checking)return
     if(lat.value||lon.value||!valid(job,preview(),1000)){
       release(job.at!==undefined?expired:cancelled)
       return redraw()
@@ -224,6 +250,29 @@ __RAIN_WINDOW__
         job.timeout=setTimeout(()=>launch(job,coords),Math.ceil(remaining))
         return
       }
+    }
+    if(job.bound){
+      // The program reader needs two observations. Do not occupy
+      // Bluetooth if even four seconds of this window cannot remain.
+      if(!valid(job,preview(),4000)){
+        release(expired)
+        return redraw()
+      }
+      job.checking=true
+      job.source.message=checking
+      redraw()
+      // Never fall back to the draft-only request after a refusal, a
+      // cancellation or a later change. No provider frame exists yet.
+      const current=()=>active===job&&!lat.value&&!lon.value&&valid(job,preview(),1000)
+      let matched=false
+      try{if(current())matched=await linked.match(current)}catch{}
+      if(active!==job)return
+      if(matched!==true||!current()){
+        release(withheld)
+        return redraw()
+      }
+    }
+    if(job.bound||job.at!==undefined){
       job.source.message='Checking Open-Meteo…'
       redraw()
       if(active!==job)return
@@ -256,6 +305,16 @@ __RAIN_WINDOW__
   cancel.onclick=stop
   panel.ontoggle=()=>panel.open?refresh():stop()
   window.addEventListener('pagehide',stop)
+  // A browser can deliver a single toggle for a close followed by a
+  // quick reopen. Revoke permission on the closing transition itself.
+  if(linked&&typeof MutationObserver==='function'){
+    new MutationObserver(events=>{
+      if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))stop()
+    }).observe(panel,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+  }
+  document.addEventListener?.('visibilitychange',()=>{
+    if(document.hidden&&(active?.bound||approval?.canCheck))stop()
+  })
   refresh()
   function tick(){
     // A suspended tab can return before its timeout gets a turn. Release

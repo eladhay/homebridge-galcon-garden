@@ -2201,7 +2201,7 @@ function weekly(snapshot){
   // Reading never edits a draft. Compare against both tabs so changing
   // tabs cannot hide a mismatch. A reviewed copy may refresh this one
   // comparison, leaving independent pasted and focused warnings intact.
-  function observeStored(record,started,canReviewRain){
+  function observeStored(record,started,canReviewRain,{weatherOnly=false}={}){
     observedProgram=undefined
     const zone=$('planZone').value,now=Date.now()
     const weekly=record.pattern==='weekly'
@@ -2227,6 +2227,9 @@ function weekly(snapshot){
       return example(true)
     }
     let firstRain=compare()
+    // A forecast may record a difference but cannot create a reference
+    // for copying a program into the draft.
+    if(weatherOnly)return !rainAlert&&planKey(draft)===planKey(currentDraft({forSave:true}))
     observedProgram={started,zone,encoded,now,tick:performance.now()}
     // A display remains useful even when a partial draft cannot be replaced.
     let original
@@ -3014,9 +3017,24 @@ function weekly(snapshot){
     box.ontoggle=()=>{if(box.open&&box===$('rainBreakdown'))example(true)}
     $('rainStart').onchange=()=>example(true)
   }
-  function enableWeather(available){
+  function enableWeather(available,timer){
     if(area||!fullEditor||typeof areaTools!=='function')return
-    area=areaTools({
+    // Keep timer records in the planner. The area check learns only
+    // whether this particular request can proceed.
+    const linked=timer&&{
+      manual:timer.manual,capture:timer.capture,
+      async match(current){
+        const started=Date.now()
+        const record=await timer.read(current)
+        if(record?.state!=='program')return false
+        try{
+          if(current()&&!rainAlert)return observeStored(record,started,null,{weatherOnly:true})
+        }catch{}
+        interruptedStored()
+        return false
+      }
+    }
+    area=areaTools({linked,
       ready:()=>available()&&!reading&&!files.pending()&&forecastSource!==settingsHold&&
         (!forecastSource?.loading||forecastSource.online)&&$('rainOpt').checked&&
         $('planScenario').value==='good'&&$('programDifference').hidden,
@@ -4379,9 +4397,41 @@ function weekly(snapshot){
     // check. It never receives an area through its settings or request API.
     if(!settingsOnly&&!practice&&typeof host.request==='function'&&panel?.enableWeather){
       const programs=$('programs')
-      panel.enableWeather(()=>mounted()&&typeof host.request==='function'&&hasSaveGuard()&&!sent&&!reading&&!fields.disabled&&
-        !$('planner').inert&&programs?.open&&programs===$('programs'))
+      // This optional read can never supply a copy or an
+      // authorization to water. A delayed read needs Status only access.
+      let checkingWeather=false
+      const canCompare=()=>rainReady()&&storedReady()&&!document.hidden&&
+        !programs.hidden&&!programs.inert&&programs.open&&!programs.closest?.('[hidden],[inert]')&&
+        !panel.hasRainHold()
+      const timer=offerIndicator&&typeof panel.hasRainHold==='function'?{
+        manual:viewOnly,
+        capture(){
+          if(!canCompare()||reading)return
+          // Consent itself bubbles through the planner and advances revision.
+          // Bind the actual fields here. checkTimer also pins the revision
+          // during the Bluetooth request and checks saved settings twice.
+          const token=()=>JSON.stringify([rainVisit,$('name').value,accessKey(),draftAction.value])
+          const before=token()
+          return ()=>canCompare()&&token()===before
+        },
+        async read(current){
+          if(reading||!canCompare()||!current())return
+          clearStored()
+          panel.retireTimerReview()
+          checkingWeather=true
+          try{
+            return await checkTimer(current,viewOnly?'view-program':'program-status')
+          }finally{checkingWeather=false}
+        }
+      }:undefined
+      panel.enableWeather(()=>mounted()&&typeof host.request==='function'&&hasSaveGuard()&&!sent&&
+        (!reading||checkingWeather)&&!fields.disabled&&!$('planner').inert&&programs?.open&&programs===$('programs'),timer)
       programs?.addEventListener?.('toggle',()=>{if(!programs.open)panel.cancelWeather()})
+      if(timer&&programs&&typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))panel.cancelWeather()
+        }).observe(programs,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+      }
     }
     $('apply').onclick=async()=>{
       if(!current()||sent||reading||reopenRequired||$('apply').disabled)return
