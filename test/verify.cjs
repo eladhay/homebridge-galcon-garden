@@ -6,6 +6,7 @@ const {execFileSync} = require('node:child_process')
 const {existsSync, readdirSync} = require('node:fs')
 const {join, resolve} = require('node:path')
 const {pathToFileURL} = require('node:url')
+const {runPythonSuite} = require('./python-suite.cjs')
 const root = resolve(__dirname,'..')
 const hb = resolve(process.env.HOMEBRIDGE_ROOT || '/usr/local/lib/node_modules/homebridge')
 const py = process.env.PYTHON || 'python3'
@@ -28,7 +29,11 @@ async function verify(){
   const python=['test','diagnostics'].flatMap(d=>files(d,/^test_.*\.py$/))
   assert.ok(js.length && python.length)
   run(process.execPath,'--test',...js)
-  for(const suite of python)run(py,'-ISB',suite)
+  // Each file needs a direct unittest.main() entry point. Python includes
+  // explicit skips in its reported count and lists them in the summary.
+  let cases=0
+  for(const suite of python)cases+=runPythonSuite(suite,{cwd:root,env})
+  console.log('Python cases reported',cases,'in',python.length,'files')
   const checks=await require('./smoke.cjs').exercise(HomebridgeAPI)
   console.log('In-memory valve checks passed',checks.length)
   for(const suite of ['onboarding','countdown','monitor','cache','packed']){
