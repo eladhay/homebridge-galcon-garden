@@ -29,7 +29,9 @@ test('a Python class without the direct entry point cannot pass silently',t=>{
   assert.throws(()=>check(t,one),/missing or empty test result/)
 })
 test('a successful unittest process that finds no cases still fails verification',t=>{
-  assert.throws(()=>check(t,'import unittest\nunittest.main()'),/missing or empty test result/)
+  // Python 3.12 can exit nonzero for an empty suite. Force this fixture
+  // to exit successfully so the test exercises the count check on every host.
+  assert.throws(()=>check(t,'import unittest\nunittest.main(exit=False)'),/missing or empty test result/)
 })
 test('a later process failure overrides a passing test summary',t=>{
   assert.throws(()=>check(t,one+'unittest.main(exit=False)\nsys.exit(7)'),/exited with status 7/)
