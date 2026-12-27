@@ -17,6 +17,15 @@ async function report(log,level,message) {
   catch { /* The host logger is unavailable. */ }
 }
 
+// A rejected status is evidence about the reply, never about water flow.
+// Retain neither the payload nor the error text in Homebridge logs.
+function statusIssue(read) {
+  if (read?.kind!=='read' || read.controller.signal.aborted) return ''
+  if (read.statusIssue==='unknown-state') return 'Timer state unrecognized.'
+  if (read.statusIssue==='status-format') return 'Timer status malformed.'
+  return ''
+}
+
 function diagnostics(log,valve) {
   // Only fixed categories, local to this valve. No history of devices,
   // readings or errors. Never use this state to answer Home or allow a tap.
@@ -57,16 +66,18 @@ function diagnostics(log,valve) {
         return
       }
       if (valve.pending && valve.pending.kind!=='read') return
+      const issue=statusIssue(valve.pending)
+      const advice=issue && issue+' Check the timer in Galcon BT.'
       if (active===undefined && !outage) {
         outage=true
-        later('warn','No verified first reading from the timer. Check Bluetooth range.')
+        later('warn',advice || 'No verified first reading from the timer. Check Bluetooth range.')
         return
       }
       const now=valve.clock()
       lostAt??=now
       if (!outage && now-lostAt>=LOG_INTERVAL_MS) {
         outage=true
-        later('warn','Still waiting for a fresh reading from the timer. Check Bluetooth range.')
+        later('warn',advice || 'Still waiting for a fresh reading from the timer. Check Bluetooth range.')
       }
       return
     }
@@ -566,7 +577,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
     // single recovery. Its deadline cannot be extended by a join.
     if (activity) activityWaiting=true
     if (!cold) {
-      let readyMs,stages,failed=false
+      let readyMs,stages,reading,failed=false
       const measure=!previous && lead!==undefined && !io.opening && !io.child && io.ready===false
       settingTimes=undefined
       const before=lastTap,prior=published
@@ -619,7 +630,11 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
         stages=times
         // Discovery already used the cold attempt. Never use a warm
         // socket's quick retry to launch a second worker on a late failure.
-        return valve.readOnOpen()
+        const reply=valve.readOnOpen()
+        // A concurrent Stop or a different refresh can also settle here.
+        // Only attribute an issue to the operation that served this opening.
+        if (valve.pending?.result===reply) reading=valve.pending
+        return reply
       },mayReopen,canNotify,stillWaiting).catch(error=>{
         failed=true
         // A concurrent Stop may already have confirmed a newer result.
@@ -640,6 +655,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
           const worker=readyMs===undefined?'unavailable':'ready at '+readyMs+' ms'
           const outcome=failed?'unavailable':late?'verified after a timeout':'verified'
           if (!messages.due(outcome)) return
+          const issue=failed && statusIssue(reading)
           const total=Math.ceil(valve.clock()-measuredFrom)
           setImmediate(async()=>{
             if (valve.closed) return
@@ -655,6 +671,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
               if (measure) detail+=lead>0 ?
                 ' Same connection read a setting '+lead+' ms earlier.' :
                 ' No earlier cold setting read recorded on this connection.'
+              if (issue) detail+=' '+issue+(late?' First display budget elapsed.':'')
               await log.debug?.('Garden display. Worker '+worker+'. Result '+outcome+' at '+total+' ms.'+detail)
             }
             catch { /* Diagnostics cannot affect Home. */ }

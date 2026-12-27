@@ -267,6 +267,20 @@ Use the existing pairing. Pair a new bridge once using its own private Home code
 
 A fresh bridge reading and an unavailable Home tile can coexist. Check Bluetooth placement and the network separately. Keep the pairing and see [Apple Home limitations](RELEASE.md#apple-home-availability). Avoid starting water to diagnose reception.
 
+### When Home shows No Response
+
+Check actual flow first. A warning can persist even after the bridge receives a reply. Keep the pairing and leave the valve controls alone while investigating.
+
+| What Garden reports | What to check |
+| --- | --- |
+| **Timer state unrecognized** | The reader got a reply but could not confirm idle or manual watering. Check the current program and Rain off in Galcon BT. A countdown alone cannot identify the kind of run. |
+| **Timer status malformed** | The reply failed a format check. Verify the model and current state in Galcon BT. If this recurs, report the message and software versions privately. |
+| **Check Bluetooth range** | Garden lacks a verified reading. Close Galcon BT, then check reception from the Linux bridge itself. A nearby phone can have a different signal. |
+
+Disconnect Galcon BT after checking. In Homebridge debug mode, a **Garden display** line can include a status reason and **First display budget elapsed** when both apply. The timing describes the bridge’s work. It cannot show whether Home received an update. Repeated messages are limited, so a missing line proves little. Keep logs private.
+
+### Restore an earlier version
+
 Before updating or rolling back, verify idle and actual shutoff. Stop only the test process. Restore the complete matched package, configuration, pairing and cache from the same backup. Mixing worker versions can prevent commands, including Stop. Recheck status before granting manual access.
 
 For [routine help](../CONTRIBUTING.md#report-a-problem), share the step, sanitized result label and software versions. Keep identifiers, schedule, location, raw logs, backups and Home codes private. Follow [private security reporting](../SECURITY.md#report-a-concern-privately) for sensitive concerns.

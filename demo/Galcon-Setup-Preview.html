@@ -633,7 +633,17 @@ class Valve {
     // that worker for a display already waiting on this preflight.
     if (op.kind==='stop' && !op.dispatched && this.io.homeSession && this.io.opening)
       op.openingWorker=this.io.child
-    const x = await exchange
+    let x
+    try { x = await exchange }
+    catch (error) {
+      // This label is only for the failed read's diagnostics. Preserve the
+      // original rejection for recovery, control and Home's error mapping.
+      if (op.kind==='read') {
+        const reason=error?.message
+        if (reason==='unknown-state' || reason==='status-format') op.statusIssue=reason
+      }
+      throw error
+    }
     this.#checkTime(signal)
     const deliveryAgeMs=x?.deliveryAgeMs===undefined ? 0 : x.deliveryAgeMs
     if (this.io.ownsSample?.(signal)===false ||

@@ -4189,3 +4189,94 @@ for(const mode of ['batch-gap','batch-one','batch-unseen','batch-quick','batch-n
   'listening','no join','busy','replaced','stop','start','late','transit','hold','no-source','manual','program','send-error','lost','shutdown','direct']){
   test('scheduled monitor after late idle · '+mode,()=>idleMonitorGap(mode))
 }
+
+test('a decoder refusal and a link failure stay distinct on a shared cold Home read',async()=>{
+  for(const [reason,detail] of [
+    ['unknown-state',' Timer state unrecognized.'],
+    ['status-format',' Timer status malformed.'],
+    ['unknown-state: private detail',''],
+    ['link-transient','']
+  ]){
+    const debug=[]
+    await withClients(true,async({x,gate,get,keys,failure})=>{
+      x.advance(180000)
+      const original=x.io.sample.bind(x.io)
+      let reads=0
+      x.io.sample=async()=>{reads++;throw Error(reason)}
+      const fields=keys.slice(0,3)
+      const first=get(0,fields),second=get(1,fields)
+      await tick()
+      x.advance(2000)
+      gate.release()
+      for(const rows of await Promise.all([first,second])){
+        assert.deepEqual(rows.map(row=>row.status),fields.map(()=>failure))
+      }
+      await tick()
+      assert.equal(reads,1)
+      assert.equal(x.valve.snapshot(),null)
+      assert.deepEqual(x.warnings,[])
+      assert.deepEqual(debug,['Garden display. Worker ready at 2000 ms. Result unavailable at 2000 ms. No earlier cold setting read recorded on this connection.'+detail])
+      x.io.sample=original
+      assert.deepEqual((await get(0,fields)).map(row=>row.value),[0,0,0])
+      assert.equal(debug.length,1)
+    },{coldDisplayLimit:8750,matchedClock:true,debug})
+  }
+})
+
+test('only a rejected status sample can change the existing range warning',async()=>{
+  for(const [reason,label] of [
+    ['unknown-state','Timer state unrecognized.'],
+    ['status-format','Timer status malformed.'],
+    ['status-format with private detail',null],
+    ['link-transient',null]
+  ]){
+    const x=await fixture({homeSession:true,async warm(){}})
+    try{
+      const original=x.io.sample.bind(x.io)
+      x.io.sample=async()=>{throw Error(reason)}
+      for(let i=0;i<3;i++)await assert.rejects(x.get('Active'))
+      await tick()
+      assert.deepEqual(x.warnings,[label?label+' Check the timer in Galcon BT.':
+        'No verified first reading from the timer. Check Bluetooth range.'])
+      x.io.sample=original
+      x.release()
+      assert.equal(await x.get('Active'),0)
+      x.advance(60000)
+      x.io.sample=async()=>{throw Error(reason)}
+      await assert.rejects(x.get('Active'))
+      x.advance(60000)
+      await assert.rejects(x.get('Active'))
+      await tick()
+      assert.equal(x.warnings.length,2)
+      assert.equal(x.warnings[1],label?label+' Check the timer in Galcon BT.':
+        'Still waiting for a fresh reading from the timer. Check Bluetooth range.')
+      assert.deepEqual(x.writes,[])
+    }finally{x.release();x.close()}
+  }
+})
+
+test('a late decoder refusal stays on its own timing line and cannot change the next failure',async()=>{
+  const debug=[],hold=latch()
+  const x=await fixture({homeSession:true,ready:false,async warm(){},
+    async withReadyWorker(read){this.ready=true;return read()},
+    async sample(){await hold.wait;throw Error('unknown-state')}
+  },m=>debug.push(m),true)
+  try{
+    const first=assert.rejects(x.get('Active'))
+    await tick()
+    x.advance(9400)
+    hold.release()
+    await first
+    await tick()
+    x.advance(60000)
+    x.io.ready=false
+    x.io.withReadyWorker=async()=>{throw Error('unknown-state')}
+    await assert.rejects(x.get('Active'))
+    await tick()
+    assert.deepEqual(debug,[
+      'Garden display. Worker ready at 0 ms. Result unavailable at 9400 ms. Timer state unrecognized. First display budget elapsed.',
+      'Garden display. Worker unavailable. Result unavailable at 0 ms.'
+    ])
+    assert.deepEqual(x.writes,[])
+  }finally{hold.release();x.release();x.close()}
+})
