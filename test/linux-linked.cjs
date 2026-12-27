@@ -12,12 +12,11 @@ const Client=require('./client/node_modules/hap-controller/lib/transport/ip/http
 const exp=require('./expected.json')
 process.umask(0o077)
 const id='homebridge-galcon-garden',root=process.cwd(),site=path.join(root,'instance')
-const hw='host/node_modules/homebridge',plugin=site+'/node_modules/'+id,store=root+'/storage'
+const hw='host/node_modules/homebridge',plugin=site+'/node_modules/'+id
 const prev='0.3.0-preview.4'
 const [next]=Object.keys(exp)
 // Repeat the full upgrade and rollback with the same pairing and cached zone.
 const launches=[prev,next,prev,next,prev]
-const port=53458
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex')
 const read=fs.readFileSync
 const write=(file,value)=>fs.writeFileSync(file,value,{flag:'wx',mode:0o600})
@@ -66,16 +65,29 @@ async function main(){
   exp[prev]={sha:sha(read(pack[0].filename)),files:previous}
   console.log('Linux',process.arch,'Node',process.version,'Homebridge',parse(hw+'/package.json').version,'prior package',exp[prev].sha)
   fs.mkdirSync(site)
-  fs.mkdirSync(store)
   write(site+'/package.json',JSON.stringify({private:true,name:'test-host',version:'1.0.0'}))
+  await exercise(launches,false)
+  await exercise([next,next],true)
+}
+
+async function exercise(versions,dedicated) {
+  const store=path.join(root,dedicated?'child':'storage')
+  fs.mkdirSync(store)
+  const port=dedicated?53459:53458
   const user=['02',...randomBytes(5).toString('hex').toUpperCase().match(/../g)].join(':')
   // The first group excludes repeated and sequential HomeKit PINs.
   const pin=[412,randomInt(10,100),randomInt(100,1000)].join('-')
   const config={bridge:{name:'Garden Test Bridge',username:user,pin,port,bind:['127.0.0.1'],advertiser:'bonjour-hap'},plugins:[id],
     platforms:[{platform:'GalconGarden',name:'Garden',enabled:true,enableControl:false,duration:60,maximumDuration:300,address:Array(6).fill('C2').join(':'),addressType:'public'}],accessories:[]}
+  if(dedicated){
+    // A new child gets its own disposable pairing, port and accessory cache.
+    config.bridge.username=['06',...randomBytes(5).toString('hex').toUpperCase().match(/../g)].join(':')
+    config.bridge.port=port+1
+    config.platforms[0]._bridge={name:'Garden Test Child',username:user,port}
+  }
   const settings=JSON.stringify(config)
   write(store+'/config.json',settings)
-  let data,identity,paired=0,exited=0,refs
+  let data,identity,paired=0,exited=0,refs,cacheId,firstCache
   // Active, InUse, RemainingDuration, StatusFault, SetDuration, IsConfigured, ValveType.
   const fields=['B0','D2','D4','77','D3','D6','D5']
   const uuid=short=>short.padStart(8,'0')+'-0000-1000-8000-0026BB765291'
@@ -99,11 +111,11 @@ async function main(){
     a.equal(items[0].aid+'.'+items[0].iid,refs[n])
     a.equal(items[0].status??0,0)
   }
-  for(const [index,version] of launches.entries()){
+  for(const [index,version] of versions.entries()){
     stage='install '+index
-    const tgz=root+'/'+(version===prev?pack[0].filename:version+'.tgz')
+    const tgz=root+'/'+(version===prev?id+'-'+prev+'.tgz':version+'.tgz')
     a.equal(sha(read(tgz)),exp[version].sha)
-    npm('install','--prefix',site,'--no-package-lock','--no-save',tgz)
+    if(!dedicated||index===0)npm('install','--prefix',site,'--no-package-lock','--no-save',tgz)
     a.deepEqual(filesIn(plugin),exp[version].files)
     a.equal(parse(plugin+'/package.json').name,id)
     a.equal(parse(plugin+'/package.json').version,version)
@@ -117,15 +129,25 @@ async function main(){
     child.stderr.on('data',buf=>{stderr+=buf})
     const logs=()=> (output+'\n'+stderr).replace(/\x1B\[[0-9;]*[mK]/g,'')
     const status=()=>({loaded:logs().includes('Loaded plugin: '+id+'@'+version),registered:logs().includes("Registering platform '"+id+".GalconGarden'"),
-        initialized:logs().includes('Initializing GalconGarden platform...'),listening:logs().includes('is running on port '+port+'.'),
+        initialized:logs().includes('Initializing GalconGarden platform...'),listening:logs().includes('is running on port '+port+'.')&&
+          (!dedicated||logs().includes('is running on port '+(port+1)+'.')),
         fatal:/error|warning|cannot|failed|exception/i.test(logs().replaceAll('Bluetooth startup failed. Open Garden details to request a fresh reading.','')),stderr:stderr.length})
     const newClient=()=>new Client(user,'127.0.0.1',port,data,{usePersistentConnections:true})
     try {
-      const end=Date.now()+14000
+      const end=Date.now()+(dedicated?24000:14000)
       while(!status().listening && Date.now()<end && child.exitCode==null && !child.signalCode)await sleep(80)
       console.log('Process',index,version,JSON.stringify(status()))
       for (const k of ['loaded','registered','initialized','listening'])a.ok(status()[k],k)
       a.ok(!status().fatal)
+      if(dedicated){
+        a.ok(logs().includes('Initializing child bridge '+user))
+        a.ok(logs().includes('Child bridge started successfully (plugin v'+version+').'))
+        const pid=Number(logs().match(/Child bridge starting \(pid (\d+)\)/)?.[1])
+        a.ok(Number.isSafeInteger(pid)&&pid>1&&pid!==child.pid)
+        const parent=read('/proc/'+pid+'/status','utf8').match(/^PPid:\s+(\d+)/m)
+        a.equal(Number(parent?.[1]),child.pid)
+        a.equal(read('/proc/'+pid+'/cmdline','utf8').split('\0')[0],'homebridge: '+id)
+      }
       if(index===0) {
         stage='pair'
         client=newClient()
@@ -185,7 +207,7 @@ async function main(){
         await sleep(200)
       }finally{
         if(child.exitCode===null&&!child.signalCode)child.kill('SIGTERM')
-        ;[code,signal]=await bounded(closed,7500,'shutdown')
+        ;[code,signal]=await bounded(closed,dedicated?15500:7500,'shutdown')
       }
       if(code!==0||signal||status().fatal)console.log('Child diagnostic',code,signal,JSON.stringify(status()),logs().match(/(?:EACCES|ENOENT|EADDRINUSE|ENODEV|EPERM|MODULE_NOT_FOUND|ERR_[A-Z_]+|Error|Warning|unhandled|exception)/gi))
     }
@@ -194,7 +216,34 @@ async function main(){
     a.equal(code,0)
     a.equal(signal,null)
     a.equal(status().fatal,false)
-    const warnings=stderr.replace(/\x1B\[[0-9;]*[mK]/g,'').trim().split('\n')
+    let warnings=stderr.replace(/\x1B\[[0-9;]*[mK]/g,'').trim().split('\n')
+    if(dedicated){
+      // Homebridge handles SIGTERM in the child and reports 128 + 15 on clean exit.
+      const ended='Child bridge ended (code 143, signal null).'
+      for(const mark of ['Child bridge starting (pid ','Child bridge started successfully (plugin v',
+                         'Got SIGTERM, shutting down child bridge process','Child bridge ended (code ']){
+        a.equal(logs().split(mark).length,2)
+      }
+      a.equal(warnings.filter(line=>line.endsWith(ended)).length,1)
+      a.ok(!logs().includes('SIGKILL'))
+      warnings=warnings.filter(line=>!line.endsWith(ended))
+      const key='cachedAccessories.'+user.replaceAll(':','')
+      const dir=path.join(store,'accessories')
+      // The parent has no zones. Homebridge backs up the child's cache on load.
+      a.deepEqual(parse(path.join(dir,'cachedAccessories')),[])
+      if(index===0)firstCache=sha(read(path.join(dir,key)))
+      else a.equal(sha(read(path.join(dir,'.'+key+'.bak'))),firstCache)
+      const cache=parse(path.join(dir,key))
+      a.equal(cache.length,1)
+      const [item]=cache
+      a.equal(item.plugin,id)
+      a.equal(item.platform,'GalconGarden')
+      a.equal(item.context.gardenManualAccess,'status')
+      a.equal(item.context.gardenZoneEnabled,Boolean(index%2))
+      a.match(item.UUID,/^[0-9a-f-]{36}$/i)
+      if(index===0)cacheId=item.UUID
+      a.equal(item.UUID,cacheId)
+    }
     a.equal(warnings.length,1)
     a.ok(['[Garden] Bluetooth startup failed. Open Garden details to request a fresh reading.',
       '[Garden] No verified first reading from the timer. Check Bluetooth range.'].includes(warnings[0]))
@@ -204,8 +253,9 @@ async function main(){
     exited++
   }
   a.equal(paired,1)
-  a.equal(exited,launches.length)
-  console.log('PASS 5 clean shutdowns, one pairing, 10 graph reads, exact files, one valve. Control off, no radio, original configuration unchanged.')
+  a.equal(exited,versions.length)
+  console.log('PASS',dedicated?'child':'main',exited,'clean shutdowns, one pairing,',2*exited,
+    'graph reads, exact files, one valve. Control off, no radio, original configuration unchanged.')
 }
 main().catch(e=>{
   const code=typeof e.code==='string'&&/^[A-Z_]+$/.test(e.code)?e.code:null
