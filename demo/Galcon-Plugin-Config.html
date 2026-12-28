@@ -3312,6 +3312,11 @@ function weekly(snapshot){
     // block or a host without the UI X Save controls gets settings only.
     // Never recover permission for a timer check from a normalized alias.
     const settingsOnly=!guardSave||scopedHost
+    // UI X can save a draft before it has a version for its separate
+    // child bridge dialog. An absent host API gives us no such signal.
+    const childHint=!settingsOnly&&!practice&&!known&&!prior?._bridge&&
+      host.serverEnv?.env?.homebridgeVersion===null?
+      ' UI X reported no Homebridge version. If a child bridge prompt follows, close the tab without saving again. Set up the child later from the Homebridge service.':''
     const linkHelp=practice?'Choose Fill sample result above to try linking. Use sample data only.':
       'For a new timer, run node setup/status.cjs --link in the plugin folder on Linux. Paste the JSON after Idle verified.'
     $('intro').textContent=known?'Use one settings window. Reopen it if settings changed elsewhere. Confirm manual watering each time you keep it enabled.':
@@ -4553,7 +4558,7 @@ function weekly(snapshot){
         if(offerLink)note('')
         enteredResult=reviewedAccess=$('result').value=''
         say(!known&&!staged[0].enabled?
-          'Draft change ready. Use Save in the host. No timer is linked. Bluetooth status and manual watering stay off.':
+          'Draft change ready. Use Save in the host. No timer is linked. Bluetooth status and manual watering stay off.'+childHint:
           settingsOnly&&!practice?'Ready to save. Check that the water is off first. Save in the host can restart the bridge. Reopen settings to verify manual access.':
           'Ready to save. Review the change and use Save in Homebridge. Restart the selected bridge only while the water is off.')
         if(guardSave)host.enableSaveButton()

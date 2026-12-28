@@ -464,6 +464,33 @@ test('a first link uses the verified defaults even after a draft and hidden form
    a.equal(next.field('apply').disabled,true)
  }
 })
+test('only an explicit missing Homebridge version warns about a separate child save for an unlinked draft',async()=>{
+ const missing={env:{homebridgeVersion:null}}
+ const existing={_bridge:{name:'Sample child'}}
+ for(const [serverEnv,extra,warn] of [
+   [missing,{},true],[missing,existing,false],
+   [{env:{homebridgeVersion:'2.6.0'}},{},false],
+   [{env:{}},{},false],[undefined,{},false]
+ ]){
+   const block={platform:'GalconGarden',...extra}
+   const modal=settingsModal(block)
+   modal.host.serverEnv=serverEnv
+   const {field,action,apply}=await draftEditor(block,modal.host)
+   a.equal(modal.canSave,false)
+   action.value='store'
+   field('fields').onchange({type:'change',target:action})
+   await apply()
+   const text=field('message').textContent
+   a.match(text,/Draft change ready/)
+   a.equal(text.includes('child bridge'),warn)
+   if(warn)a.match(text,/Homebridge version.*child bridge.*close the tab without saving again/i)
+   a.equal(modal.canSave,true)
+   modal.save()
+   a.equal(modal.updates,1)
+   a.deepEqual(modal.saved,{...block,name:'Garden',enabled:false,enableControl:false,
+     duration:60,maximumDuration:300,programDraft:'sample'})
+ }
+})
 test('a draft with no link cannot acquire unreviewed durations through a hidden input',async()=>{
  const block={platform:prior.platform}
  const modal=settingsModal(block)

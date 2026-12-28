@@ -392,7 +392,15 @@ test('a manual countdown cannot survive a changed binding, a late reply or a com
     a.deepEqual(f.history,[peer])
   }
 })
+
+function holdProbeClocks(t){
+  // A slow configuration read must not consume this test's short deadline
+  // before the helper exists. Keep the real abort timer and pipe events.
+  t.mock.method(Date,'now',()=>0)
+  t.mock.method(performance,'now',()=>0)
+}
 test('an expired countdown view holds the reader until the helper actually closes',async t=>{
+  holdProbeClocks(t)
   let finish,signal
   const {handler,history}=setup(t,(_peer,s)=>new Promise(done=>{signal=s;finish=done}),
     {limit:20},{platforms:[{...block,enableControl:true}]})
@@ -1069,6 +1077,7 @@ test('disconnect aborts an outstanding host check and discards even a valid late
   a.deepEqual(history,[undefined])
 })
 test('late success cannot survive an aborted request',async t=>{
+  holdProbeClocks(t)
   const {read,history}=setup(t,(_,signal)=>new Promise(resolve=>{
     signal.addEventListener('abort',()=>resolve(estimate))
   }),{limit:10})
@@ -1084,6 +1093,7 @@ for(const action of Object.keys(lines))test(action+' timeout keeps all actions b
   const child=Object.assign(new EventEmitter(),{exitCode:null,signalCode:null,
     stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),
     kill(signal){kills.push(signal);return true}})
+  holdProbeClocks(t)
   const {read,cycle,time,countdown,refreshWeek,refreshDays,program,handler,history}=setup(t,(binding,signal,kind)=>history.length===1?
     inspect(binding,signal,()=>child,kind):kind==='cycle-days'?3:estimate,{limit:20})
   // A clean-looking line is never sufficient while the helper still owns its pipes.
@@ -1091,6 +1101,7 @@ for(const action of Object.keys(lines))test(action+' timeout keeps all actions b
   const start={weekly:read,'cycle-days':cycle,'weekly-status':refreshWeek,'cycle-days-status':refreshDays,
     'program-status':program,'check-host':()=>handler.checkHost({}),'time-idle':time,countdown}
   const pending=start[action]().then(value=>{reply=value})
+  a.equal(history.length,1)
   child.stdout.write(lines[action])
   for(const run of Object.values(start))a.deepEqual(await run(),{state:'busy'})
   await new Promise(done=>setTimeout(done,50))
