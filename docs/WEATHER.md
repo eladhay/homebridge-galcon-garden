@@ -1,6 +1,6 @@
 # Rain advice
 
-**Garden never pauses, skips or starts real watering based on weather.** Each recommendation concerns a proposed start in a draft. Check the active timer program independently before deciding what to do.
+**Garden never pauses, skips or starts real watering based on weather.** You can review a draft or compare a saved plan with the timer before asking for a forecast. Check the active timer program independently before deciding what to do.
 
 ## Try sample weather
 
@@ -20,9 +20,9 @@ This optional setup links an empty local record to one saved timer. The record c
 4. Only on a genuine first visit, read both choices. Select **Cancel setup** to leave without creating anything, or check both boxes and choose **Create local history**. Creation takes effect immediately. The Homebridge Save button is separate.
 5. Reopen the editor and check again. If a visit ended unexpectedly, inspect the result before taking any other action. A timeout can leave a record on disk. Preserve the profile if the check fails.
 
-These screenshots show two sample profiles in the earlier UI trial. Both use the same fictional timer address.
+The examples below use two independent sample profiles and the same fictional timer address.
 
-| Weekly example before creation | Cyclic example after reopening |
+| Weekly example before creation | Cyclic example after checking again |
 | --- | --- |
 | ![Both first-use choices for a sample Weekly timer](images/history-setup.png) | ![A linked record for a sample Cyclic timer](images/history-linked.png) |
 
@@ -32,24 +32,32 @@ Keep the entire Homebridge profile and its backups private. Replacing the profil
 
 Use **Plugin Config → Programs & rain → Rain advice → Check weather here**. Start with [linked rain history](#local-rain-history). Keep the saved draft open, choose **Ready and idle** and leave **Check before the next start** clear. If you edit the draft, restore or reopen the saved version first.
 
-1. Select **Review saved plan**. This reads the local profile. Confirm the timer ending, plan, next start, time zone, duration and thresholds. No Bluetooth or weather request has been sent.
+The screenshots use fictional settings in the installed editor. The examples switch between two separate plans. The test simulated the timer and intercepted the forecast request.
+
+1. Select **Review saved plan**. Check the timer ending, plan, next start, time zone, duration and rain thresholds. This step reads the local profile only. In this Cyclic example you can still cancel without using Bluetooth.
+
+   ![Cyclic plan ready for a separate timer check](images/saved-weather-review.png)
+
 2. Close Galcon BT. If the timer is idle and the review looks right, choose **Check timer once** within two minutes. The reader checks status around two program readings. This can briefly delay Stop. If a pause is possible, check **Rain off** and **Next irrigation** in Galcon BT. Disconnect and use **Read stored program** before relying on advice.
-3. After a match, stop here if you only wanted to compare. **Cancel review** drops the match. To see weather, enter a nearby area and review the rounded numbers. Choose **Share this rounded area once with Open-Meteo** and **Check weather for this match** within 40 seconds. Keep the panel visible.
-4. Homebridge rechecks the local records once before the browser asks for weather. That last check uses the recent match without a second Bluetooth session. Look at **Next three times** for the result. A match describes stored fields. It cannot establish which program will run, ownership of a pause, clock accuracy or actual water flow.
+
+3. After a match, choose **Cancel review** to finish without sharing anything. For a forecast, enter a nearby area and check the rounded numbers. Within 40 seconds, select **Share this rounded area once with Open-Meteo** and choose **Check weather for this match**. Each request needs fresh consent. Keep the panel visible.
+
+   ![Weekly match with the rounded area and one-time consent selected](images/saved-weather-match.png)
+
+4. Homebridge rechecks the local records before the browser asks for weather. This uses the recent match without a second Bluetooth session. Look at **Next three times**. In the Cyclic example below, the forecast expires before the first two starts. The third lacks twelve full hours of data. All three need another look before you decide whether to water.
+
+   ![Cyclic weather results with two Recheck messages and incomplete coverage](images/saved-weather-result.png)
+
+**If the review stops**
+
+- **No fresh match** means Garden could not confirm the saved plan against the timer. Compare the duration, days and start times. Leave the program unchanged while you check.
+- **No area shared** can appear if someone saves the profile again after the match. Reopen the saved settings and start a new review. Your previous consent has cleared.
+
+A match describes stored fields. It cannot establish which program will run, ownership of a pause, clock accuracy or actual water flow.
 
 If **Could not confirm idle** appears, the review has ended. Check **Rain off** and **Status → Next irrigation** in Galcon BT. Leave any intended pause in place. Disconnect the app and, when the timer is idle, choose [Read stored program](CONFIG.md#read-the-stored-program). Reopening the weather panel or seeing a zero rain indicator alone leaves the warning in place. Once the check clears it, start a new review and choose whether to share your area again.
 
 The match expires. Close the panel to abandon the review. A cancelled request cannot retract an area already sent. A failed check never selects a draft forecast for you. Normal draft checks remain separate. No history entry, pause, schedule change or watering command results from this review.
-
-**What the review looks like in Plugin Config**
-
-| Before Bluetooth | After the timer matches |
-| --- | --- |
-| ![Cyclic sample showing a separate timer check](images/saved-weather-review.png) | ![Weekly sample with a rounded area and one-time weather confirmation](images/saved-weather-match.png) |
-
-These are two examples from the installed Homebridge editor with a simulated timer. The Weekly example uses fictional coordinates and shows an earlier version of the consent label. The current checkbox says **Share this rounded area once with Open-Meteo**. Each new request needs fresh consent. The browser test intercepted the weather request. In the Cyclic example below, the forecast will expire before the first two starts. The third lacks twelve full hours of data. All three starts still need review.
-
-![Cyclic weather results with two Recheck messages and incomplete coverage](images/saved-weather-result.png)
 
 ## How the rain rule works
 

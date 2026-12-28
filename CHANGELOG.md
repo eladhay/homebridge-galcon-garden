@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.24 · Source preview
+
+The [rain guide](docs/WEATHER.md#review-the-saved-plan-before-sharing-weather) now shows how to compare a saved Weekly or Cyclic plan, approve one forecast request and interpret an incomplete result. It also explains what to do if settings change during review.
+
+The installed dashboard tests cover both matches and two cases that must keep the area private. The plugin code is unchanged from preview.23. The npm package remains private and `UNLICENSED`.
+
 ## 0.3.0-preview.23 · Source preview
 
 The npm package remains private and `UNLICENSED`. This preview adds an experimental editor to the earlier program reader.

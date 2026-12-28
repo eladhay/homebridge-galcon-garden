@@ -79,14 +79,14 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
     "docs/images/schedule-keep.png": [616, 128],
     "docs/images/schedule-off.png": [616, 92],
     "docs/images/rain-status.png": [1232, 622],
-    "docs/images/history-setup.png": [616, 380],
+    "docs/images/history-setup.png": [1232, 760],
     "docs/images/first-plan-first.png": [408, 922],
     "docs/images/first-plan-short.png": [408, 809],
     "docs/images/first-plan-match.png": [408, 790],
-    "docs/images/saved-weather-review.png": [270, 412],
-    "docs/images/saved-weather-match.png": [556, 727],
-    "docs/images/saved-weather-result.png": [308, 226],
-    "docs/images/history-linked.png": [338, 254],
+    "docs/images/saved-weather-review.png": [1060, 470],
+    "docs/images/saved-weather-match.png": [1112, 1454],
+    "docs/images/saved-weather-result.png": [1108, 468],
+    "docs/images/history-linked.png": [1232, 430],
     "docs/images/cyclic-tomorrow.png": [374, 649],
     "docs/images/cyclic-delay-today.png": [374, 688],
     "docs/images/cyclic-delay-tomorrow.png": [374, 688],
@@ -203,4 +203,15 @@ test('the draft guide includes both linked and unlinked Apply actions',()=>{
     assert.ok(text('docs/CONFIG.md').includes('**'+label+'**'),label)
   }
   assert.doesNotMatch(row,/Save to timer/)
+})
+
+test('saved weather instructions use the installed controls and recovery messages',()=>{
+  const guide=text('docs/WEATHER.md').split('## Review the saved plan before sharing weather')[1].split('\n## ')[0]
+  const editor=text('homebridge-ui/public/index.html')
+  for(const label of ['Review saved plan','Check timer once','Share this rounded area once with Open-Meteo',
+                     'Check weather for this match','No fresh match','No area shared']){
+    assert.ok(editor.includes(label),label)
+    assert.ok(guide.includes('**'+label+'**'),label)
+  }
+  for(const step of ['review','match','result'])assert.ok(guide.includes('images/saved-weather-'+step+'.png'))
 })

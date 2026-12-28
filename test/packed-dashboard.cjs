@@ -95,6 +95,14 @@ function channel(name,state){
         const packet=JSON.parse(item.slice(uiEvent.length))
         const requestId=packet[1]?.requestId
         assert.match(requestId,/^[1-9]\d*-[a-z0-9]+$/)
+        if(state.saved){
+          const {path,body}=packet[1]
+          assert.ok(['/rain-history','/rain-advice'].includes(path))
+          assert.deepEqual(packet,['request',{action:'request',path,body,requestId}])
+          const data=await state.saved({path,body})
+          send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
+          continue
+        }
         if(packet[1]?.path==='/check-host'||packet[1]?.path==='/check-bluez'){
           const {path}=packet[1], local=path==='/check-host'
           const body=local?{}:{confirm:'check-bluez-service'}
@@ -360,12 +368,7 @@ async function checkOverlappingDialogs(page){
   assert.equal(await page.locator('ngb-modal-window').count(),0)
 }
 
-async function checkArea({page,field,save,state,configPath}){
-  const before=await fs.readFile(configPath)
-  // A sandboxed srcdoc may fire load before Chrome attaches its Playwright
-  // session. Make one round trip into that frame so the mocked clock and
-  // request interception are ready before the editor spends its consent.
-  const panel=field('areaPanel')
+async function attachForecast(page,panel){
   await page.exposeFunction('gardenForecastAttached',()=>
     panel.locator('iframe').contentFrame().locator('html').evaluate(()=>true))
   await panel.evaluate(node=>{
@@ -378,6 +381,15 @@ async function checkArea({page,field,save,state,configPath}){
       if(frame.isConnected&&frame.onload===loaded)loaded.call(frame,event)
     },true)
   })
+}
+
+async function checkArea({page,field,save,state,configPath}){
+  const before=await fs.readFile(configPath)
+  // A sandboxed srcdoc may fire load before Chrome attaches its Playwright
+  // session. Make one round trip into that frame so the mocked clock and
+  // request interception are ready before the editor spends its consent.
+  const panel=field('areaPanel')
+  await attachForecast(page,panel)
   const lat=field('areaLat'),lon=field('areaLon'),consent=field('areaConsent'),check=field('areaCheck')
   const cancel=field('areaCancel'),later=field('areaLater'),lead=field('areaLead')
   if(!await field('areaPanel').evaluate(panel=>panel.open))await field('areaPanel > summary').click()
@@ -1446,7 +1458,7 @@ module.exports=async function dashboard(options){
     args:['--disable-background-networking','--disable-component-update','--host-resolver-rules=MAP * ~NOTFOUND'],
     env:{HOME:tmp,TMPDIR:tmp,TZ:'UTC',LANG:'en_US.UTF-8',PATH:process.env.PATH}
   })
-  let cards
+  let cards,savedWeather
   try{
     const contextOptions={viewport:{width:1150,height:960},locale:'en-US',
       deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown'].includes(flag))?2:1,
@@ -1470,6 +1482,8 @@ module.exports=async function dashboard(options){
         assert.deepEqual(probe.errors,[])
       }
     })
+    savedWeather=await require('./packed-saved-weather.cjs')({
+      browser,options,contextOptions,routes,fileStore,attachForecast,origin})
     const context=await browser.newContext(contextOptions)
     const api=await routes(context,options,store,state)
     try{
@@ -1494,6 +1508,6 @@ module.exports=async function dashboard(options){
   }finally{state.reader?.close();await browser.close()}
   const hb=process.env.HOMEBRIDGE_ROOT||'/usr/local/lib/node_modules/homebridge'
   const boots=require('./boot.cjs').checkDashboardBoot(tmp,hb,linked)
-  return {cards,visits:state.requests,forecastChecks:forecasts,missingScriptBlocked:true,drafts:['weekly','cyclic'],removed:true,
+  return {cards,savedWeather,visits:state.requests,forecastChecks:forecasts,missingScriptBlocked:true,drafts:['weekly','cyclic'],removed:true,
     backups:state.saves,guidedLink:true,schedulePermission:state.permission,boots}
 }

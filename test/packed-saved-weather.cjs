@@ -1,0 +1,254 @@
+'use strict'
+
+// Exercise the installed saved-plan review through the UI X plugin page.
+// Only the radio sample, program catalog and provider are fixtures. Host
+// time is scoped to a separate worker so the dashboard's own clock is intact.
+const assert=require('node:assert/strict')
+const {Worker,isMainThread,parentPort,workerData}=require('node:worker_threads')
+const {join}=require('node:path')
+const fs=require('node:fs/promises')
+const {once}=require('node:events')
+const start=Date.UTC(2027,0,1,6,30)
+const peer={address:Array(6).fill('C2').join(':'),addressType:'public'}
+const line='Garden Weekly estimate | Sun Tue Fri | Start 3 | 07:00 | 9 min'
+
+function settings(cyclic){
+  const plan=cyclic?{first:'2027-01-02',at:'07:00',unit:'days',every:3}:
+    {days:[0,2,5],starts:[null,null,'07:00',null]}
+  const draft={version:1,mode:cyclic?'cyclic':'weekly',zone:'UTC',minutes:9,plan,
+    rain:{enabled:true,minimum:2,chance:60}}
+  return {platform:'GalconGarden',name:'Sample Garden',enabled:true,enableControl:false,
+    duration:60,maximumDuration:300,...peer,programDraft:JSON.stringify(draft)}
+}
+
+function host(){
+  const {file,installed,cyclic,mismatch}=workerData
+  const origin=performance.now()
+  Date.now=()=>start+Math.floor(performance.now()-origin)
+  const {openLocalProfile}=require(join(installed,'profile.cjs'))
+  const {rainSetup}=require(join(installed,'session.cjs'))
+  const {savedAdvice}=require(join(installed,'advice.cjs'))
+  let readings=0
+  const reader={
+    allowed:()=>true,
+    launch(path,msg){
+      assert.equal(path,file)
+      assert.equal(msg.action,'catalog')
+      return {done:Promise.resolve('catalog:0:-:-'),cancel(){}}
+    },
+    async probe(binding,signal,kind){
+      assert.deepEqual(binding,peer)
+      assert.equal(kind,'program-status')
+      assert.equal(++readings,1)
+      await require('node:timers/promises').setTimeout(2700,null,{signal})
+      return cyclic?{days:3,delay:1,at:'07:00',minutes:9}:mismatch?line.replace('9 min','8 min'):line
+    }
+  }
+  const history=rainSetup(file,args=>openLocalProfile(args,reader))
+  const advice=savedAdvice(file,reader)
+  parentPort.on('message',async request=>{
+    if(request==='close'){
+      advice.close()
+      history.close()
+      parentPort.close()
+      return
+    }
+    const child=request.path==='/rain-history'?history:advice
+    const data=await child.run(request.body)
+    parentPort.postMessage({data,readings})
+  })
+}
+
+if(!isMainThread)host()
+
+// Every host message has an exact shape. In particular the server never
+// receives the area, and the weather frame gets no visit or timer identity.
+function exchange(worker,events){
+  let first,visit,match,pending=false
+  return async({path,body})=>{
+    assert.equal(pending,false)
+    pending=true
+    const expected={
+      inspect:{action:'inspect'},link:{action:'link',firstUse:true,linkHistory:true,visit:first},
+      review:{action:'review'},compare:{action:'compare',checkTimer:true,visit},
+      recheck:{action:'recheck',match},cancel:{action:'cancel'}
+    }
+    assert(Object.hasOwn(expected,body.action))
+    assert.deepEqual(body,expected[body.action])
+    if(body.action!=='cancel')assert.equal(path,['inspect','link'].includes(body.action)?'/rain-history':'/rain-advice')
+    const signal=AbortSignal.timeout(8000)
+    const response=once(worker,'message',{signal})
+    worker.postMessage({path,body})
+    const [{data,readings}]=await response
+    if(data.state==='new')first=data.visit
+    if(data.state==='ready')visit=data.visit
+    if(data.state==='matched')match=data.match
+    if(body.action!=='cancel')events.push([body.action,data.state,readings])
+    pending=false
+    return data
+  }
+}
+
+async function closeHost(worker,closed){
+  // A stuck message port must fail the job without keeping Node alive.
+  let timer
+  try{
+    worker.postMessage('close')
+    const [status]=await Promise.race([closed,new Promise((_,reject)=>{
+      timer=setTimeout(()=>reject(new Error('Weather worker did not close')),2000)
+    })])
+    assert.equal(status,0)
+  }catch(error){
+    await worker.terminate()
+    throw error
+  }finally{
+    clearTimeout(timer)
+  }
+}
+
+async function run({browser,options,contextOptions,routes,fileStore,attachForecast,origin}){
+  const previous=options.ui.configService.configPath
+  const capture=process.argv.includes('--capture-saved-weather')
+  const samples=capture&&process.env.GARDEN_SAMPLES
+  if(capture){
+    assert(samples)
+    await fs.mkdir(samples,{mode:0o700})
+  }
+  const summary=[]
+  for(const kind of ['weekly','cyclic','different-duration','edited-after-match']){
+    const cyclic=kind==='cyclic',mismatch=kind==='different-duration'
+    const changed=kind==='edited-after-match'
+    const store=await fileStore(options)
+    const file=store.configPath
+    const profile=JSON.stringify({bridge:store.bridge,accessories:[],platforms:[settings(cyclic)]})
+    await fs.writeFile(file,profile,{flag:'wx',mode:0o600})
+    const events=[],errors=[]
+    let api,context,worker,closed
+    try{
+      context=await browser.newContext(capture?{
+        ...contextOptions,viewport:{width:1840,height:1160},deviceScaleFactor:2
+      }:contextOptions)
+      options.ui.configService.configPath=file
+      worker=new Worker(__filename,{execArgv:[],workerData:{
+        installed:join(options.publicPath,'..','rain'),file,cyclic,mismatch}})
+      closed=once(worker,'exit').catch(()=>{errors.push('Worker error');return [-1]})
+      const state={errors,requests:0,pluginRequests:0,saves:0,lookups:0,saved:exchange(worker,events)}
+      api=await routes(context,options,store,state)
+      const page=await context.newPage()
+      page.setDefaultTimeout(10000)
+      await page.clock.install({time:new Date(start)})
+      page.on('pageerror',()=>errors.push('Page error'))
+      page.on('crash',()=>errors.push('Renderer crash'))
+      const frame=page.frameLocator('iframe')
+      const field=id=>frame.locator('#'+id)
+      const check=field('areaCheck'),consent=field('areaConsent')
+      const save=page.getByRole('button',{name:'Save',exact:true})
+      async function picture(id,fileName){
+        if(!capture||mismatch||changed)return
+        const png=await field(id).screenshot({animations:'disabled'})
+        await fs.writeFile(join(samples,fileName+'.png'),png,{mode:0o600,flag:'wx'})
+      }
+      async function open(id){
+        if(!await field(id).evaluate(el=>el.open))await field(id+' > summary').click()
+      }
+      await page.goto(origin+'/plugins')
+      await page.getByRole('button',{name:'Plugin Actions'}).click()
+      await page.getByText('Plugin Config',{exact:true}).first().click()
+      await save.waitFor()
+      await field('gg-history').waitFor()
+      await open('gg-history')
+      await field('gg-history-inspect').click()
+      await field('gg-history-new').waitFor()
+      const create=field('gg-history-create')
+      assert(await create.isDisabled())
+      await field('gg-history-first').check()
+      assert(await create.isDisabled())
+      await field('gg-history-link').check()
+      if(!cyclic)await picture('gg-history','history-setup')
+      await create.click()
+      await field('gg-history-note').filter({hasText:'History created'}).waitFor()
+      await field('gg-history-inspect').click()
+      await field('gg-history-note').filter({hasText:'History linked'}).waitFor()
+      if(cyclic)await picture('gg-history','history-linked')
+      const log=join(store.folder,'.galcon-rain')
+      const head=join(log,(await fs.readdir(log)).find(f=>/^rain-[a-f0-9]{64}$/.test(f)),'head')
+      const before=await fs.readFile(head)
+      const expected=[['inspect','new',0],['link','created',0],['inspect','linked',0]]
+      assert.deepEqual(events,expected)
+      await open('gg-programs')
+      await open('areaPanel')
+      await attachForecast(page,field('areaPanel'))
+      await field('savedWeatherReview').click()
+      await field('savedWeatherRead').waitFor()
+      expected.push(['review','ready',0])
+      assert.deepEqual(events,expected)
+      assert.equal(state.lookups,0)
+      assert(await consent.isDisabled()&&await check.isDisabled())
+      if(cyclic)await picture('savedWeather','saved-weather-review')
+      await field('savedWeatherRead').click()
+      const info=field('savedWeatherInfo')
+      if(mismatch){
+        await info.filter({hasText:'No fresh match'}).waitFor()
+        expected.push(['compare','blocked',1])
+        assert(await check.isDisabled()&&!await consent.isChecked())
+      }else{
+        await info.filter({hasText:'program matched'}).waitFor()
+        expected.push(['compare','matched',1])
+        assert.deepEqual(events,expected)
+        await field('areaLat').fill('52.5432')
+        await field('areaLon').fill('-13.4789')
+        assert.match(await field('areaStatus').textContent(),/52\.5, -13\.5/)
+        assert.match(await field('areaPrivacy').textContent(),/Open-Meteo.*IP address/)
+        assert.equal(await consent.locator('..').innerText(),'Share this rounded area once with Open-Meteo.')
+        assert(await check.isDisabled()&&!await consent.isChecked())
+        await consent.check()
+        assert.equal(await check.textContent(),'Check weather for this match')
+        if(!cyclic)await picture('areaPanel','saved-weather-match')
+        assert.equal(state.lookups,0)
+        assert.deepEqual(events,expected)
+        if(changed){
+          // Another dashboard saved after the match. The same parsed
+          // settings on a different file revision still need a new review.
+          await fs.writeFile(file,profile+'\n')
+          expected.push(['recheck','blocked',1])
+          await check.click()
+          await field('forecastMessage').filter({hasText:'No area shared'}).waitFor()
+          assert.equal(await field('areaPanel iframe').count(),0)
+        }else{
+          expected.push(['recheck','current',1])
+          let checked=false
+          state.forecast={kind:'wet',midnight:Date.UTC(2027,0,1)/1000,release:Promise.resolve(),
+            checked(){assert.deepEqual(events,expected);checked=true}}
+          await check.click()
+          await field('forecastMessage').filter({hasText:'One-time forecast'}).waitFor()
+          assert(checked)
+          assert.equal(await field('occurrences').locator('.planRow').count(),3)
+          if(cyclic){
+            const labels=await field('occurrences').locator('.planRow small').allTextContents()
+            assert.deepEqual(labels,['Recheck','Recheck','Review'])
+            await picture('occurrences','saved-weather-result')
+          }
+        }
+        assert(!await consent.isChecked()&&await check.isDisabled())
+        assert.equal(await field('areaLat').inputValue()+await field('areaLon').inputValue(),'')
+      }
+      assert.deepEqual(events,expected)
+      assert.equal(state.lookups,mismatch||changed?0:1)
+      assert(await save.isDisabled())
+      assert.equal(state.saves,0)
+      assert.equal(await fs.readFile(file,'utf8'),changed?profile+'\n':profile)
+      assert.deepEqual(await fs.readFile(head),before)
+      summary.push({kind,readings:events.at(-1)[2],weather:state.lookups,saves:state.saves})
+    }finally{
+      options.ui.configService.configPath=previous
+      try{
+        try{await api?.close()}finally{await context?.close()}
+      }finally{
+        if(worker)await closeHost(worker,closed)
+      }
+      assert.deepEqual(errors,[])
+    }
+  }
+  return summary
+}
+module.exports=run
