@@ -88,23 +88,27 @@ jobs:
       - name: Verify rain consent and timing in Chrome with the network blocked
         if: matrix.node == 24
         run: node tools/check-rain-page.cjs
-      - name: Test offline discovery, dashboard saves and the editor with pinned UI X
+      - name: Prepare pinned Homebridge UI X test files
         if: matrix.node == 24
         run: |
-          cd "$RUNNER_TEMP"
-          npm pack homebridge-config-ui-x@5.30.2 --ignore-scripts --silent
-          mkdir garden-ui
-          tar -xzf homebridge-config-ui-x-5.30.2.tgz -C garden-ui --strip-components=1 \
-            package/dist/modules/plugins/plugins.service.js package/dist/core/regex.constants.js \
-            package/dist/modules/config-editor/config-editor.service.js package/dist/core/fs/json-file-store.service.js \
-            package/dist/modules/custom-plugins/plugins-settings-ui/plugins-settings-ui.service.js \
-            --wildcards --wildcards-match-slash 'package/public/*'
-          cd "$GITHUB_WORKSPACE"
-          node test/packed.cjs --check-ui "$RUNNER_TEMP/garden-ui" --check-dashboard
-          node tools/check-config-preview.cjs "$RUNNER_TEMP/garden-ui/public/assets/plugin-ui-utils/ui.js"
-      - name: Install by name, upgrade and roll back using a temporary loopback registry
+          for version in 5.30.2 5.31.0; do
+            npm pack "homebridge-config-ui-x@$version" --pack-destination "$RUNNER_TEMP" --ignore-scripts --silent
+            python3 -ISB test/prepare-ui.py "$version" "$RUNNER_TEMP"
+          done
+      - name: Check UI X 5.30.2 discovery, plugin card, dashboard saves and registry upgrade
         if: matrix.node == 24
-        run: node test/upgrade.cjs --registry "$RUNNER_TEMP/garden-ui"
+        run: |
+          ui="$RUNNER_TEMP/garden-ui-5.30.2"
+          node test/packed.cjs --check-ui "$ui" --check-dashboard
+          node tools/check-config-preview.cjs "$ui/public/assets/plugin-ui-utils/ui.js"
+          node test/upgrade.cjs --registry "$ui"
+      - name: Check UI X 5.31.0 discovery, plugin card, dashboard saves and registry upgrade
+        if: matrix.node == 24
+        run: |
+          ui="$RUNNER_TEMP/garden-ui-5.31.0"
+          node test/packed.cjs --check-ui "$ui" --check-dashboard
+          node tools/check-config-preview.cjs "$ui/public/assets/plugin-ui-utils/ui.js"
+          node test/upgrade.cjs --registry "$ui"
       - name: Run simulated countdown in real time
         if: github.event_name == 'workflow_dispatch' && inputs.realtime && !inputs.extended && matrix.node == 24
         run: node test/realtime.cjs

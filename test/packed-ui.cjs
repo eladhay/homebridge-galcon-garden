@@ -10,17 +10,32 @@ const {readFile, readdir, realpath} = require('node:fs/promises')
 const {dirname, join, resolve, sep} = require('node:path')
 const {runInNewContext} = require('node:vm')
 
+// The service, exported constants and browser entry point must all come
+// from the same release. CI also checks the entire tarball before extraction.
+const releases=[
+  {version:'5.30.2',
+    serviceHash:'503e1ce61d00006c66d971589699934eb8894f756d816249eeded6c4759dd10c',
+    patterns:'8ba12617ed4a0f3eb528120f4b818d2909ffa078aecffcf60972b8ee715e2c4f',
+    index:'151d0e62033413d37c930ac8bf6233c74cb5acf4f52e59bd034e9748ff1714b2'},
+  {version:'5.31.0',
+    serviceHash:'660fd3d871488fb0642d23dc1357a4aec575aed6a7a0d20039ffba22146c46cf',
+    patterns:'657219da5ee640dfe3629c226ab7189e8a0c9a7b0ae856c44f574852c6f241cc',
+    index:'5faa61830c0563053145bd6047af3b0fcc6f87b2429ac96e9b71cf014ee16ac9'}
+]
+const hash=data=>createHash('sha256').update(data).digest('hex')
+
 function loadUi(uiRoot, tmp) {
+  const index=hash(readFileSync(join(uiRoot,'public','index.html')))
+  const release=releases.find(row=>row.index===index)
+  assert.ok(release,'Expected a reviewed Homebridge UI X browser entry point')
+  const {version}=release
   function pinned(file, sha256) {
     const data=readFileSync(join(uiRoot,'dist',file))
-    assert.equal(createHash('sha256').update(data).digest('hex'),sha256,
-      'Expected reviewed Homebridge UI X 5.30.2 '+file)
+    assert.equal(hash(data),sha256,'Expected reviewed Homebridge UI X '+version+' '+file)
     return data.toString('utf8')
   }
-  const service=pinned('modules/plugins/plugins.service.js',
-    '503e1ce61d00006c66d971589699934eb8894f756d816249eeded6c4759dd10c')
-  const constants=pinned('core/regex.constants.js',
-    '8ba12617ed4a0f3eb528120f4b818d2909ffa078aecffcf60972b8ee715e2c4f')
+  const service=pinned('modules/plugins/plugins.service.js',release.serviceHash)
+  const constants=pinned('core/regex.constants.js',release.patterns)
   // Omit module imports and Nest decorators. UI X sees no host environment
   // or network client. The save fixture has its own limited file access.
   const body=service.slice(service.indexOf('let PluginsService = class'),service.indexOf('\nPluginsService = PluginsService_1 = __decorate'))
@@ -30,14 +45,15 @@ function loadUi(uiRoot, tmp) {
     dirname,join,resolve,sep,existsSync,readdir,realpath,
     pathExists:existsSync,pathExistsSync:existsSync,
     readJson:async file=>JSON.parse(await readFile(file,'utf8')),
+    gt:(a,b)=>{assert.equal(a,b);return false},
     cpus:()=>[{}],pLimit:()=>task=>task()
   })
-  return {prototype,patterns,pinned}
+  return {prototype,patterns,pinned,version}
 }
 
 module.exports=async function checkUi(uiRoot, modules, name, onReopen) {
   const tmp=dirname(modules)
-  const {prototype,patterns,pinned}=loadUi(uiRoot,tmp)
+  const {prototype,patterns,pinned,version}=loadUi(uiRoot,tmp)
   async function discover(customPluginPath) {
     const ui=Object.assign(Object.create(prototype),{
       configService:{customPluginPath,strictPluginResolution:true},
@@ -73,9 +89,9 @@ module.exports=async function checkUi(uiRoot, modules, name, onReopen) {
   assert.equal(publicPath,join(dest,'homebridge-ui','public'))
   assert.match(await readFile(join(publicPath,'index.html'),'utf8'),/<script src="editor\.js"><\/script>/)
   assert.ok((await readFile(join(publicPath,'editor.js'))).length)
-  const options={tmp,ui,name,schema,publicPath,patterns,pinned,onReopen}
+  const options={tmp,ui,name,schema,publicPath,patterns,pinned,onReopen,version}
   const draft=await require('./packed-ui-save.cjs')(options)
-  const result={version:'5.30.2',packageRootMatches,moduleDirectoryMatches,customUi:schema.customUi,draft}
+  const result={version,packageRootMatches,moduleDirectoryMatches,customUi:schema.customUi,draft}
   if(process.argv.includes('--check-dashboard')){
     result.dashboard=await require('./packed-dashboard.cjs')({...options,uiRoot})
   }

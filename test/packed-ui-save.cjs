@@ -1,6 +1,6 @@
 'use strict'
 
-// UI X 5.30.2 plugin-config endpoint, below the browser and HTTP layers.
+// UI X 5.30.2 and 5.31.0 share this plugin-config endpoint.
 const assert=require('node:assert/strict')
 const {randomBytes}=require('node:crypto')
 const fs=require('node:fs/promises')

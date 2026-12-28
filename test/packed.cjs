@@ -99,7 +99,7 @@ async function check(tmp) {
   if(uiFlag!==-1){
     stage='UI X dashboard'
     const uiRoot=process.argv[uiFlag+1]
-    assert.ok(uiRoot&&!uiRoot.startsWith('--'),'Pass the UI X 5.30.2 package directory after --check-ui')
+    assert.ok(uiRoot&&!uiRoot.startsWith('--'),'Pass a reviewed UI X package directory after --check-ui')
     ui=await require('./packed-ui.cjs')(uiRoot,local,manifest.name,block=>saved.push(block))
     assert.equal(saved.length,dashboard?5:2)
   }

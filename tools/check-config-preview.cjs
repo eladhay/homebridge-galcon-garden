@@ -659,7 +659,7 @@ function withHelper(page,path){
   const source=readFileSync(path)
   assert.equal(createHash('sha256').update(source).digest('hex'),
     '1289940c91868721b8df0d22d0c68c06b32ebdc16a64dcab9ee694d955c13516',
-    'Expected the reviewed Homebridge Config UI X 5.30.2 browser helper')
+    'Expected the reviewed Homebridge Config UI X 5.30.2 / 5.31.0 browser helper')
   const marker='window.homebridge=Object.freeze({'
   assert.equal(page.split(marker).length,2)
   const helper=source.toString('utf8').replace(/^\/\/# sourceMappingURL=.*$/m,'')
@@ -701,7 +701,7 @@ async function main(){
       }
       console.log('Weekly estimate, program comparison and stored Weekly and Cyclic patterns rendered with sample data.')
     }
-    console.log('Sample setup, consent, weekly comparison, narrow layout, cyclic, pause impact, rain, forecast import, Weekly estimate review, removal and discard passed in '+(webkit?'WebKit':'Chrome')+(file?' using the UI X 5.30.2 browser helper.':'.'))
+    console.log('Sample setup, consent, weekly comparison, narrow layout, cyclic, pause impact, rain, forecast import, Weekly estimate review, removal and discard passed in '+(webkit?'WebKit':'Chrome')+(file?' using the UI X 5.30.2 / 5.31.0 browser helper.':'.'))
     if(!file){
       phase=76
       await require('./check-inline-editor.cjs')()

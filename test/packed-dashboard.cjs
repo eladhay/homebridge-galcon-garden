@@ -12,15 +12,15 @@ const {join,resolve,normalize,extname}=require('node:path')
 const {runInNewContext}=require('node:vm')
 const load=createRequire(require.resolve('../tools/browser/package.json'))
 const {fileStore}=require('./packed-ui-save.cjs')
+const {checkProject,checkCards}=require('./packed-card.cjs')
 const Draft=require('../demo/draft')
 const Plan=require('../demo/planner')
 const origin='https://garden.invalid'
 const provider='https://api.open-meteo.com'
 const immediateForecasts=['wet','denied','distant','timeout','cancel']
 const forecasts=[...immediateForecasts,'scheduled']
-const version='5.30.2'
 
-function settings(){
+function settings(version){
   const env={instanceId:'sample',setupWizardComplete:true,lang:'en',platform:'linux',
     homebridgeInstanceName:'Practice',packageName:'homebridge-config-ui-x',packageVersion:version,
     homebridgeVersion:'2.5.1',nodeVersion:'v24.0.0',featureFlags:{},hasInstalledPlugins:true,
@@ -32,7 +32,7 @@ function settings(){
 
 // Exercise the actual wrapper, response headers and relative URLs. Use
 // only the asset handler on the prototype, never instantiate a UI service.
-async function wrap({ui,pinned,patterns,name,publicPath}){
+async function wrap({ui,pinned,patterns,name,publicPath,version}){
   const file=pinned('modules/custom-plugins/plugins-settings-ui/plugins-settings-ui.service.js',
     '2d1a91f97d7331c3ae8121473660f6841035b73931a8f49c8137b924f1f796bc')
   const body=file.slice(file.indexOf('let PluginsSettingsUiService = class'),
@@ -47,7 +47,7 @@ async function wrap({ui,pinned,patterns,name,publicPath}){
   const service=Object.assign(Object.create(prototype),{
     pluginsService:ui,loggerService:{error:assert.fail,warn:assert.fail},
     pluginUiMetadataCache:Object.assign(new Map(),{del:Map.prototype.delete}),pluginUiLastVersionCache:new Map(),
-    configService:{webRoot:'',uiSettings:settings,package:{version}}
+    configService:{webRoot:'',uiSettings:()=>settings(version),package:{version}}
   })
   const headers={}
   const reply={
@@ -285,11 +285,17 @@ async function routes(context,options,store,state){
       if(p==='/socket.io/'){
         return route.fulfill({body:await channelApi.receive(req,url),contentType:'text/plain'})
       }
-      if(p==='/api/auth/settings')return json(settings())
+      if(p==='/api/auth/settings')return json(settings(options.version))
       if(p==='/api/auth/session'||p==='/api/auth/noauth')return json({access_token:fixture})
       if(p==='/api/auth/check')return json(user)
       if(p==='/api/status/homebridge/child-bridges')return json([])
-      if(p==='/api/plugins')return json(await ui.getInstalledPluginsWithConfig())
+      // The 5.31 dashboard can request both inventories during setup.
+      if(options.version==='5.31.0'&&['/api/server/cached-accessories','/api/server/pairings'].includes(p)){
+        assert.equal(req.method(),'GET')
+        assert.equal(url.search,'')
+        return json([])
+      }
+      if(p==='/api/plugins')return json(state.card?[state.card]:await ui.getInstalledPluginsWithConfig())
       if(p==='/api/plugins/'+name+'/editor-context')return json(await ui.getEditorContext(name))
       if(p===pluginPath+'ticket')return json({ticket:'sample'})
       if(p===pluginPath+'session/revoke')return json({status:'OK'})
@@ -588,10 +594,7 @@ async function walkthrough(page,state,store,onReopen,downloads){
     assert.match(await field('gg-range').textContent(),/Bluetooth LE.*Linux Homebridge.*HOOBS.*direct range/)
     // The private plugin card can omit funding and author. Check the installed
     // editor itself, without opening a provider or disclosing the host address.
-    const project=field('gg-project').locator('a')
-    assert.deepEqual(await project.allTextContents(),['Author · Elad Hayun (eladhay)','GitHub Sponsors','PayPal','Ko-fi'])
-    assert.ok(await project.evaluateAll(items=>items.every(a=>a.getClientRects().length&&
-      a.target==='_blank'&&a.rel==='noopener noreferrer'&&a.referrerPolicy==='no-referrer')))
+    await checkProject(field('gg-project').locator('a'))
     if(state.missing){
       await frame.getByText(/close without saving/i).waitFor()
       assert.ok(await frame.locator('#gg-fields[disabled]').isVisible() && await field('gg-name').isDisabled())
@@ -1443,10 +1446,31 @@ module.exports=async function dashboard(options){
     args:['--disable-background-networking','--disable-component-update','--host-resolver-rules=MAP * ~NOTFOUND'],
     env:{HOME:tmp,TMPDIR:tmp,TZ:'UTC',LANG:'en_US.UTF-8',PATH:process.env.PATH}
   })
+  let cards
   try{
-    const context=await browser.newContext({viewport:{width:1150,height:960},locale:'en-US',
+    const contextOptions={viewport:{width:1150,height:960},locale:'en-US',
       deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown'].includes(flag))?2:1,
-      offline:true,serviceWorkers:'block',acceptDownloads:true,timezoneId:'UTC'})
+      offline:true,serviceWorkers:'block',acceptDownloads:true,timezoneId:'UTC'}
+    cards=await checkCards(options,async(card,check)=>{
+      const context=await browser.newContext(contextOptions)
+      const probe={card,errors:[],requests:0,pluginRequests:0,saves:0}
+      const api=await routes(context,options,store,probe)
+      try{
+        const page=await context.newPage()
+        page.setDefaultTimeout(7000)
+        page.on('crash',()=>probe.errors.push('Renderer crashed'))
+        page.on('pageerror',e=>probe.errors.push(e.message))
+        await page.goto(origin+'/plugins')
+        const result=await check(page)
+        assert.equal(probe.requests+probe.saves+probe.pluginRequests,0)
+        return result
+      }finally{
+        api.close()
+        await context.close()
+        assert.deepEqual(probe.errors,[])
+      }
+    })
+    const context=await browser.newContext(contextOptions)
     const api=await routes(context,options,store,state)
     try{
       const page=await context.newPage()
@@ -1470,6 +1494,6 @@ module.exports=async function dashboard(options){
   }finally{state.reader?.close();await browser.close()}
   const hb=process.env.HOMEBRIDGE_ROOT||'/usr/local/lib/node_modules/homebridge'
   const boots=require('./boot.cjs').checkDashboardBoot(tmp,hb,linked)
-  return {visits:state.requests,forecastChecks:forecasts,missingScriptBlocked:true,drafts:['weekly','cyclic'],removed:true,
+  return {cards,visits:state.requests,forecastChecks:forecasts,missingScriptBlocked:true,drafts:['weekly','cyclic'],removed:true,
     backups:state.saves,guidedLink:true,schedulePermission:state.permission,boots}
 }
