@@ -59,6 +59,13 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg p,#gg small{display:block;font-size:14px;margin:5px 0}
 #gg fieldset{border:0;min-width:0;padding:0;margin:0}
 #gg label{display:block;font-weight:600;margin:14px 0 3px;font-size:15px}
+#gg #gg-history-note:not(:empty){background:#ebf6f1;color:#153f33;border-left:3px solid #14785e;padding:10px 12px;margin:12px 0;overflow-wrap:anywhere;border-radius:4px 10px 10px 4px}
+#gg #gg-history-warning{color:#674216;background:#fff4df;padding:10px 12px;border-radius:9px}
+#gg #gg-history-new small{margin:10px 0 6px}
+#gg #gg-history-cancel{display:inline-block;background:transparent;color:inherit;box-shadow:inset 0 0 0 1px #8ba59b}
+#gg #gg-history-new:not([hidden]){display:contents}
+#gg #gg-history-create{margin-right:6px}
+#gg #gg-history [hidden]{display:none!important}
 #gg .gg-tick{display:flex;align-items:baseline;gap:10px}
 #gg small{opacity:.85}
 #gg textarea,#gg input[type=text],#gg select{display:block;border-radius:9px;border:1px solid #8ea399;font:inherit;max-width:100%;width:100%;padding:9px 12px;margin-top:6px;height:auto}
@@ -79,7 +86,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-host-check,#gg .gg-check{border:1px solid #98a89e88;border-radius:13px;padding:14px 16px;margin-bottom:14px}
 #gg-host-check p,#gg .gg-check p{margin:4px 0;line-height:1.4}
 #gg-host-check button,#gg .gg-check button{margin:7px 0 0;padding:9px 15px}
-#gg-host-report:not(:empty),#gg-idle-report:not(:empty){border-top:1px solid #98a89e88;padding-top:10px;margin-top:12px}
+#gg-host-report:not(:empty),#gg-schedule-report:not(:empty),#gg-idle-report:not(:empty){border-top:1px solid #98a89e88;padding-top:10px;margin-top:12px}
 #gg .gg-check{margin:13px 0 0}
 #gg .gg-check summary{font-weight:650;cursor:pointer;font-size:15px}
 #gg .gg-check[open] summary{margin-bottom:8px}
@@ -95,6 +102,11 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-stored-rain{margin:4px 12px 10px;padding:10px 12px;background:white;color:#173f34;border-radius:9px;line-height:1.45}
 #gg-stored-rain b,#gg-stored-rain span{display:block}
 #gg-stored-rain-result{white-space:pre-line}
+#gg #gg-first-report{margin:12px 0 8px;border-left:3px solid #607777;border-radius:6px;padding:10px 12px;background:#eff4f4;color:#203735;white-space:pre-line;overflow-wrap:anywhere}
+#gg #gg-first-report.gg-compare-match{border-color:#137357;background:#e4f5ee;color:#104e3c}
+#gg #gg-first-report.gg-compare-review{border-color:#aa5a16;background:#fff2db;color:#683b12}
+#gg #gg-first-report::first-line{font-weight:650}
+#gg #gg-first-help{overflow-wrap:anywhere}
 #gg-stored-credit{font-size:13px;line-height:1.5;margin-top:8px;overflow-wrap:anywhere}
 #gg-stored-credit a{color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 #gg-stored-rain b{font-size:13px;font-weight:650;margin-bottom:3px}
@@ -105,6 +117,30 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg #gg-rain-report p{margin:4px 0 0}
 #gg #gg-rain-value{border-top:1px solid currentColor;margin:10px 0 0;padding-top:8px;font-size:13px;line-height:1.4}
 #gg-stored-copy{margin-top:6px}
+#gg-remembered,#gg-alternatives{margin-top:16px;padding-top:12px;border-top:1px solid #98a89e88;overflow-wrap:anywhere}
+#gg #gg-remembered label,#gg #gg-alternatives label{margin:10px 0 0;font-size:14px}
+#gg #gg-alternative-choice{width:100%;max-width:100%;font-size:14px}
+#gg #gg-alternative-limit{border-left:3px solid #5f967a;padding:3px 11px;margin:9px 0}
+#gg #gg-alternative-note:not(:empty){margin:10px 0 0;padding:10px 12px;border-left:3px solid #5f967a;border-radius:4px;background:#edf5ef;color:#153e33;line-height:1.5}
+#gg #gg-remembered select{width:auto;min-width:9em}
+#gg #gg-saved-list:not(:empty){white-space:pre-line;margin-top:10px;line-height:1.7}
+#gg #gg-saved-match:not(:empty){border-left:3px solid #5f967a;padding:3px 11px;margin-top:9px}
+#gg-change{overflow-wrap:anywhere;margin-top:17px}
+#gg-change summary{display:list-item}
+#gg-change .gg-eyebrow{display:block;font-size:11px;letter-spacing:1.2px;font-weight:700;text-transform:uppercase}
+#gg-change dl{border-radius:12px;background:#edf5ef;color:#1c4336;margin:13px 0;padding:0 14px}
+#gg-change dl div{padding:10px 0}
+#gg-change dl div+div{border-top:1px solid #c4d7ca}
+#gg-change dd{margin:3px 0 0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+#gg-change dt{color:#3e6a53}
+#gg-change .gg-commit{display:flex;flex-wrap:wrap;gap:8px}
+#gg #gg-change-save{background:#913c1c}
+#gg #gg-change-cancel{background:#edf5ef;color:#204739}
+#gg-change-note:not(:empty){padding:10px 0 4px;font-weight:550}
+#gg-change-alert{color:#733410;background:#fff1db;padding:10px 12px;border-radius:9px}
+#gg-change-time{font-size:13px}
+#gg-duration-only,#gg-repeat-only,#gg-start-only{border-block-start:1px solid #cedfd7;padding-top:14px;margin-top:16px}
+#gg #gg-duration-check,#gg #gg-repeat-check{background:#edf5ef;color:#204739}
 #gg-copy-review{overflow-wrap:anywhere;border-left:3px solid #7ea693;margin-top:12px;padding:2px 0 3px 12px}
 #gg-copy-review strong{font-size:15px}
 #gg #gg-copy-cancel{background:transparent;color:inherit;text-decoration:underline;text-underline-offset:3px}
@@ -184,6 +220,18 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
           <small>Two readings agreed. The timer can return old settings. Check the active program and next irrigation in Galcon BT.</small>
         </div>
       </div>
+      <button id="gg-show-rain" type="button" aria-controls="gg-rain-check" aria-describedby="gg-stored-note" hidden>Show Rain off check</button>
+      <section id="gg-remembered" aria-labelledby="gg-saved-title" hidden>
+        <strong id="gg-saved-title">Remembered plans</strong>
+        <small id="gg-saved-help">Look up plans on this server without Bluetooth. To compare them, also read the stored program above.</small>
+        <label>Original start hour<select id="gg-saved-hour" class="form-select" aria-describedby="gg-saved-zone"></select></label>
+        <small id="gg-saved-zone"></small>
+        <button id="gg-saved-find" type="button" aria-describedby="gg-saved-help" disabled>Find remembered plans</button>
+        <div role="status" aria-atomic="true">
+          <p id="gg-saved-list"></p>
+          <p id="gg-saved-match"></p>
+        </div>
+      </section>
       <div id="gg-stored-copy" hidden>
         <button type="button" id="gg-review-copy" aria-controls="gg-copy-review" aria-expanded="false">Review as draft</button>
         <div id="gg-copy-review" hidden>
@@ -195,6 +243,18 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
         </div>
       </div>
       <p id="gg-copy-result" role="status" tabindex="-1"></p>
+      <section id="gg-alternatives" aria-labelledby="gg-alternative-title" hidden>
+        <strong id="gg-alternative-title">Try a different plan</strong>
+        <small id="gg-alternative-help">Find plans that match this timer and start hour. A preview replaces both tabs. Your saved draft and timer stay unchanged.</small>
+        <p id="gg-alternative-limit" role="status" hidden></p>
+        <button type="button" id="gg-alternative-find" aria-describedby="gg-alternative-help gg-alternative-limit" disabled>Find alternatives</button>
+        <div id="gg-alternative-fields" hidden>
+          <label>Alternative plan<select class="form-select" id="gg-alternative-choice" autocomplete="off" disabled></select></label>
+        </div>
+        <p id="gg-alternative-note" role="status" aria-atomic="true"></p>
+        <button type="button" id="gg-alternative-fill" aria-describedby="gg-alternative-note" aria-controls="gg-learn" hidden disabled>Use this reading</button>
+        <button type="button" id="gg-alternative-preview" aria-describedby="gg-alternative-note" hidden disabled>Preview this plan</button>
+      </section>
     </details>
     <details id="gg-rain-check" class="gg-check" hidden>
       <summary>Check Rain off</summary>
@@ -205,6 +265,28 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
         <p id="gg-rain-note"></p>
         <small id="gg-rain-value" hidden></small>
       </div>
+      <button id="gg-show-program" type="button" aria-controls="gg-stored" aria-describedby="gg-rain-note" hidden>Show stored program check</button>
+    </details>
+    <details id="gg-learn" class="gg-check" hidden>
+      <summary>Remember a timer program</summary>
+      <p id="gg-learn-intro">Experimental · Find saved plans or remember the current Weekly or Cyclic program. A daily one-minute Weekly plan lets you switch to a three-day cycle and back. Other switches need two compatible plans.</p>
+      <label>Start hour on the timer<select id="gg-learn-hour" class="form-select"></select></label>
+      <small id="gg-learn-zone"></small>
+      <button type="button" id="gg-learn-list" disabled aria-describedby="gg-learn-list-help">Find remembered plans</button>
+      <small id="gg-learn-list-help">Check this server for plans and an interrupted save. This leaves the timer alone.</small>
+      <p id="gg-learn-list-result" style="white-space:pre-line" role="status" tabindex="-1"></p>
+      <button type="button" id="gg-first-check" aria-describedby="gg-first-help" hidden disabled>Check first saved plan</button>
+      <small id="gg-first-help" hidden></small>
+      <p id="gg-first-report" role="status" aria-atomic="true" tabindex="-1" hidden></p>
+      <label>Task<select id="gg-learn-task" class="form-select">
+        <option value="capture">Remember an existing plan</option>
+        <option value="recover">Verify an interrupted save</option>
+      </select></label>
+      <label><span id="gg-learn-from-label">Expected program</span><select id="gg-learn-from" class="form-select"></select></label>
+      <label id="gg-learn-after" hidden>Proposed program<select id="gg-learn-to" class="form-select"></select></label>
+      <p id="gg-learn-effect">Garden stores the complete program privately on this server after two independent Bluetooth checks. This does not change the timer.</p>
+      <button id="gg-learn-action" type="button" disabled aria-describedby="gg-learn-zone gg-learn-effect">Read twice and remember</button>
+      <p id="gg-learn-result" role="status" tabindex="-1"></p>
     </details>
     <details id="gg-snapshot" class="gg-check" hidden>
       <summary>Time left on a run</summary>
@@ -218,7 +300,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
     </details>
     <div id="gg-manual" hidden>
       <label class="gg-tick"><input id="gg-control" type="checkbox" autocomplete="off">Allow manual watering</label>
-      <small>Home can start timed runs and stop them early. Keep regular schedules in Galcon BT.</small>
+      <small id="gg-control-help">Home can start timed runs and stop them early. Keep regular schedules in Galcon BT.</small>
       <div id="gg-durations" hidden>
         <label>Maximum per run<select id="gg-cap" class="form-select"></select></label>
         <label>Default duration<select id="gg-length" class="form-select"></select></label>
@@ -240,15 +322,51 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
       </label>
       <small>Store saves only the selected program and rain rules. It does not activate a schedule, collect your location or change the manual controls.</small>
     </details>
+    <details id="gg-change" class="gg-check" hidden>
+      <summary>Change the timer program</summary>
+      <p id="gg-change-help">Experimental · After Replace preview, choose Find alternatives. A remembered daily one-minute Weekly plan can also support a switch to Cyclic every 3 days and back. Keep rain advice off. Review one change at a time.</p>
+      <button id="gg-change-check" type="button" aria-describedby="gg-change-help" disabled>Check change on timer</button>
+      <div id="gg-duration-only" hidden>
+        <strong>Duration only · Experimental</strong>
+        <p id="gg-duration-help">Copy a fresh reading and turn rain advice off. Change only the duration to 1–59 minutes. Keep the same Weekly days with Start 4 alone, or the same Cyclic interval and first day. Use a remembered plan of 1 or 15 minutes at the same whole hour (01:00–23:00). For Weekly it must run daily. For Cyclic it must run every 3 days with the same first day.</p>
+        <button id="gg-duration-check" type="button" aria-describedby="gg-duration-help" disabled>Check duration only</button>
+      </div>
+      <div id="gg-repeat-only" hidden>
+        <strong>Repeat only · Experimental</strong>
+        <p id="gg-repeat-help">Copy a fresh reading. Keep rain advice off, the same duration (1–59 minutes) and the same whole hour (01:00–23:00). Use a remembered plan of 1 or 15 minutes at that hour. For Weekly, start from a daily reference with Start 4 only and choose the weekdays. For Cyclic, use a reference every 3 days starting tomorrow and choose 3, 4 or 6 days. Keep tomorrow as the first day. Read the timer again before changing the duration.</p>
+        <button id="gg-repeat-check" type="button" aria-describedby="gg-repeat-help" disabled>Check repeat only</button>
+      </div>
+      <div id="gg-start-only" hidden>
+        <strong>Weekly start only · Experimental</strong>
+        <p id="gg-start-help">Move Start 4 between the hour and five past. Keep the same hour, every day and one minute. First remember the plan on the hour. Keep rain advice off.</p>
+        <button id="gg-start-check" type="button" aria-describedby="gg-start-help" disabled>Check start only</button>
+      </div>
+      <div id="gg-change-review" hidden>
+        <strong id="gg-change-title" tabindex="-1">Review future watering</strong>
+        <p id="gg-change-zone"></p>
+        <dl>
+          <div><dt class="gg-eyebrow">On the timer</dt><dd id="gg-change-before"></dd></div>
+          <div><dt class="gg-eyebrow">Proposed program</dt><dd id="gg-change-after"></dd></div>
+        </dl>
+        <p id="gg-change-alert">Saving replaces the program stored on the timer. It can change when watering starts, even if the bridge goes offline. Check the dates and time zone. In status-only mode, Home cannot stop watering. Keep the local shutoff accessible.</p>
+        <label class="gg-tick"><input id="gg-change-agree" type="checkbox" autocomplete="off">I checked both programs and want this change on the timer.</label>
+        <div class="gg-commit">
+          <button id="gg-change-save" type="button" aria-describedby="gg-change-alert gg-change-time" disabled>Save to timer</button>
+          <button id="gg-change-cancel" type="button">Cancel</button>
+        </div>
+        <p id="gg-change-time"></p>
+      </div>
+      <p id="gg-change-note" role="status" aria-atomic="true" tabindex="-1"></p>
+    </details>
     <div role="status" aria-atomic="true" id="gg-access" hidden>
       <div class="gg-caption">Apple Home after Save and restart</div>
       <strong id="gg-access-mode"></strong>
       <p id="gg-access-detail"></p>
-      <p id="gg-access-warning" hidden>Check that the water is off first. Saving does not stop a run or change the timer’s schedule.</p>
+      <p id="gg-access-warning" hidden>Check that the water is off first. Saving Homebridge settings does not stop a run or change the timer’s schedule.</p>
     </div>
     <button type="button" id="gg-apply" disabled>Apply to Homebridge</button>
   </fieldset>
-  <p role="status" id="gg-message">This editor never opens a valve. Applying changes stages them for review in Homebridge.</p>
+  <p role="status" id="gg-message">Apply stages settings for Homebridge review. It cannot start watering or change the timer’s program.</p>
   <div id="gg-project" role="group" aria-label="Author and optional support">
     <div id="gg-author"><a href="https://github.com/eladhay" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">Author · Elad Hayun (eladhay)</a></div>
     <div id="gg-support"><span>Support development</span><div><a href="https://github.com/sponsors/eladhay" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">GitHub Sponsors</a> <a href="https://paypal.me/eladhay" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">PayPal</a> <a href="https://ko-fi.com/eladhay" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">Ko-fi</a></div></div>
@@ -2002,7 +2120,8 @@ function weekly(snapshot){
     const hourly=forecastSource.data.payload.hourly
     const start=hourly.time.indexOf((Math.ceil(row.utc/3600000)+1)*3600)
     const changed=offset(row.utc)!==offset(hourly.time[start+11]*1000)
-    const rule=(rainAlert?'Forecast only. Check Rain off in Galcon BT before using rain advice.':
+    const rule=(rainAlert===draftHold?'Forecast only. '+draftHold:
+      rainAlert?'Forecast only. Check Rain off in Galcon BT before using rain advice.':
       (forecast.refreshBeforeStart?'Recheck before this start. The forecast expires first. ':'')+
       forecast.mm+' mm counted toward '+minimum+' mm. Rain and showers count at '+chance+'% chance or higher.')+
       (changed?' Clock change in this window. Follow the GMT offsets.':'')
@@ -2044,12 +2163,14 @@ function weekly(snapshot){
   const comparisons={weekly:new Map(),cyclic:new Map()}
   const rainCheck='Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.'
   let pastedCycle,rainAlert=''
+  const draftHold='To check rain advice for a remembered draft, choose Read stored program.'
   const rainReviewSteps='Check Rain off and Status → Next irrigation in Galcon BT. Disconnect the app and choose Read stored program before using rain advice.'
   // Both a refused program check and a nonzero indicator apply across drafts.
   // Only a new full program check on the same visible visit can retire it.
-  function rainReview(){
-    if(!rainAlert)return
-    const snapshot=()=>JSON.stringify([revision,forecastRevision,programInputs(),files.encode()])
+  function rainReview(includeDraft=false){
+    if(!rainAlert&&includeDraft!==true)return
+    const snapshot=()=>JSON.stringify([revision,forecastRevision,programInputs(),files.encode(),
+      includeDraft===true?$('startIn').value:null])
     try{
       const before=snapshot()
       return ()=>before===snapshot()
@@ -2072,7 +2193,7 @@ function weekly(snapshot){
       // A refused program read reports no indicator value. Preserve any
       // earlier explicit warning without inferring that a pause is active.
       if(refusal==='rain-indicator')rainAlert='A pause may be active. '+rainReviewSteps
-      else if(!rainAlert)rainAlert='Could not confirm idle. '+rainReviewSteps
+      else if(!rainAlert||rainAlert===draftHold)rainAlert='Could not confirm idle. '+rainReviewSteps
       example(true)
       return
     }
@@ -2201,7 +2322,7 @@ function weekly(snapshot){
   // Reading never edits a draft. Compare against both tabs so changing
   // tabs cannot hide a mismatch. A reviewed copy may refresh this one
   // comparison, leaving independent pasted and focused warnings intact.
-  function observeStored(record,started,canReviewRain,{weatherOnly=false}={}){
+  function observeStored(record,started,canReviewRain,rememberOnly=false,{weatherOnly=false}={}){
     observedProgram=undefined
     const zone=$('planZone').value,now=Date.now()
     const weekly=record.pattern==='weekly'
@@ -2222,15 +2343,21 @@ function weekly(snapshot){
       check={zone,matched:count,day,cycleKey:planKey({mode:here,plan,minutes,zone})}
     }
     function compare(){
+      // Remember can supply draft settings. Only a full stored-program read
+      // can replace comparison evidence or clear a pause warning.
+      if(rememberOnly){
+        if(!rainAlert)rainAlert=draftHold
+        return example(true)
+      }
       comparisons[here].set('Stored',{...check,pattern:here})
       comparisons[other].set('Stored',{pattern:here})
       return example(true)
     }
     let firstRain=compare()
     // A forecast may record a difference but cannot create a reference
-    // for copying a program into the draft.
+    // for copying, remembering or editing a program.
     if(weatherOnly)return !rainAlert&&planKey(draft)===planKey(currentDraft({forSave:true}))
-    observedProgram={started,zone,encoded,now,tick:performance.now()}
+    const observation=observedProgram={started,zone,encoded,now,tick:performance.now()}
     // A display remains useful even when a partial draft cannot be replaced.
     let original
     try{original=files.encode()}catch{return summary}
@@ -2240,7 +2367,8 @@ function weekly(snapshot){
     const inputsMatch=()=>programZone()===zone&&before===programInputs()
     function current(){
       try{
-        return !pending()&&!reading&&forecastSource!==settingsHold&&edits===revision&&weather===forecastRevision&&inputsMatch()&&
+        return (!rememberOnly||observation===observedProgram)&&!pending()&&!reading&&forecastSource!==settingsHold&&
+          edits===revision&&weather===forecastRevision&&inputsMatch()&&
           original===files.encode()&&storedDraft(record,started,Date.now(),zone)===encoded
       }catch{return false}
     }
@@ -2248,9 +2376,10 @@ function weekly(snapshot){
       if(!current())throw Error('changed')
       files.load(encoded)
       compare()
+      observation.copiedForDirect=true
     }
     // Copy can call compare() again. It cannot supply fresh evidence.
-    if(rainAlert&&canReviewRain&&current()){
+    if(!rememberOnly&&rainAlert&&canReviewRain&&current()){
       let verified=false
       try{verified=canReviewRain()===true}catch{}
       if(verified){
@@ -2258,7 +2387,7 @@ function weekly(snapshot){
         firstRain=compare()
       }
     }
-    const rain=storedRain(draft,started,now,firstRain)
+    const rain=rememberOnly?undefined:storedRain(draft,started,now,firstRain)
     // The stored plan and its forecast have independent clocks. A clock
     // correction can invalidate the forecast before the card expires.
     if(rain){
@@ -2291,6 +2420,285 @@ function weekly(snapshot){
     // Keep that field for guidance and give measured results their own field.
     const report=rain?.utc===undefined?{rain}:{forecast:rain}
     return {...summary,zone,first:plan.first,current,replace,...report}
+  }
+  // Each entry names a complete supported program. Two plans
+  // may share exactly one editable field with different enrolled values.
+  // The host still has to verify both complete records independently.
+  function programShape({mode,plan,zone,minutes},now,direct,forCapture=false){
+    const weekly=mode==='weekly',at=weekly?plan.starts[3]:plan.at
+    if(!/^(?:0[1-9]|1\d|2[0-3]):(?:00|05)$/.test(at))throw Error('shape')
+    const hour=Number(at.slice(0,2)),minute=Number(at.slice(3))
+    let repeat,mask,delay=0,options={}
+    if(weekly){
+      if(plan.starts.slice(0,3).some(value=>value!==null))throw Error('shape')
+      mask=plan.days.reduce((n,d)=>n|(1<<d),0)
+      if(mask===127&&minute===0&&[1,14,15].includes(minutes)){
+        options.duration=minutes
+        if(minutes===1)options.one_minute_mode=0
+      }
+      if(minutes===15&&minute===0&&[7,25,42,126,127].includes(mask))options.weekdays=mask
+      if(minutes===15&&mask===127){
+        options.minute=minute
+        if(!minute)options.day_mode=0
+      }
+      const names=mask===127?'Every day':plan.days.map(i=>days[i].slice(0,3)).join(', ')
+      repeat='Weekly · '+names+' · Start 4 only'
+    }else{
+      delay=Plan.startInDays(zone,now,plan.first)
+      if(plan.unit!=='days'||minute!==0)throw Error('shape')
+      if(minutes===15){
+        if(delay===1&&[3,4,6].includes(plan.every))options.interval=plan.every
+        if(plan.every===3&&(delay===0||delay===1))options.day_mode=1
+      }else if(minutes===1&&plan.every===3&&delay===0)options.one_minute_mode=1
+      repeat='Cyclic · Every '+plan.every+' days · First day '+plan.first+' · Delay '+(delay?'1 day':'0 days')
+    }
+    // Preserve the existing routes whenever the fixed part fits one.
+    // Otherwise carry both values so the host can verify the unedited part.
+    if(direct==='start'){
+      // The signed-in host must still verify the sealed one-minute daily frame.
+      if(!weekly||minutes!==1||mask!==127||plan.days.length!==7)throw Error('shape')
+      options={weekly_start_1:minute}
+    }else if(direct){
+      const value=weekly?mask:plan.every
+      const today=!weekly&&delay===0&&value===3&&direct==='duration'
+      if(!Number.isInteger(minutes)||minutes<1||minutes>59||minute!==0||!Number.isInteger(value)||
+          (weekly?value<1||value>127:!today&&(delay!==1||![3,4,6].includes(value))))throw Error('shape')
+      if(direct==='duration'&&value===(weekly?127:3)){
+        options=weekly?{weekly_minutes:minutes}:{cycle_minutes:minutes}
+      }else if(direct==='repeat'&&[1,15].includes(minutes)){
+        const field=(weekly?'weekly_days':'cycle_days')+(minutes===1?'_1':'')
+        options={[field]:value}
+      }else if(direct==='duration'||direct==='repeat'){
+        options={[weekly?'weekly_plan':'cycle_plan']:value*100+minutes}
+      }else throw Error('shape')
+    }
+    // There is no named transition for this delayed one-minute shape.
+    // Only an explicit projection from the copied reading may pair it.
+    const captureOnly=forCapture&&!weekly&&delay===1&&plan.every===3&&minutes===1
+    if(!Object.keys(options).length&&!captureOnly)throw Error('shape')
+    const first=Plan[mode]({...plan,zone,minutes,now,count:1})[0]
+    if(!first||first.reason||(!weekly&&first.date!==plan.first))throw Error('window')
+    const projection=(direct==='repeat'||direct==='start')&&weekly?' · Next planned date '+first.date:''
+    return {hour,delay,options,captureOnly,text:repeat+' · '+at+' · '+minutes+' min · '+zone+projection}
+  }
+  // Keep the source separate from the changing preview. Importing it and
+  // editing one setting is allowed. A new observation retires every offer.
+  function programEvidence(record,started,direct,forCapture=false){
+    const source=observedProgram,zone=programZone()
+    if(!source||source.zone!==zone||source.started!==started||!Number.isSafeInteger(started)||
+        started>source.now)throw Error('stale')
+    const date=Plan.localDate(zone,source.now)
+    if(Plan.localDate(zone,started)!==date)throw Error('window')
+    function sameRecord(){
+      const weekly=Object.getOwnPropertyDescriptor(record,'pattern')?.value==='weekly'
+      const keys=weekly?['state','pattern','line']:['state','pattern','days','delay','at','minutes']
+      return Reflect.ownKeys(record).length===keys.length&&keys.every(key=>{
+        const field=Object.getOwnPropertyDescriptor(record,key)
+        return field?.enumerable&&Object.hasOwn(field,'value')
+      })&&record.state==='program'&&(weekly?record.line.trim()===record.line:!Object.is(record.delay,-0))&&
+        storedDraft(record,started,source.now,zone)===source.encoded
+    }
+    function available(){
+      if(direct&&!source.copiedForDirect)throw Error('stale')
+      if(pending()||reading||review||until)throw Error('pending')
+      if(forecastSource===settingsHold||$('planScenario').value!=='good')throw Error('conflict')
+      for(const checks of Object.values(comparisons))for(const [origin,item] of checks){
+        // A difference from this snapshot is the purpose of the review.
+        if(item.interrupted||item.zoneChanged||(origin!=='Stored'&&(item.changed||item.text)))throw Error('conflict')
+      }
+      if($('rainOpt').checked)throw Error('rain')
+      if($('page').isConnected===false||$(mode==='weekly'?'weekPane':'cyclePane').hidden||
+          !(mode==='weekly'?previewWeek:previewCycle))throw Error('draft')
+    }
+    let last=source.now,lastTick=source.tick
+    function checkTime(){
+      const now=Date.now(),tick=performance.now()
+      if(tick<lastTick||!Rain.clockOK(source.now,source.tick,now,tick,last))throw Error('stale')
+      last=now
+      lastTick=tick
+      const latest=Math.max(now,source.now+Math.ceil(tick-source.tick))
+      if(latest-started>=300000)throw Error('stale')
+      if(Plan.localDate(zone,latest)!==date)throw Error('window')
+      return latest
+    }
+    available()
+    const now=checkTime()
+    if(!sameRecord())throw Error('stale')
+    let draft
+    try{draft=GardenDraft.encode(currentDraft({forSave:true}),Plan,now)}catch{throw Error('draft')}
+    const originalDraft=JSON.parse(source.encoded)
+    if(direct==='duration'&&draft!==GardenDraft.encode({...originalDraft,minutes:JSON.parse(draft).minutes},Plan,now))
+      throw Error('shape')
+    if(direct==='start'){
+      if(originalDraft.mode!=='weekly')throw Error('shape')
+      const starts=[...originalDraft.plan.starts]
+      starts[3]=JSON.parse(draft).plan.starts?.[3]
+      const plan={...originalDraft.plan,starts}
+      if(draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
+    }
+    if(direct==='repeat'){
+      const key=originalDraft.mode==='weekly'?'days':'every'
+      const plan={...originalDraft.plan,[key]:JSON.parse(draft).plan[key]}
+      if(plan[key]===undefined||draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
+    }
+    const from=programShape(originalDraft,now,direct,forCapture)
+    const hour=from.hour
+    function pair(to){
+      if(hour!==to.hour)throw Error('shape')
+      if(forCapture&&(from.captureOnly||to.captureOnly)){
+        const other=from.captureOnly?to:from
+        if(other.delay!==0||![0,1].includes(other.options.one_minute_mode))throw Error('shape')
+        // A delay change stays Cyclic in both directions. Only the exact
+        // one-minute, three-day shapes may use this distinct approval.
+        const field=other.options.one_minute_mode===1?'short_delay':'short_next_cycle'
+        return Object.freeze({field,current:Number(from.captureOnly),
+          proposed:Number(to.captureOnly),nextDay:true,date,zone,hour})
+      }
+      if(from.delay===to.delay&&JSON.stringify(from.options)===JSON.stringify(to.options))throw Error('same')
+      const changes=Object.keys(from.options).filter(key=>Object.hasOwn(to.options,key)&&from.options[key]!==to.options[key])
+      if(changes.length!==1)throw Error('shape')
+      const field=changes[0]
+      return Object.freeze({field,current:from.options[field],proposed:to.options[field],
+        nextDay:!!(from.delay||to.delay),date,zone,hour})
+    }
+    const inputs=()=>JSON.stringify([mode,planEdits,revision,forecastRevision,programInputs(),$('startIn').value])
+    const original=inputs()
+    let retired=false
+    function current(allowed){
+      if(retired)return false
+      try{
+        available()
+        if(source===observedProgram&&zone===programZone()&&original===inputs()&&draft===files.encode()&&
+            sameRecord()&&allowed(checkTime()))return true
+      }catch{ /* A stale review must never become current again. */ }
+      retired=true
+      return false
+    }
+    return {source,from,draft,date,hour,zone,now,current,checkTime,pair}
+  }
+  function programWindow(data,margin){
+    const {zone,hour,date,now}=data
+    // Today's whole hour is the boundary even for a :05 minute change,
+    // an excluded weekday or a cycle starting tomorrow. Reject DST ambiguity.
+    const start=Plan.dates({zone,days:[0,1,2,3,4,5,6],at:String(hour).padStart(2,'0')+':00',
+      minutes:15,now,count:1})[0]
+    if(!start||start.reason||start.date!==date||start.utc-data.checkTime()<margin)throw Error('window')
+    return ()=>data.current(at=>start.utc-at>=margin)
+  }
+  const programChange=(record,started)=>changePair(record,started,false)
+  function changePair(record,started,delayed){
+    const data=programEvidence(record,started,undefined,delayed)
+    const {from,draft,now,pair}=data
+    const current=programWindow(data,delayed?reviewLead:1800000)
+    const to=programShape(JSON.parse(draft),now,undefined,delayed)
+    const request=pair(to)
+    if(delayed&&!['short_next_cycle','short_delay'].includes(request.field))throw Error('shape')
+    return Object.freeze({request,before:from.text,after:to.text,current})
+  }
+  // A new integrated review needs the 30-minute margin, the entire Save
+  // budget and two seconds to offer approval (homebridge-ui/program.js).
+  // This cutoff restricts only the shortcut. The host still checks every write.
+  const reviewLead=1800000+145000+2000
+  function programDirect(record,started,direct){
+    const data=programEvidence(record,started,direct)
+    const to=programShape(JSON.parse(data.draft),data.now,direct)
+    const request=data.pair(to)
+    return Object.freeze({request,before:data.from.text,after:to.text,current:programWindow(data,reviewLead)})
+  }
+  const programDuration=(record,started)=>programDirect(record,started,'duration')
+  const programRepeat=(record,started)=>programDirect(record,started,'repeat')
+  const programStart=(record,started)=>programDirect(record,started,'start')
+  function weeklyBoundary({zone,date,hour,draft}){
+    // Resolve today's slot from before this date, including *past* gaps
+    // and repeated hours that a forward-looking calendar would skip.
+    const day=Date.parse(date+'T00:00:00Z'),weekday=new Date(day).getUTCDay()
+    function resolve(at){
+      const row=Plan.dates({zone,days:[weekday],at,minutes:15,now:day-86400000,count:1})[0]
+      if(!row||row.reason||row.date!==date||!Number.isSafeInteger(row.utc))throw Error('window')
+      return row.utc
+    }
+    const at=String(hour).padStart(2,'0')+':00',utc=resolve(at)
+    if(JSON.parse(draft).plan.starts[3]!==at)resolve(at.slice(0,3)+'05')
+    return {utc,at,resolve}
+  }
+  // The catalog contains pattern names only. Project them from the exact
+  // confirmed copy, on its original clock. A projection is just a draft.
+  function copiedProgram(record,started){
+    const data=programEvidence(record,started,undefined,true)
+    const {source,draft,date,hour,zone,now,pair}=data
+    if(draft!==source.encoded)throw Error('changed')
+    const weekly=record.pattern==='weekly'&&weeklyBoundary(data)
+    const comparison=!!weekly&&weekly.utc-now<reviewLead
+    // Never convert a live choice into a comparison or revive an expired
+    // day. A different window needs its own fresh reading and confirmation.
+    const passed=comparison&&weekly.utc<=now
+    const current=comparison?
+      ()=>data.current(at=>weekly.utc-at<reviewLead&&(weekly.utc<=at)===passed):
+      programWindow(data,weekly?reviewLead:1800000)
+    function project(kind,value){
+      const tomorrow=kind==='capture_only'&&value===3
+      if(data.from.captureOnly){
+        if(tomorrow)return {match:true}
+        if(!['duration','one_minute_mode'].includes(kind)||value!==1)throw Error('shape')
+      }
+      if(tomorrow&&(comparison||![0,1].includes(data.from.options.one_minute_mode)))throw Error('shape')
+      // Only project listed presets. An unknown family must never silently
+      // turn into the default 15-minute Weekly plan.
+      const presets={base:[0],duration:[1,14],minute:[5],weekdays:[7,25,42,126],
+        day_mode:[1],interval:[3,4,6],one_minute_mode:[1],capture_only:[3]}
+      if(typeof kind!=='string'||!Object.hasOwn(presets,kind)||Object.is(value,-0)||
+          !presets[kind].includes(value))throw Error('shape')
+      const next=JSON.parse(draft)
+      const at=String(hour).padStart(2,'0')+(kind==='minute'?':05':':00')
+      const short=kind==='one_minute_mode'||tomorrow
+      next.minutes=kind==='duration'?value:short?1:15
+      if(kind==='day_mode'||kind==='interval'||short){
+        const delayed=kind==='interval'||tomorrow
+        if(comparison){
+          // A remembered delay has no first date. Never turn it into a
+          // dated Cyclic draft, or move a missed start to a later day.
+          if(delayed?value!==3:passed)throw Error('window')
+          if(delayed){
+            const next=Plan.dates({zone,days:[0,1,2,3,4,5,6],at,minutes:15,now:weekly.utc,count:1})[0]
+            if(!next||next.reason||next.utc-weekly.utc!==86400000)throw Error('window')
+          }
+          const delay=delayed?'Delay 1 day':'Delay 0 days'
+          return {label:delay+' · Cyclic every 3 days · '+next.minutes+' min',
+            text:'Cyclic · Every 3 days · '+delay+' · '+at+' · '+next.minutes+' min · '+zone,
+            request:pair({hour,delay:Number(delayed),options:short?{one_minute_mode:1}:{day_mode:1}})}
+        }
+        next.mode='cyclic'
+        next.plan={first:Plan.firstDay(zone,now,delayed?1:0),at,unit:'days',every:delayed?value:3}
+      }else{
+        if(comparison&&at!==weekly.at)weekly.resolve(at)
+        const mask=kind==='weekdays'?value:127
+        next.mode='weekly'
+        next.plan={days:[0,1,2,3,4,5,6].filter(i=>mask&(1<<i)),starts:[null,null,null,at]}
+      }
+      const encoded=GardenDraft.encode(next,Plan,now),shape=programShape(next,now,undefined,tomorrow)
+      if(encoded===draft)return {match:true}
+      // The collapsed select can clip a long date on phones. Put the distinguishing
+      // part first and keep the complete, independently checked review beneath it.
+      const label=next.mode==='cyclic'?
+        (shape.delay?'Tomorrow':'Today')+' · Cyclic every '+next.plan.every+' days · '+next.minutes+' min':
+        'Weekly · '+(next.plan.days.length===7?at+' · '+next.minutes+' min':
+          next.plan.days.map(i=>days[i].slice(0,3)).join(', '))
+      const item={label,text:shape.text,request:pair(shape),...(comparison?{}:{encoded})}
+      if(item.request.field==='short_next_cycle'||item.request.field==='short_delay'){
+        // Loading the alternative retires the copy. Keep a one-use comparison
+        // scoped to this observation, chosen date and exact encoded target.
+        if(comparison||!source.copiedForDirect)throw Error('shape')
+        programWindow(data,reviewLead)
+        let used=false
+        item.nextChange=()=>{
+          if(used||source!==observedProgram||files.encode()!==encoded)throw Error('stale')
+          used=true
+          return changePair(record,started,true)
+        }
+      }
+      return item
+    }
+    return Object.freeze({date,hour,zone,current,project,comparison})
   }
   function interruptedStored(){
     observedProgram=undefined
@@ -2576,6 +2984,8 @@ function weekly(snapshot){
     return draft
   }
   const files=draftTools(currentDraft,(value,original)=>{
+    // Loading any draft or remembered alternative retires a previous copy.
+    if(observedProgram)observedProgram.copiedForDirect=false
     if(!addZone(value.zone))throw Error('zone')
     const {plan,rain}=value
     // The restricted inline editor has no picker and supports examples only.
@@ -3022,20 +3432,20 @@ function weekly(snapshot){
     // Keep timer records in the planner. The area check learns only
     // whether this particular request can proceed.
     const linked=timer&&{
-      manual:timer.manual,capture:timer.capture,
+      manual:timer.manual,capture:timer.capture,saved:timer.saved,
       async match(current){
         const started=Date.now()
         const record=await timer.read(current)
         if(record?.state!=='program')return false
         try{
-          if(current()&&!rainAlert)return observeStored(record,started,null,{weatherOnly:true})
+          if(current()&&!rainAlert)return observeStored(record,started,null,false,{weatherOnly:true})
         }catch{}
         interruptedStored()
         return false
       }
     }
-    area=areaTools({linked,
-      ready:()=>available()&&!reading&&!files.pending()&&forecastSource!==settingsHold&&
+    area=areaTools({linked,rainNotice:()=>rainAlert,
+      ready:()=>!rainAlert&&available()&&!reading&&!files.pending()&&forecastSource!==settingsHold&&
         (!forecastSource?.loading||forecastSource.online)&&$('rainOpt').checked&&
         $('planScenario').value==='good'&&$('programDifference').hidden,
       read:()=>({draft:currentDraft({forSave:true}),edits:planEdits}),
@@ -3046,7 +3456,7 @@ function weekly(snapshot){
   if(snapshot?.source==='editor'){
     example()
     return Object.freeze(fullEditor?{...files,pending,pendingMessage,holdAdvice,setWeeklyReader,retireTimerReview,
-      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
+      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,programChange,programDuration,programRepeat,programStart,copiedProgram,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
   }
   $('bottom').innerHTML='<span class="sub">Preview only</span><button id="next" class="primary">Return to setup'+icon.next+'</button>'
   $('next').onclick=()=>{stopPreviewClock?.();clearTimer();summary.remove();welcome();window.scrollTo(0,0);$('plan').focus({preventScroll:true})}
@@ -3059,7 +3469,7 @@ function weekly(snapshot){
 </script>
 <script>
 'use strict'
-// A saved link with manual control also permits a read-only program check.
+// Schedule changes require a separate permission on a saved status-only link.
 ;(() => {
   const valid=(ok,reason='invalid')=>{if(!ok)throw Error(reason)}
   const defaults=Object.freeze({duration:60,maximumDuration:300})
@@ -3127,12 +3537,19 @@ function weekly(snapshot){
     valid(limit(duration)&&limit(maximumDuration)&&duration<=maximumDuration)
     valid(typeof enabled==='boolean'&&typeof enableControl==='boolean')
     valid(!known||!raw)
+    // UI X merges blocks. Explicitly clear an old grant, but leave settings
+    // without this key untouched until the owner opts in on a saved link.
+    const allow=selection.enableScheduleEdits===true
+    if(allow)valid(known&&prior.enabled===true&&prior.enableControl===false&&enabled&&!enableControl&&
+      !prior.disabled&&!prior._bridge?.disabled&&!Object.hasOwn(prior,'plugin_map'),'status-first')
+    if(allow&&prior.enableScheduleEdits===true)valid(selection.scheduleAck===true,'consent')
+    const grant=allow||Object.hasOwn(prior||{},'enableScheduleEdits')?{enableScheduleEdits:allow}:{}
     if(!known&&raw===''){
       // Only an explicit draft operation can create an unbound configuration.
       valid(draftAction==='store'||(draftAction==='clear'&&prior&&Object.hasOwn(prior,'programDraft')))
       valid(!enabled&&!enableControl,'status-first')
       return [{...(prior||{}),platform:'GalconGarden',name:name.trim(),
-        enabled:false,enableControl:false,...saved}]
+        enabled:false,enableControl:false,...saved,...grant}]
     }
     const timer=known||readResult(raw)
     valid(known||enabled)
@@ -3146,7 +3563,7 @@ function weekly(snapshot){
     // A first link takes the helper defaults, even over an older draft.
     const times=enableControl?{duration,maximumDuration}:known?saved:defaults
     return [{...(prior||{}),platform:'GalconGarden',name:name.trim(),...timer,
-      enabled,enableControl,...times}]
+      enabled,enableControl,...times,...grant}]
   }
   function stageDraft(next,action,panel){
     valid(next.length===1)
@@ -3259,7 +3676,8 @@ function weekly(snapshot){
   }
   async function setup(){
     const guardSave=hasSaveGuard()
-    const {disableSaveButton,enableSaveButton,updatePluginConfig,request,getPluginConfig}=host??{}
+    const guardMethods=[host?.disableSaveButton,host?.enableSaveButton,host?.updatePluginConfig]
+    const requestChange=host?.request,readBlocks=host?.getPluginConfig
     if(guardSave)host.disableSaveButton()
     if(typeof host?.getPluginConfig!=='function'||typeof host?.updatePluginConfig!=='function'){
       lock('Open these settings from Homebridge. No changes have been made.')
@@ -3282,6 +3700,7 @@ function weekly(snapshot){
     const configured=!!(known&&prior?.enabled===true)
     const panel=$('planner')?.gardenPlanner
     const hasDraft=!!prior&&Object.hasOwn(prior,'programDraft')
+    let draftLoaded=!hasDraft
     const draftAction=$('draftAction')
     let chosenDraft='keep'
     draftAction.value=chosenDraft
@@ -3295,6 +3714,7 @@ function weekly(snapshot){
       if(hasDraft){
         try{
           panel.load(prior.programDraft)
+          draftLoaded=true
           draftInfo.textContent='The stored preview is open. Choose Store below to include changes.'
         }catch{
           draftInfo.textContent='The stored draft could not be read. A sample is shown. Keep preserves the original.'
@@ -3715,6 +4135,9 @@ function weekly(snapshot){
     }
     // A read cannot edit a draft. A separate confirmation checks the same
     // saved link and program a second time without opening Bluetooth.
+    const showRain=$('show-rain'),showProgram=$('show-program')
+    if(showRain)showRain.hidden=true
+    if(showProgram)showProgram.hidden=true
     const storedIds=['stored','read-program','stored-help','stored-report','stored-note','stored-card',
       'stored-kind','stored-repeat','stored-days','stored-slot','stored-time','stored-length','stored-delay-row','stored-delay']
     const ui=Object.fromEntries(storedIds.map(id=>[id,$(id)]))
@@ -3728,8 +4151,10 @@ function weekly(snapshot){
     const copyReady=()=>canRead&&storedReady()&&!reopenRequired&&copyIds.every(id=>copy[id]&&copy[id]===$(id))&&
       copy.planner.gardenPlanner===panel&&!copy.planner.inert
     const programLifetimeMs=5*60*1000
-    let programVisit=0,transfer,clearRain
+    let programVisit=0,transfer,clearRain,remembered,alternatives
     function cancelCopy(){
+      clearTimeout(transfer?.alarm)
+      transfer?.capture?.dismiss()
       transfer=undefined
       if(!copy['stored-copy'])return
       copy['stored-copy'].hidden=true
@@ -3743,16 +4168,28 @@ function weekly(snapshot){
     function clearStored(){
       if(!offerStored)return
       programVisit++
+      if(showRain)showRain.hidden=true
+      alternatives?.clear()
+      remembered?.forgetReading()
       cancelCopy()
       clearRain?.()
       ui['stored-card'].hidden=ui['stored-delay-row'].hidden=true
       for(const part of ['note','kind','repeat','days','slot','time','length','delay'])ui['stored-'+part].textContent=''
     }
     // A forecast belongs to the visible visit that requested the program.
-    // Losing that visit revokes only the forecast, never a manual control.
+    // Leaving revokes forecast and preview shortcuts, never a manual control.
     let rainVisit=0,wakeRain
+    function retireRemember(){
+      if(!transfer?.capture)return
+      clearStored()
+      panel.retireTimerReview()
+      ui['stored-note'].textContent='The copy offer ended. Use Read stored program for a new reading.'
+    }
     function leaveRain(){
       rainVisit++
+      if(showRain)showRain.hidden=true
+      retireRemember()
+      alternatives?.clear()
       clearRain?.()
     }
     function reportRain(summary,lifetime,atZone,started){
@@ -3813,27 +4250,56 @@ function weekly(snapshot){
       box.hidden=false
       check()
     }
-    function offerCopy(summary,result,visit,lifetime){
+    const shown=node=>!node.hidden&&!node.inert&&node.isConnected!==false&&!node.closest?.('[hidden],[inert]')
+    function storedCard(summary){
+      const weekly=summary.pattern==='weekly'
+      ui['stored-kind'].textContent=weekly?'Weekly pattern':'Cyclic days pattern'
+      ui['stored-repeat'].textContent=weekly?'Weekdays':'Repeat'
+      ui['stored-days'].textContent=summary.repeat
+      ui['stored-slot'].textContent=summary.slot
+      ui['stored-time'].textContent=summary.at
+      ui['stored-length'].textContent=summary.minutes+' min'
+      if(!weekly){
+        ui['stored-delay'].textContent=summary.delay===1?'1 day':'0 days'
+        ui['stored-delay-row'].hidden=false
+      }
+      ui['stored-note'].textContent=''
+      ui['stored-card'].hidden=false
+    }
+    function offerCopy(summary,result,visit,lifetime,capture){
       if(!copyReady()||!summary.current?.())return
       const stamp=form()
       const attached=()=>programVisit===visit&&ui.stored.open&&!ui.stored.hidden&&!ui['stored-card'].hidden&&
         copyReady()&&!copy['stored-copy'].hidden
       const valid=()=>{
-        try{return attached()&&stamp===form()&&lifetime.check()>0&&summary.current()}
+        try{return attached()&&stamp===form()&&lifetime.check()>0&&summary.current()&&
+          (!capture||capture.current()&&[ui.stored,ui['stored-card'],copy['stored-copy']].every(shown))}
         catch{return false}
       }
-      transfer={summary,result,valid}
+      const choice=transfer={summary,result,valid,capture}
       copy['stored-copy'].hidden=false
+      if(capture){
+        function expire(){
+          if(transfer!==choice)return
+          if(!valid())return retireRemember()
+          try{choice.alarm=setTimeout(expire,lifetime.check())}catch{retireRemember()}
+        }
+        expire()
+        return transfer===choice
+      }
     }
     if(canRead&&offerStored&&copyIds.every(id=>copy[id])){
       const review=copy['review-copy'],box=copy['copy-review'],button=copy['copy-draft'],cancel=copy['copy-cancel']
       const message=copy['copy-result']
       const changed=()=>{
+        retireRemember()
         cancelCopy()
         message.textContent='The draft, clock or settings changed. Check the preview and read the program again.'
       }
-      review.onclick=()=>{
+      review.onclick=event=>{
         if(reading||!transfer||review.hidden)return
+        if(transfer.capture&&event?.isTrusted!==true)return
+        if(transfer.capture&&(!shown(review)||review.disabled))return changed()
         if(!transfer.valid())return changed()
         const {pattern,repeat,slot,at,minutes,zone,first}=transfer.summary
         copy['copy-heading'].textContent=(pattern==='weekly'?'Weekly':'Cyclic')+' · '+minutes+' min · '+zone
@@ -3842,23 +4308,31 @@ function weekly(snapshot){
         review.hidden=true
         review.setAttribute('aria-expanded','true')
         box.hidden=button.disabled=cancel.disabled=false
+        if(transfer.capture){
+          const heading=copy['copy-heading'],calendar=copy['copy-calendar']
+          const title=heading.textContent,body=calendar.textContent
+          transfer.displayed=()=>review.hidden&&[box,button,cancel,heading,calendar].every(shown)&&
+            heading.textContent===title&&calendar.textContent===body
+        }
         copy['copy-heading'].focus?.()
       }
       cancel.onclick=()=>{
         if(reading||!transfer||box.hidden)return
         box.hidden=true
+        transfer.displayed=undefined
         review.hidden=false
         review.setAttribute('aria-expanded','false')
         review.focus?.()
       }
-      button.onclick=async()=>{
+      button.onclick=async event=>{
         if(reading||button.disabled||box.hidden||!transfer)return
         const choice=transfer
-        const current=()=>choice===transfer&&!box.hidden&&choice.valid()
+        if(choice.capture&&event?.isTrusted!==true)return
+        const current=()=>choice===transfer&&!box.hidden&&choice.valid()&&(!choice.capture||choice.displayed?.())
         if(!current())return changed()
         button.disabled=cancel.disabled=true
         message.textContent='Checking saved settings…'
-        const response=await checkTimer(current,'copy-draft',choice.result)
+        const response=await checkTimer(current,'copy-draft',choice.result,choice.capture?.copyId)
         if(choice!==transfer||!mounted())return
         if(response.state!=='current'||!current()){
           if(!reopenRequired)return changed()
@@ -3875,16 +4349,29 @@ function weekly(snapshot){
           message.textContent='Could not load this draft. Close without saving and reopen Plugin Config.'
           return
         }
-        copy.programs.open=true
+        if(!copy.programs.open)copy.programs.open=true
         draftInfo.textContent='Copied from a timer reading with rain advice turned off at import. Choose Store to keep your draft.'
         message.textContent='Loaded in Programs & rain. No changes saved.'
         render()
+        choice.capture?.copied()
+        if(basis?.result===choice.result&&changeHere()){
+          basis.copied=true
+          if(writeAccess())for(const [kind,entry] of directPanels){
+            if(kind==='start'){
+              const {pattern,repeat,slot,at,minutes}=choice.summary
+              entry.box.hidden=!(pattern==='weekly'&&minutes===1&&repeat==='Every day'&&slot==='Start 4'&&
+                /^(?:0[1-9]|1\d|2[0-3]):(?:00|05)$/.test(at))
+            }
+            entry.check.disabled=entry.box.hidden
+          }
+        }
+        alternatives?.offer(choice.result)
         message.focus?.()
       }
     }
     if(offerStored){
       if(viewOnly)ui['stored-help'].textContent='Manual watering stays enabled. Check only when idle and nobody is about to start. This check briefly uses Bluetooth. Garden requests status once and reads the program twice if idle. Closing this section hides the result while the check finishes. No copying or saving here.'
-      ui.stored.ontoggle=()=>{if(!ui.stored.open)clearStored()}
+      ui.stored.ontoggle=()=>{if(!ui.stored.open){clearStored();remembered?.clear()}}
       // Details can close and reopen before a single toggle is delivered.
       if(typeof MutationObserver==='function'){
         new MutationObserver(events=>{
@@ -3893,7 +4380,10 @@ function weekly(snapshot){
       }
       document.addEventListener?.('visibilitychange',leaveRain)
       document.defaultView?.addEventListener?.('pagehide',leaveRain)
-      const checkRain=()=>wakeRain?.()
+      const checkRain=()=>{
+        if(transfer?.capture&&!transfer.valid())retireRemember()
+        wakeRain?.()
+      }
       document.addEventListener?.('resume',checkRain)
       document.defaultView?.addEventListener?.('pageshow',checkRain)
       document.defaultView?.addEventListener?.('focus',checkRain)
@@ -3905,7 +4395,7 @@ function weekly(snapshot){
         panel.cancelWeather?.()
         panel.retireTimerReview()
         const forecastVisit=document.hidden?undefined:rainVisit
-        const visit=programVisit,started=Date.now(),lifetime=hostDeadline(programLifetimeMs)
+        const visit=programVisit,started=Date.now(),tick=performance.now(),lifetime=hostDeadline(programLifetimeMs)
         const atZone=panel.programZone?.()
         const sameDraft=panel.rainReview?.()
         const attached=()=>storedReady()&&ui.stored.open&&visit===programVisit
@@ -3913,7 +4403,8 @@ function weekly(snapshot){
         note.textContent='Checking for idle, then reading twice. Allow up to 55 seconds.'
         const result=await checkTimer(attached,viewOnly?'view-program':'program-status')
         if(!attached())return
-        // Ignore late failures when the requesting visit is no longer visible.
+        // Only the visible visit that requested this check can report
+        // its connection failure. A close and reopen can share one toggle.
         if(result.state==='no-link'&&(forecastVisit!==rainVisit||document.hidden||ui.stored.hidden||ui.stored.inert)){
           note.textContent=''
           return
@@ -3924,29 +4415,19 @@ function weekly(snapshot){
               !document.hidden&&!ui.stored.hidden&&!ui.stored.inert&&attached()&&atZone===panel.programZone?.()&&
               lifetime.check()>0&&sameDraft?.())
             if(!attached())return
-            const weekly=summary.pattern==='weekly'
-            ui['stored-kind'].textContent=weekly?'Weekly pattern':'Cyclic days pattern'
-            ui['stored-repeat'].textContent=weekly?'Weekdays':'Repeat'
-            ui['stored-days'].textContent=summary.repeat
-            ui['stored-slot'].textContent=summary.slot
-            ui['stored-time'].textContent=summary.at
-            ui['stored-length'].textContent=summary.minutes+' min'
-            if(!weekly){
-              ui['stored-delay'].textContent=summary.delay===1?'1 day':'0 days'
-              ui['stored-delay-row'].hidden=false
-            }
-            note.textContent=''
-            ui['stored-card'].hidden=false
+            storedCard(summary)
             if(forecastVisit===rainVisit)reportRain(summary,lifetime,atZone,started)
+            remembered?.observe(result,summary,atZone,lifetime)
             if(canRead){
               offerCopy(summary,result,visit,lifetime)
+              offerChange(result,started,lifetime,atZone,forecastVisit,tick)
             }
             return
           }catch{panel.holdAdvice()}
         }
         const messages={
           'no-link':'The server could not confirm a Bluetooth connection to the timer in time. No status request was sent. Disconnect Galcon BT if connected and check Bluetooth range from the server.',
-          'check-rain':offerIndicator?'Could not confirm idle. Open Check Rain off below or check Rain off and Status → Next irrigation in Galcon BT.':
+          'check-rain':offerIndicator?'Could not confirm idle. Open Check Rain off below or check Status and Rain off in Galcon BT.':
             'Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.',
           busy:'Bluetooth is busy. Wait for the other check to finish.',
           unsupported:'This check needs an ordinary Linux account.',
@@ -3955,14 +4436,27 @@ function weekly(snapshot){
           expired:'The check expired or the clock changed. Check the program separately.'
         }
         note.textContent=messages[result.state]||'Could not confirm a supported pattern. Check the program in Galcon BT.'
+        if(showRain&&result.state==='check-rain'&&forecastVisit===rainVisit&&rainReady()&&
+           !document.hidden&&!ui.stored.hidden&&!ui.stored.inert&&!rainUI.check.hidden)showRain.hidden=false
       }
     }
-    const accessKey=()=>JSON.stringify([$('enabled').checked,$('control').checked,
+    const grantBox=$('schedule-grant'),grant=$('schedule-edits')
+    const retain=$('schedule-retain'),grantAck=$('schedule-ack')
+    const accessKey=()=>JSON.stringify([$('enabled').checked,$('control').checked,grant?.checked,
       $('control').checked?[$('length').value,$('cap').value]:null,known?'':[rawResult(),$('result').value.trim()]])
     const form=()=>JSON.stringify([revision,$('name').value,accessKey(),draftAction.value])
+    // Saving Homebridge settings never enters this path. The server must
+    // verify the saved link, remembered programs and exact change separately.
+    const nativeIds=['change','change-check','change-review','change-title','change-zone','change-before',
+      'change-after','change-alert','change-agree','change-time','change-save','change-cancel','change-note']
+    const native=Object.fromEntries(nativeIds.map(key=>[key.slice(7)||'box',$(key)]))
+    const learnFields=['learn','learn-task','learn-from','learn-to','learn-from-label','learn-after',
+      'learn-hour','learn-zone','learn-action','learn-intro','learn-effect','learn-result','change-help',
+      'learn-list','learn-list-result','first-check','first-help','first-report']
+    const learn=Object.fromEntries(learnFields.map(id=>[id,$(id)]))
     // A scoped block can look valid after normalization. Check the actual
-    // UI X response, including explicit access, before and after each rain check.
-    function rainSettings(value){
+    // UI X response, including explicit access, on every scheduling request.
+    function scheduleSettings(value){
       if(!Array.isArray(value)||value.length!==1)return false
       const saved=programFields(value[0])
       if(!saved||!['GalconGarden','homebridge-galcon-garden.GalconGarden'].includes(saved.platform)||
@@ -3972,23 +4466,344 @@ function weekly(snapshot){
       return active(saved)&&(!Object.hasOwn(saved,'_bridge')||active(programFields(saved._bridge)))&&
         JSON.stringify(hostBlocks(value))===original
     }
-    const rainHost=()=>current()&&hasSaveGuard()&&pasteField===$('paste')&&pasteField.dataset?.practice!=='true'&&
-      disableSaveButton===host.disableSaveButton&&enableSaveButton===host.enableSaveButton&&
-      updatePluginConfig===host.updatePluginConfig&&request===host.request&&getPluginConfig===host.getPluginConfig
+    const scheduleHost=()=>{
+      const marker=learn.learn?.dataset
+      return marker&&Object.hasOwn(marker,'scheduleEditor')&&marker.scheduleEditor==='1'&&
+        $('learn')===learn.learn&&pasteField===$('paste')&&pasteField.dataset?.practice!=='true'&&
+        hasSaveGuard()&&guardMethods[0]===host.disableSaveButton&&guardMethods[1]===host.enableSaveButton&&
+        guardMethods[2]===host.updatePluginConfig&&requestChange===host.request&&readBlocks===host.getPluginConfig
+    }
+    const scheduleEditor=offerStored&&scheduleHost()&&scheduleSettings(received)
+    const canChange=canRead&&scheduleEditor&&draftLoaded&&typeof panel.programChange==='function'&&
+      typeof panel.programZone==='function'&&nativeIds.every(key=>$(key))&&learnFields.every(id=>learn[id])
+    const canGrant=!!(canRead&&scheduleEditor&&grantBox&&grant&&retain&&grantAck&&$('schedule-grant-help'))
+    const savedGrant=canGrant&&Object.hasOwn(prior,'enableScheduleEdits')&&prior.enableScheduleEdits===true
+    const grantHere=()=>canGrant&&scheduleHost()&&grantBox===$('schedule-grant')&&grant===$('schedule-edits')&&
+      !grantBox.hidden&&!grant.hidden&&!grant.disabled&&!grant.closest?.('[hidden],[inert]')
+    let grantChoice=savedGrant
+    if(grant)grant.checked=savedGrant
+    if(grantAck)grantAck.checked=false
+    const renewed=()=>!savedGrant||!grantChoice||(
+      retain===$('schedule-retain')&&grantAck===$('schedule-ack')&&!retain.hidden&&!grantAck.disabled&&
+      grantAck.checked&&accepted.has(grantAck))
+    const writeAccess=()=>savedGrant&&grantChoice&&grant.checked&&grantHere()
+    const notice=canChange&&(native.alert.textContent||'Saving replaces the program stored on the timer.')
+    const changeHere=()=>canChange&&scheduleHost()&&storedReady()&&!reopenRequired&&!copy.planner?.inert&&
+      learnFields.every(id=>learn[id]===$(id))&&
+      $('timer')===timerTitle&&timerTitle.textContent===timerLabel&&!timerTitle.hidden&&
+      !timerTitle.closest?.('[hidden],[inert]')&&
+      nativeIds.every(key=>native[key.slice(7)||'box']===$(key))
+    let basis,attempt,receiptWarning=false
+    const directPanels=new Map()
+    const stopEditing=message=>{
+      reopenRequired=true
+      if(mounted()){
+        panel.holdAdvice()
+        $('intro').textContent=message+' Close without applying changes. Reopen Plugin Config to check the saved settings.'
+        say($('intro').textContent,true)
+      }
+    }
+    const unknown='Save unconfirmed. Do not repeat Save. Reopen Plugin Config and choose Find remembered plans to check the receipt. Verify the active program separately.'
+    // A later check can still confirm the remembered Weekly side of a
+    // switch. Only the verifier can decide what the timer actually holds.
+    const calculatedField=field=>field==='short_cycle'||field==='short_next_cycle'||field==='short_delay'
+    const involvesCycle=choice=>calculatedField(choice?.field)||['interval','day_mode','one_minute_mode','cycle_minutes','cycle_days','cycle_days_1','cycle_plan'].includes(choice?.field)
+    const shortExplanation='Garden calculates the three-day cycle from the remembered one-minute Weekly plan. '
+    const delayExplanation='Garden checks both Cyclic settings against the remembered one-minute Weekly plan. The dates are estimates from the stored delay. '
+    const switchDeadline='Verify a Cyclic result on the same garden day as the save attempt. After midnight, only a verified Weekly plan can close this receipt. The first day of a cycle is uncertain.'
+    const cycleDeadline=choice=>calculatedField(choice.field)?switchDeadline:
+      'Verify a Cyclic result on the same garden day as the save attempt.'
+    const cycleHelp=choice=>cycleDeadline(choice)+' If that day has passed, check the program and next irrigation in Galcon BT.'
+    const stale='The review is no longer current. Read the program again before reviewing a new change.'
+    function endChange(message='',cancel=true){
+      const active=attempt
+      if(active?.saving&&cancel||receiptWarning&&!active)return
+      alternatives?.clear()
+      attempt=basis=undefined
+      if(!canChange)return
+      if(active){
+        reading=false
+        clearTimeout(active.alarm)
+        if(cancel&&active.requested){
+          try{hostDeadline()(()=>requestChange.call(host,'/cancel-change',{})).catch(()=>{})}catch{}
+        }
+      }
+      native.agree.checked=false
+      for(const entry of directPanels.values())entry.box.hidden=entry.check.disabled=true
+      native.save.disabled=native.review.hidden=native.check.hidden=true
+      native.alert.textContent=notice
+      for(const k of ['zone','before','after','time'])native[k].textContent=''
+      native.note.textContent=message
+      native.box.hidden=!message
+      if(active&&mounted())render()
+    }
+    // A local diagnostic can run with manual access still enabled. It never
+    // enrolls a plan or supplies a permission for a subsequent review.
+    const scheduleIds=['schedule-check','schedule-hour','schedule-access','schedule-zone',
+      'schedule-help','check-schedule','schedule-report']
+    const schedule=Object.fromEntries(scheduleIds.map(id=>[id,$(id)]))
+    let renderSchedule
+    if(scheduleEditor&&draftLoaded&&typeof panel.programZone==='function'&&
+        scheduleIds.every(id=>schedule[id])){
+      const box=schedule['schedule-check'],hour=schedule['schedule-hour']
+      const button=schedule['check-schedule'],report=schedule['schedule-report']
+      const messages={
+        system:'Schedule editing needs Homebridge UI X on Linux. Check the server running the plugin.',
+        account:'Use an ordinary Homebridge UI X account outside the root group, with no elevated capabilities.',
+        python:'Schedule editing needs Python 3.9 or later with zoneinfo on the server.',
+        timezone:'The server could not load this garden time zone. Check the zone in Programs & rain and the server’s time-zone data.',
+        layout:'Check the installed plugin files and the ownership and permissions of the plugin and Homebridge storage folders. See the setup guide.',
+        path:'The Homebridge storage path is too long for the local schedule connection. See the setup guide before moving any data.',
+        folder:'Check the permissions and ownership of the private program folder. Preserve all saved plans and receipts.',
+        busy:'Another schedule check or review may be open. Finish it first. Keep any pending receipt.',
+        clock:'Check the date, time and garden time zone on this device and the server.',
+        'too-close':'Today’s editing window has closed for that hour. Check again earlier on another day. Keep the actual start hour.',
+        offset:'A clock change affects this editing window. Keep the garden time zone and check again after the change.',
+        manual:'Local checks passed. Manual watering is on. Home loses Start and Stop in Status only. If watering has stopped and you can do without those controls, clear Allow manual watering. Keep Bluetooth status on, apply, save and reopen. Use Find remembered plans to check for a pending save before editing.',
+        status:'Local checks passed. Status only is saved. Use Find remembered plans to check for a pending save before reading the timer.'
+      }
+      const unknown='Could not verify schedule editing. Keep your access settings and reopen Plugin Config.'
+      const help=$('control-help')
+      if(help)help.textContent='Home can start and stop manual runs. While this is on, timer schedules are read-only. Check schedule editing before switching access.'
+      schedule['schedule-access'].textContent=viewOnly?
+        'Manual watering is on. Check the server before giving up Start and Stop in Home.':
+        'Status only is on. Home cannot start or stop watering. Check this server before editing a plan.'
+      hour.add(new Option('Choose an hour',''))
+      for(let h=1;h<=23;h++)hour.add(new Option(String(h).padStart(2,'0')+':00',String(h)))
+      hour.value=''
+      let epoch=0,checking=false,expiry
+      function dismiss(){
+        epoch++
+        clearTimeout(expiry)
+        report.textContent=''
+      }
+      const available=()=>scheduleHost()&&storedReady()&&!reopenRequired&&!receiptWarning&&!attempt&&
+        !$('planner').inert&&timerTitle===$('timer')&&timerTitle.textContent===timerLabel&&
+        !timerTitle.hidden&&!timerTitle.closest?.('[hidden],[inert]')&&
+        scheduleIds.every(id=>schedule[id]===$(id))
+      const visible=()=>available()&&box.open&&!box.hidden&&!box.inert&&!button.hidden&&
+        !box.closest?.('[hidden],[inert]')&&!document.hidden
+      function selection(){
+        const zone=panel.programZone(),h=Number(hour.value)
+        if(!zone||!Number.isInteger(h)||h<1||h>23||String(h)!==hour.value)return
+        try{
+          const format=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'})
+          const {year,month,day}=Object.fromEntries(format.formatToParts(Date.now()).map(p=>[p.type,p.value]))
+          return {confirm:'check-schedule',address:known.address,addressType:known.addressType,
+            manual:viewOnly,zone,hour:h,date:[year,month,day].join('-')}
+        }catch{}
+      }
+      renderSchedule=event=>{
+        box.hidden=!available()
+        if(event||box.hidden||reading&&!checking)dismiss()
+        if(box.hidden)box.open=false
+        schedule['schedule-zone'].textContent=(panel.programZone()||'Choose a time zone')+
+          ' · Set the garden time zone in Programs & rain.'
+        hour.disabled=box.hidden||reading
+        button.disabled=hour.disabled||!selection()
+      }
+      box.ontoggle=()=>{if(!box.open)dismiss()}
+      if(typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))dismiss()
+        }).observe(box,{attributes:true,attributeFilter:['open','inert'],attributeOldValue:true})
+      }
+      document.addEventListener?.('visibilitychange',dismiss)
+      document.defaultView?.addEventListener?.('pagehide',dismiss)
+      document.defaultView?.addEventListener?.('pageshow',dismiss)
+      button.onclick=async event=>{
+        if(event?.isTrusted!==true||reading||button.disabled||!visible())return
+        const body=selection()
+        if(!body)return
+        dismiss()
+        clearStored()
+        clearSnapshot()
+        endChange()
+        panel.retireTimerReview?.()
+        const ask=hostDeadline(),visit=epoch,start=form(),chosen=JSON.stringify(body)
+        const same=()=>visit===epoch&&visible()&&start===form()&&chosen===JSON.stringify(selection())
+        const currentConfig=async()=>{
+          const latest=await ask(()=>readBlocks.call(host))
+          if(!scheduleSettings(latest)){
+            stopEditing('The saved timer or access changed.')
+            return false
+          }
+          return same()
+        }
+        reading=checking=true
+        render()
+        report.textContent='Checking local settings…'
+        let text=unknown
+        try{
+          if(!same()||!await currentConfig())return
+          const reply=programFields(await ask(()=>requestChange.call(host,'/check-schedule',body)))
+          if(!mounted())return
+          if(reply?.state==='configuration'){
+            stopEditing('The saved timer or access could not be verified.')
+            return
+          }
+          if(!await currentConfig())return
+          const keys=Object.keys(reply||{}).sort().join('|')
+          const code=reply?.result
+          if(keys==='state'&&reply.state==='busy')text=messages.busy
+          if(keys==='state'&&reply.state==='unsupported')text=messages.system
+          if(keys==='result|state'&&reply.state==='schedule'&&typeof code==='string'&&
+              Object.hasOwn(messages,code)&&code!==(viewOnly?'status':'manual'))text=messages[code]
+        }catch{
+          if(mounted()&&same())stopEditing(unknown)
+        }finally{
+          reading=checking=false
+          if(mounted()){
+            render()
+            if(same()){
+              report.textContent=text
+              expiry=setTimeout(dismiss,60000)
+            }else if(visit===epoch)dismiss()
+          }
+        }
+      }
+    }
     // A timer observation is separate from a draft or forecast. This check
     // cannot grant a permission, confirm flow or authorize a program change.
     const rainIds=['rain-check','rain-help','rain-read','rain-report','rain-title','rain-note','rain-value']
     const rainUI=Object.fromEntries(rainIds.map(id=>[id.slice(5),$(id)]))
-    const offerIndicator=offerStored&&rainHost()&&rainSettings(received)&&rainIds.every(id=>rainUI[id.slice(5)])&&
+    const offerIndicator=scheduleEditor&&rainIds.every(id=>rainUI[id.slice(5)])&&
       typeof panel?.focusedReading==='function'&&typeof panel?.retireTimerReview==='function'
-    const rainReady=()=>offerIndicator&&rainHost()&&linkReady()&&!reopenRequired&&
-      !$('planner').inert&&timerTitle===$('timer')&&
+    const rainReady=()=>offerIndicator&&scheduleHost()&&linkReady()&&!reopenRequired&&
+      !receiptWarning&&!attempt&&!$('planner').inert&&timerTitle===$('timer')&&
       !timerTitle.hidden&&timerTitle.textContent===timerLabel&&!timerTitle.closest?.('[hidden],[inert]')&&
       rainIds.every(id=>rainUI[id.slice(5)]===$(id))
+    // Keep first use separate from editing the program or asking for weather.
+    // The link is always to the saved timer and configuration, never to a draft.
+    const historyBox=$('history')
+    let refreshHistory=()=>{},isHistoryConsent=()=>false
+    if(historyBox&&offerIndicator&&hasDraft&&draftLoaded&&known){
+      const button=$('history-inspect'),create=$('history-create'),cancel=$('history-cancel')
+      const note=$('history-note'),section=$('history-new')
+      const first=$('history-first'),link=$('history-link')
+      let visit,alarm,pending,expires,created=false,unconfirmed=false
+      const choices=new Set()
+      const saved=JSON.parse(prior.programDraft)
+      const requested=()=>!document.hidden&&historyBox.open&&!historyBox.hidden&&
+        rainReady()&&!reading&&known.address.slice(-5)===timerTitle.textContent.slice(-5)&&
+        historyBox===$('history')&&button===$('history-inspect')&&
+        first===$('history-first')&&link===$('history-link')&&create===$('history-create')&&
+        !historyBox.closest('[hidden],[inert]')
+      const end=(text='',notify=false)=>{
+        const send=notify&&(visit||pending)&&scheduleHost()
+        visit=pending=expires=undefined
+        clearTimeout(alarm)
+        section.hidden=cancel.hidden=true
+        choices.clear()
+        first.checked=link.checked=false
+        create.disabled=true
+        first.disabled=link.disabled=false
+        button.hidden=false
+        button.disabled=false
+        note.textContent=unconfirmed?uncertain:text
+        if(send)try{hostDeadline()(()=>requestChange.call(host,'/rain-history',{action:'cancel'})).catch(()=>{})}catch{}
+      }
+      const warn='History could not be verified. Check the saved plan and any unfinished schedule change. Keep the existing profile.'
+      const uncertain='Setup could not be confirmed. Check saved history before doing anything else.'
+      const agree=()=>choices.has(first)&&choices.has(link)&&first.checked&&link.checked&&!section.hidden&&!first.disabled&&!link.disabled
+      isHistoryConsent=t=>t===first||t===link
+      refreshHistory=(changed,busy)=>{
+        const hidden=!rainReady()||saved?.rain?.enabled!==true
+        if(hidden||changed||busy)end('',true)
+        if(hidden)historyBox.open=false
+        historyBox.hidden=hidden
+        button.disabled=hidden||busy||!!(visit||pending)
+      }
+      const dismiss=()=>end('',true)
+      historyBox.ontoggle=()=>{if(!historyBox.open)dismiss()}
+      document.addEventListener('visibilitychange',()=>{if(document.hidden)dismiss()})
+      document.defaultView?.addEventListener('pagehide',dismiss)
+      first.onclick=link.onclick=event=>{
+        const input=event.currentTarget
+        choices.delete(input)
+        if(event.isTrusted&&visit&&!pending&&requested()&&!input.disabled&&input.checked)choices.add(input)
+        create.disabled=!visit||!agree()||!requested()
+      }
+      first.onchange=link.onchange=event=>{
+        const input=event.currentTarget
+        if(!event.isTrusted||!input.checked||!choices.has(input)){
+          choices.delete(input)
+          input.checked=false
+        }
+        create.disabled=!visit||!agree()||!requested()
+      }
+      cancel.onclick=()=>{
+        if(pending?.writing)return
+        end(visit?'Setup cancelled.':'Check cancelled.',true)
+      }
+      const act=async writing=>{
+        if(!requested()||pending||(writing?(!visit||!agree()||create.disabled):button.disabled))return
+        if(writing)try{expires.check()}catch{return end('Review expired. Check saved history again.',true)}
+        const item={writing,form:form(),choice:visit}
+        pending=item
+        const current=()=>pending===item&&requested()&&form()===item.form&&visit===item.choice
+        button.disabled=true
+        cancel.hidden=writing
+        if(writing)create.disabled=true
+        note.textContent=writing?'Checking the saved timer…':'Checking local records…'
+        const ask=hostDeadline(15000)
+        let sent=false
+        try{
+          const check=await ask(()=>readBlocks.call(host))
+          if(!current()||!scheduleSettings(check)||(writing&&!agree()))throw Error()
+          const body=writing?{action:'link',visit,firstUse:true,linkHistory:true}:{action:'inspect'}
+          if(writing){
+            expires.check()
+            first.disabled=link.disabled=true
+            clearTimeout(alarm)
+          }
+          const reply=programFields(await ask(()=>{
+            if(!current())throw Error()
+            sent=writing
+            if(writing){expires.check();created=unconfirmed=true}
+            return requestChange.call(host,'/rain-history',body)
+          }))
+          if(!current()||!reply)throw Error()
+          if(writing){
+            if(reply.state!=='created'||Object.keys(reply).length!==1)throw Error()
+            created=true
+            unconfirmed=false
+            end('History created for this timer. Weather sharing and watering are unchanged.')
+            return
+          }
+          if(reply.ending!==known.address.slice(-5)||reply.zone!==saved.zone||reply.mode!==saved.mode||
+             reply.manual!==prior.enableControl||!['weekly','cyclic'].includes(reply.mode))throw Error()
+          const which='Timer ending '+reply.ending+' · '+(reply.mode==='weekly'?'Weekly':'Cyclic')+
+            ' · '+reply.zone+' · '+(reply.manual?'Manual access':'Status only')
+          if(reply.state==='linked'&&Object.keys(reply).length===5){
+            created=true
+            unconfirmed=false
+            end('History linked. '+which)
+            return
+          }
+          if(created||reply.state!=='new'||Object.keys(reply).length!==6||
+            typeof reply.visit!=='string'||!/^[a-f0-9]{32}$/.test(reply.visit))throw Error()
+          pending=undefined
+          choices.clear()
+          first.checked=link.checked=false
+          visit=reply.visit
+          note.textContent='No local history found. '+which
+          button.hidden=true
+          section.hidden=false
+          expires=hostDeadline(180000)
+          alarm=setTimeout(()=>end('Review expired. Check saved history again.',true),180000)
+        }catch{
+          if(pending===item)end(sent?uncertain:warn,true)
+        }
+      }
+      button.onclick=event=>{if(event.isTrusted)act(false)}
+      create.onclick=event=>{if(event.isTrusted)act(true)}
+    }
     let rainEpoch=0,rainAlarm,recheckIndicator,rainReading=false
     function clearIndicator(){
       if(!offerIndicator)return
       rainEpoch++
+      if(showProgram)showProgram.hidden=true
       clearTimeout(rainAlarm)
       recheckIndicator=undefined
       rainUI.report.hidden=true
@@ -4005,6 +4820,21 @@ function weekly(snapshot){
       help.textContent=instructions
       const visible=()=>rainReady()&&!document.hidden&&check.open&&!check.hidden&&!read.hidden&&
         !read.closest?.('[hidden],[inert]')&&!help.hidden&&help.textContent===instructions
+      // Moving to the next check never reads the timer or releases a warning.
+      // Keep the ordinary button and its access checks as the only way to run it.
+      function guide(button,id,source,target,action){
+        if(!button)return
+        button.onclick=event=>{
+          if(event?.isTrusted!==true||reading||!rainReady()||!storedReady()||document.hidden||
+             button!==$(id)||button.hidden||button.disabled||!source.open||source.hidden||source.inert||
+             button.closest?.('[hidden],[inert]')||target.hidden||target.inert||action.hidden||action.disabled||
+             action.closest?.('[hidden],[inert]'))return
+          target.open=true
+          action.focus?.()
+        }
+      }
+      guide(showRain,'show-rain',ui.stored,check,read)
+      guide(showProgram,'show-program',check,ui.stored,ui['read-program'])
       check.ontoggle=()=>{if(!check.open)clearIndicator()}
       if(typeof MutationObserver==='function'){
         new MutationObserver(events=>{
@@ -4029,10 +4859,17 @@ function weekly(snapshot){
         finally{rainReading=false}
         if(!attached()){if(id===rainEpoch)clearIndicator();return}
         if(result.state!=='rain-indicator'){
+          if(result.state==='no-link'){
+            title.textContent='Bluetooth connection unavailable'
+            report.setAttribute('data-tone','attention')
+            note.textContent='No status request was sent. Disconnect Galcon BT if connected and check Bluetooth range from the server.'
+            return
+          }
           title.textContent='Rain status unavailable'
           note.textContent=({
             busy:'Bluetooth is busy. Let the other check finish.',
             expired:'The check expired or the clock changed. Check Rain off in Galcon BT.',
+            unsupported:'Use Homebridge UI X on a supported Linux server.',
             changed:'This page changed. Reopen Plugin Config.'
           })[result.state]||'The two readings could not be confirmed. Check Rain off in Galcon BT.'
           return
@@ -4056,6 +4893,7 @@ function weekly(snapshot){
         const n=result.indicator
         // The last status field cannot release a hold on either draft.
         const held=n===0&&panel.hasRainHold?.()===true
+        if(showProgram&&held&&storedReady()&&!ui.stored.hidden)showProgram.hidden=false
         report.setAttribute('data-tone',n===0&&!held?'neutral':'attention')
         title.textContent=held?'Rain advice is still on hold':n===0?'No pause signal in this check':'Check Rain off in Galcon BT'
         note.textContent=held?
@@ -4067,6 +4905,1373 @@ function weekly(snapshot){
         value.hidden=false
       }
     }
+    function offerChange(result,started,lifetime,zone,visit,tick){
+      if(!changeHere()||!zone||zone!==panel.programZone()||attempt)return
+      basis={result,started,lifetime,zone,visit,tick}
+      // Finding alternatives and previewing a draft remain available without
+      // permission. Only a grant saved before this visit can enable review.
+      native.check.hidden=native.check.disabled=native.box.hidden=!writeAccess()
+      for(const entry of directPanels.values()){
+        entry.box.hidden=native.box.hidden||entry.method==='programStart'
+        entry.check.disabled=true
+      }
+      native.note.textContent=''
+    }
+    const sameModal=async ask=>{
+      try{
+        if(changeHere()){
+          const latest=await ask(()=>readBlocks.call(host))
+          if(scheduleSettings(latest)&&changeHere())return true
+        }
+      }catch{}
+      stopEditing('Saved settings could not be verified.')
+      return false
+    }
+    const plans=new Map([
+      ['weekly',['Every day · 15 min','base',0]],
+      ['weekly-14',['Every day · 14 min','duration',14]],
+      ['weekly-05',['Every day · 15 min · five past','minute',5]],
+      ['weekly-sun-mon-tue',['Sun, Mon, Tue · 15 min','weekdays',7]],
+      ['weekly-sun-wed-thu',['Sun, Wed, Thu · 15 min','weekdays',25]],
+      ['weekly-mon-wed-fri',['Mon, Wed, Fri · 15 min','weekdays',42]],
+      ['weekly-mon-sat',['Mon to Sat · 15 min','weekdays',126]],
+      ['today-3',['Every 3 days · today · 15 min','day_mode',1]],
+      ['tomorrow-3',['Every 3 days · tomorrow · 15 min','interval',3]],
+      ['tomorrow-4',['Every 4 days · tomorrow · 15 min','interval',4]],
+      ['tomorrow-6',['Every 6 days · tomorrow · 15 min','interval',6]],
+      // The position is the bit in an existing catalog. Never reorder.
+      ['weekly-1',['Every day · 1 min','duration',1]],
+      ['today-3-short',['Every 3 days · today · 1 min','one_minute_mode',1]],
+      ['tomorrow-3-short',['Every 3 days · tomorrow · 1 min','capture_only',3]]
+    ])
+    const captureOnly='tomorrow-3-short'
+    function cycleRecord(name){
+      const [,kind,value]=plans.get(name)
+      return {days:kind==='interval'?value:3,delay:kind==='interval'||name===captureOnly?1:0,
+        minutes:kind==='one_minute_mode'||name===captureOnly?1:15}
+    }
+    const sameProgram=(expected,actual)=>!!actual&&Object.keys(expected).length===Object.keys(actual).length&&
+      Object.keys(expected).every(key=>Object.hasOwn(actual,key)&&Object.is(expected[key],actual[key]))
+    function captureProjection({name,hour}){
+      const [,kind,value]=plans.get(name),clock=String(hour).padStart(2,'0')
+      if(!name.startsWith('weekly'))return {state:'program',pattern:'cyclic',at:clock+':00',...cycleRecord(name)}
+      const days='Sun Mon Tue Wed Thu Fri Sat'.split(' ').filter((_,i)=>kind!=='weekdays'||(value&(1<<i))).join(' ')
+      const at=clock+(kind==='minute'?':05':':00'),minutes=kind==='duration'?value:15
+      return {state:'program',pattern:'weekly',line:'Garden Weekly estimate | '+days+' | Start 4 | '+at+' | '+minutes+' min'}
+    }
+    // Both catalog views use the same preset order. The first capture
+    // is a label only. It never reorders the list or selects a target.
+    function rememberedPlans(result){
+      valid(result&&result.state==='catalog')
+      const seeded=Object.hasOwn(result,'seed')
+      const fields=seeded?'after|before|mask|seed|state':'after|before|mask|state'
+      const keys=Object.keys(result)
+      valid(keys.length===(seeded?5:4)&&keys.sort().join('|')===fields)
+      const {mask}=result,seed=seeded?result.seed:0
+      valid(Number.isInteger(seed)&&seed>=(seeded?1:0)&&seed<plans.size)
+      valid(Number.isInteger(mask)&&!Object.is(mask,-0)&&mask>=0&&mask<2**plans.size&&
+        ((!seeded&&mask===0)||(mask&(1<<seed))))
+      const names=[...plans.keys()]
+      return {saved:names.filter((_,i)=>mask&(1<<i)),first:names[seed]}
+    }
+    // Manual access permits a comparison only. It never mounts enrollment
+    // controls, creates a copy ticket or suggests a recovery direction.
+    const ids=['remembered','saved-hour','saved-zone','saved-find','saved-list','saved-match']
+    const view=Object.fromEntries(ids.map(id=>[id,$(id)]))
+    if(viewOnly&&scheduleEditor&&typeof panel.programZone==='function'&&ids.every(id=>view[id])){
+      const box=view.remembered,hour=view['saved-hour'],button=view['saved-find']
+      const list=view['saved-list'],match=view['saved-match']
+      hour.add(new Option('Choose an hour',''))
+      for(let h=1;h<24;h++)hour.add(new Option(String(h).padStart(2,'0')+':00',String(h)))
+      hour.value=''
+      let sample,listing,epoch=0,expiry,readingExpiry
+      const available=()=>storedReady()&&!reopenRequired&&panel.programZone()&&
+        scheduleHost()&&
+        timerTitle===$('timer')&&!timerTitle.hidden&&timerTitle.textContent===timerLabel&&
+        !timerTitle.closest?.('[hidden],[inert]')&&!$('planner').inert&&ids.every(id=>view[id]===$(id))
+      const visible=()=>available()&&ui.stored.open&&!ui.stored.hidden&&!box.hidden&&!document.hidden
+      function clear(){
+        epoch++
+        clearTimeout(expiry)
+        listing=undefined
+        forgetReading()
+        list.textContent=''
+      }
+      function forgetReading(){
+        clearTimeout(readingExpiry)
+        sample=undefined
+        match.textContent=''
+      }
+      function dismiss(){clearStored();clear()}
+      function invalidate(){
+        const observed=!!sample
+        clearStored()
+        if(observed)panel.interruptedStored()
+      }
+      const clock=(h,m)=>String(h).padStart(2,'0')+':'+(m===5?'05':'00')
+      function show(){
+        match.textContent=''
+        if(!sample||!listing?.keys.length)return
+        try{
+          sample.lifetime.check()
+          listing.lifetime.check()
+          if(!visible()||sample.zone!==listing.zone||listing.zone!==panel.programZone()||
+              listing.hour!==Number(hour.value)||listing.form!==form())return clear()
+        }catch{return clear()}
+        const position=listing.keys.findIndex(name=>{
+          const [,kind,value]=plans.get(name)
+          const {raw,at,minutes}=sample
+          if(name.startsWith('weekly')){
+            if(raw.pattern!=='weekly')return false
+            const days='Sun Mon Tue Wed Thu Fri Sat'.split(' ').filter((_,i)=>
+              kind!=='weekdays'||(value&(1<<i))).join(' ')
+            const time=clock(listing.hour,kind==='minute'?value:0)
+            return raw.line==='Garden Weekly estimate | '+days+' | Start 4 | '+time+' | '+
+              (kind==='duration'?value:15)+' min'
+          }
+          const expected=cycleRecord(name)
+          return raw.pattern==='cyclic'&&raw.minutes===minutes&&minutes===expected.minutes&&
+            at===clock(listing.hour,0)&&raw.days===expected.days&&raw.delay===expected.delay
+        })
+        match.textContent=(position<0?'No remembered plan matches the displayed fields.':
+          'The displayed fields match plan '+(position+1)+'.')+
+          ' Readings may be cached. Check the active program separately.'
+      }
+      function query(){
+        const zone=panel.programZone(),h=Number(hour.value)
+        if(!zone||!Number.isInteger(h)||h<1||h>23||String(h)!==hour.value)return
+        const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit'})
+        const {year,month,day}=Object.fromEntries(parts.formatToParts(Date.now()).map(p=>[p.type,p.value]))
+        return {address:known.address,addressType:known.addressType,zone,hour:h,date:[year,month,day].join('-'),
+          confirm:'view-catalog'}
+      }
+      function renderListing(event){
+        box.hidden=!available()
+        if(event||box.hidden)clear()
+        view['saved-zone'].textContent=panel.programZone()+' · Set the garden time zone in Programs & rain.'
+        hour.disabled=reading||box.hidden
+        button.disabled=true
+        try{button.disabled=hour.disabled||!query()}catch{}
+      }
+      function observe(raw,summary,zone,lifetime){
+        if(!visible()||zone!==panel.programZone())return
+        const {minutes,at}=summary
+        if(!hour.value&&Number(at.slice(0,2)))hour.value=String(Number(at.slice(0,2)))
+        try{readingExpiry=setTimeout(forgetReading,lifetime.check())}catch{return}
+        sample={raw,minutes,at,zone,lifetime}
+        renderListing()
+        show()
+      }
+      function present(result,body,lifetime){
+        valid(result)
+        const fields=Object.keys(result).sort().join('|')
+        if(fields==='state'&&result.state==='pending'){
+          invalidate()
+          list.textContent='An unfinished save needs verification. Keep the receipt and use the original editor. Do not repeat Save.'
+          return
+        }
+        const {saved:keys,first}=rememberedPlans(result)
+        valid(result.before==='-'&&result.after==='-')
+        listing={keys,zone:body.zone,hour:body.hour,form:form(),lifetime}
+        list.textContent=keys.length?keys.map((name,i)=>{
+          const cycle=!name.startsWith('weekly')&&cycleRecord(name)
+          const desc=cycle?'Cyclic · Every '+cycle.days+' days · Original delay '+(cycle.delay?'1 day':'0 days')+
+            ' · '+cycle.minutes+' min':'Weekly · '+plans.get(name)[0]
+          return (i+1)+'. '+desc+(name===first?' · First captured':'')
+        }).join('\n'):'No remembered plans found. Check the server and the original timer link.'
+        show()
+      }
+      button.onclick=async event=>{
+        if(event?.isTrusted!==true||button.disabled||button.hidden||reading||!visible())return
+        let body
+        try{body=query()}catch{return}
+        if(!body)return
+        clearSnapshot()
+        const request=++epoch,ask=hostDeadline(15000),lifetime=hostDeadline(programLifetimeMs)
+        const snapshot=()=>JSON.stringify([form(),query()])
+        const initial=snapshot()
+        const same=()=>request===epoch&&visible()&&!button.hidden&&initial===snapshot()
+        const verified=async()=>{
+          const latest=await ask(()=>readBlocks.call(host))
+          if(!same())return false
+          if(scheduleSettings(latest))return true
+          stopEditing('Saved settings could not be verified.')
+          return false
+        }
+        clearTimeout(expiry)
+        listing=undefined
+        match.textContent=''
+        reading=true
+        render()
+        list.textContent='Checking remembered plans…'
+        let result
+        try{
+          if(!same()||!await verified())return
+          result=programFields(await ask(()=>requestChange.call(host,'/view-catalog',body)))
+          if(!same()||!await verified())result=null
+        }catch{result=null}
+        finally{
+          reading=false
+          if(mounted()){
+            render()
+            if(request===epoch){
+              try{
+                if(!same())return dismiss()
+                expiry=setTimeout(clear,lifetime.check())
+                present(result,body,lifetime)
+              }catch{
+                invalidate()
+                clear()
+                list.textContent='Could not verify remembered plans. Check the original hour and time zone. Keep any receipt.'
+              }
+            }
+          }
+        }
+      }
+      // Some browsers merge close and reopen into a single toggle event.
+      if(typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(event=>event.oldValue!==null))dismiss()
+        }).observe(ui.stored,{attributes:true,attributeFilter:['open'],attributeOldValue:true})
+      }
+      document.addEventListener?.('visibilitychange',()=>{if(document.hidden)dismiss()})
+      document.defaultView?.addEventListener?.('pagehide',dismiss)
+      // A time-left check retires the plans used for comparison. Keep any
+      // unfinished-save warning visible until the owner checks again.
+      remembered={clear,forgetReading,observe,render:renderListing,retireListing(){if(listing)clear()}}
+    }
+    // These labels are only for direct reviews or an interrupted save.
+    // They never become plan names in the server's capture list.
+    const repeatDays=mask=>mask===127?'Every day':
+      'Sun Mon Tue Wed Thu Fri Sat'.split(' ').filter((_,i)=>mask&(1<<i)).join(', ')
+    const repeatLabel=(cycle,repeat,minutes)=>(cycle?
+      'Cyclic · Every '+repeat+' days · Original delay 1 day':'Weekly · '+repeatDays(repeat)+' · Start 4 only')+
+      ' · '+minutes+' min'
+    // Use the matched side of the reviewed change. A switch back to Weekly
+    // can keep the shorter duration. Neither outcome predicts the next start.
+    const weeklyStart=(hour,minute)=>{
+      valid(Number.isInteger(hour)&&hour>=1&&hour<=23&&(minute===0||minute===5))
+      return String(hour).padStart(2,'0')+':0'+minute
+    }
+    function verifiedRun({field,current,proposed,hour},side){
+      if(side!=='original'&&side!=='proposed')return ''
+      const value=side==='original'?current:proposed
+      if(!Number.isSafeInteger(value))return ''
+      if(field==='weekly_start_1')return ' Weekly · 1 min per run. Start 4 at '+weeklyStart(hour,value)+'.'
+      if(field==='short_delay'){
+        if(value!==0&&value!==1)return ''
+        return ' Cyclic · 1 min per run. Stored delay '+(value?'1 day':'0 days')+'.'
+      }
+      const short=field==='one_minute_mode'||calculatedField(field)
+      let cycle=false,minutes
+      if(short||field==='day_mode'){
+        if(value!==0&&value!==1)return ''
+        cycle=value===1
+        minutes=short?1:15
+      }else if(['duration','weekly_minutes','cycle_minutes'].includes(field)){
+        cycle=field==='cycle_minutes'
+        minutes=value
+      }else if(field==='weekly_plan'||field==='cycle_plan'){
+        cycle=field==='cycle_plan'
+        minutes=value%100
+      }else if(['weekdays','minute','weekly_days','weekly_days_1','interval','cycle_days','cycle_days_1'].includes(field)){
+        cycle=['interval','cycle_days','cycle_days_1'].includes(field)
+        minutes=field.endsWith('_1')?1:15
+      }else return ''
+      if(minutes<1||minutes>59)return ''
+      return ' '+(cycle?'Cyclic':'Weekly')+' · '+minutes+' min per run.'+
+        (short&&!cycle?' A longer duration requires a separate change.':'')
+    }
+    // A composed receipt still describes one change. Reject aliases of an
+    // existing direct route as well as attempts to change both settings.
+    function composedChange({field,current,proposed,nextDay}){
+      const cycle=field==='cycle_plan'
+      valid((cycle||field==='weekly_plan')&&nextDay===cycle)
+      const [from,to]=[current,proposed].map(n=>{
+        const repeat=Math.floor(n/100),minutes=n%100
+        valid(Number.isSafeInteger(n)&&minutes>=1&&minutes<=59&&
+          (cycle?[3,4,6].includes(repeat):repeat>=1&&repeat<=127))
+        return {repeat,minutes,label:repeatLabel(cycle,repeat,minutes)}
+      })
+      const duration=from.minutes!==to.minutes
+      valid(duration?from.repeat===to.repeat&&from.repeat!==(cycle?3:127):
+        from.repeat!==to.repeat&&![1,15].includes(from.minutes))
+      return {cycle,from,to,kind:duration?'duration':'repeat'}
+    }
+    let renderEnrollment
+    if(canChange){
+      for(const [kind,method] of [['duration','programDuration'],['repeat','programRepeat'],['start','programStart']]){
+        const box=$(kind+'-only'),check=$(kind+'-check'),help=$(kind+'-help')
+        if(!hasSaveGuard()||typeof panel[method]!=='function'||!box||!check||!help)continue
+        directPanels.set(kind,{box,check,help,project:panel[method],method,caption:check.textContent,advice:help.textContent})
+        box.hidden=check.disabled=true
+      }
+      const task=learn['learn-task'],from=learn['learn-from'],to=learn['learn-to']
+      const targetHour=learn['learn-hour'],button=learn['learn-action'],report=learn['learn-result']
+      const effect=learn['learn-effect'],intro=learn['learn-intro']
+      const lookup=learn['learn-list'],inventory=learn['learn-list-result']
+      const captureIntro=intro.textContent,captureEffect=effect.textContent||''
+      const describe=name=>(name.startsWith('weekly')?'Weekly · ':'Cyclic · ')+plans.get(name)[0]
+      for(const select of [from,to]){
+        select.add(new Option('Choose a plan',''))
+        for(const id of plans.keys()){
+          const option=new Option(describe(id),id)
+          if(id===captureOnly&&select===to)option.disabled=option.hidden=true
+          select.add(option)
+        }
+        select.value=''
+      }
+      const referenceOption=[...from.options].find(option=>option.value===captureOnly)
+      targetHour.add(new Option('Choose an hour',''))
+      for(let i=1;i<24;i++)targetHour.add(new Option(String(i).padStart(2,'0')+':00',String(i)))
+      targetHour.value=''
+      task.value='capture'
+      // Direct receipt options live only for a single recovery direction.
+      let interruptedDirect
+      function route(a=from.value,b=to.value,operation=task.value){
+        if(interruptedDirect){
+          const {before,after,choice,labels}=interruptedDirect
+          if(operation!=='recover'||a!==before||b!==after)return
+          const expected=(select,id,text)=>{
+            const option=select.options[plans.size+1]
+            return select.options.length===plans.size+2&&option.value===id&&option.text===text&&
+              option.label===text&&!option.disabled
+          }
+          if(expected(from,a,labels[0])&&expected(to,b,labels[1]))return choice
+          return
+        }
+        if(!plans.has(a))return
+        if(operation==='capture')return {name:a}
+        if(operation!=='recover'||!plans.has(b)||a===b||a===captureOnly||b===captureOnly)return
+        const [,first,left]=plans.get(a),[,second,right]=plans.get(b)
+        const nextDay=[a,b].some(n=>n.startsWith('tomorrow-'))
+        if(first==='one_minute_mode'||second==='one_minute_mode'){
+          if(a!=='weekly-1'&&b!=='weekly-1')return
+          return {field:'one_minute_mode',current:a==='weekly-1'?0:1,proposed:b==='weekly-1'?0:1,nextDay:false}
+        }
+        if(first===second)return {field:first,current:left,proposed:right,nextDay}
+        if(first!=='base'&&second!=='base')return
+        const other=first==='base'?b:a
+        const [,kind,value]=plans.get(other)
+        if(kind==='interval'&&other!=='tomorrow-3')return
+        const field=kind==='interval'?'day_mode':kind
+        const original={day_mode:0,weekdays:127,duration:15,minute:0}[field]
+        const otherValue=field==='day_mode'?1:value
+        return {field,current:a==='weekly'?original:otherValue,proposed:b==='weekly'?original:otherValue,nextDay}
+      }
+      function enrollmentBody(inspect=false,compare=false){
+        const choice=inspect?{}:route(),zone=panel.programZone(),hour=Number(targetHour.value)
+        if(!choice||!zone||!Number.isInteger(hour)||hour<1||hour>23||String(hour)!==targetHour.value)return
+        const parts=new Intl.DateTimeFormat('en-GB',{timeZone:zone,year:'numeric',month:'2-digit',day:'2-digit',
+          hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'})
+        const now=Date.now()
+        const {year,month,day,hour:h,minute:m,second:s}=Object.fromEntries(parts.formatToParts(now).map(v=>[v.type,v.value]))
+        if((compare||!inspect&&task.value==='capture')&&((hour-h)*3600-m*60-s)*1000-now%1000<1800000)throw Error('window')
+        const date=[year,month,day].join('-')
+        if(!inspect&&interruptedDirect&&(interruptedDirect.zone!==zone||interruptedDirect.hour!==hour||
+            interruptedDirect.date!==date||interruptedDirect.form!==form()||!hasSaveGuard()))return
+        return {address:known.address,addressType:known.addressType,zone,hour,date,
+          ...choice,...(calculatedField(choice.field)&&task.value==='recover'?
+            {firstWeekly:interruptedDirect?.first==='weekly'}:{}),
+          confirm:inspect?'catalog-program':task.value+'-program'}
+      }
+      const priorUnknown='The prior save is unconfirmed. Do not repeat Save. Keep the receipt. '
+      const checkAgain=(choice=interruptedDirect?.choice)=>priorUnknown+(involvesCycle(choice)?cycleHelp(choice):
+        'Check the garden time zone and start hour, then choose Find remembered plans again.')
+      const tooClose='Try earlier in the day. Leave at least 30 minutes before the chosen hour in the garden’s time zone.'
+      // Never carry a suggested pair into a new lookup, panel visit or form.
+      let visit=0,suggested=false,filled
+      function withdraw(target){
+        leaveFirst()
+        visit++
+        retireRemember()
+        inventory.textContent=report.textContent=''
+        inventory.hidden=true
+        if(interruptedDirect){
+          interruptedDirect=undefined
+          from.options.length=to.options.length=plans.size+1
+          from.value=to.value=''
+          from.disabled=to.disabled=reading
+        }
+        if(filled){
+          if(target!==from&&from.value===filled.name)from.value=''
+          if(target!==targetHour&&filled.autoHour&&targetHour.value===filled.hour)targetHour.value=''
+          filled=undefined
+          if(!targetHour.value)lookup.disabled=true
+          button.disabled=true
+        }
+        if(!suggested)return
+        suggested=false
+        if(target!==from)from.value=''
+        if(target!==to)to.value=''
+        button.disabled=true
+      }
+      // A fast close and reopen can coalesce into one native toggle event.
+      if(typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(event=>event.oldValue!==null))withdraw()
+        }).observe(learn.learn,{attributes:true,attributeFilter:['open'],attributeOldValue:true})
+        new MutationObserver(()=>{captureEpoch++;retireRemember()})
+          .observe(learn.learn,{attributes:true,attributeFilter:['hidden','inert','data-schedule-editor']})
+      }else learn.learn.ontoggle=()=>{if(!learn.learn.open)withdraw()}
+      renderEnrollment=event=>{
+        const visible=changeHere(),recover=task.value==='recover'
+        if(event||!visible)withdraw(event?.target)
+        learn.learn.hidden=!visible
+        if(!visible)learn.learn.open=false
+        if(event||!visible||reading){
+          clearFirst()
+          report.textContent=inventory.textContent=''
+          inventory.hidden=true
+        }
+        if(!visible)return
+        referenceOption.disabled=referenceOption.hidden=recover
+        if(recover&&from.value===captureOnly)from.value=''
+        learn['learn-after'].hidden=!recover
+        learn['learn-from-label'].textContent=recover?'Original program':'Expected program'
+        intro.textContent=interruptedDirect?
+          'Lookup date '+interruptedDirect.date+(interruptedDirect.choice.field==='weekly_start_1'?
+            ' · Original start '+weeklyStart(interruptedDirect.hour,interruptedDirect.choice.current):
+            ' · Start '+String(interruptedDirect.hour).padStart(2,'0')+':00')+' · '+interruptedDirect.zone+'. '+
+          'Wait nine minutes after the attempt ends. Use the original start hour and garden time zone to check the '+interruptedDirect.kind+' change shown below. '+
+          'A check never repeats a save.':
+          recover?'Wait nine minutes after the attempt ends. Select the original plan and the intended change in the same order. A check never repeats a save.':captureIntro
+        const recovery=recover&&(interruptedDirect?.choice||route())
+        if(involvesCycle(recovery))
+          intro.textContent+=' '+cycleDeadline(recovery)+(calculatedField(recovery.field)?'':
+            ' This includes cycles starting tomorrow. A later lookup does not extend this deadline.')
+        effect.textContent=recover?'Garden checks the pending receipt against two new readings, then clears it only for a verified result.':captureEffect
+        if(calculatedField(recovery?.field)){
+          effect.textContent+=' Two matches to Weekly · 1 min per run can close this receipt.'
+          if(interruptedDirect?.first==='weekly')
+            effect.textContent+=' If you restored the first captured Weekly plan (15 min), two matches also close it. Older editors cannot read that outcome.'
+        }
+        if(!recover&&from.value===captureOnly)
+          effect.textContent+=' This reference is for individual edits only. It cannot switch between remembered plans. Find alternatives uses a separate one-minute Weekly reference for the calculated switch. Earlier editors may be unable to reopen the saved list.'
+        button.textContent=recover?'Verify without saving':'Read twice and remember'
+        const zone=panel.programZone()||'Choose a time zone'
+        learn['learn-zone'].textContent=zone+' · Change the zone under Programs & rain. Weekly uses only Start 4. Cyclic starts on the hour. Check the duration on each plan.'
+        let ok=false
+        try{ok=!!enrollmentBody()}catch(error){if(error.message==='window')report.textContent=tooClose}
+        if(recover&&from.value&&to.value&&!route())report.textContent='Choose two plans that differ by one supported change.'
+        for(const field of [task,from,to,targetHour])field.disabled=reading
+        if(interruptedDirect)from.disabled=to.disabled=true
+        if(!ok&&interruptedDirect&&!reading)report.textContent=checkAgain()
+        button.disabled=reading||!ok||!!attempt
+        lookup.disabled=true
+        try{lookup.disabled=reading||!!attempt||!enrollmentBody(true)}catch{}
+      }
+      // A listing grants no permission to use a plan. The user may ask for a
+      // separate verification only after seeing the recovered direction.
+      function directReceipt(before,after,saved,hour){
+        if(before==='st-0'||before==='st-5'){
+          const current=Number(before[3]),proposed=5-current
+          valid(after==='st-'+proposed&&directPanels.has('start')&&saved.includes('weekly-1'))
+          const label=n=>'Weekly · Every day · Start 4 only · '+weeklyStart(hour,n)+' · 1 min'
+          return {before,after,kind:'Weekly start',choice:{field:'weekly_start_1',current,proposed,nextDay:false},
+            labels:[label(current),label(proposed)]}
+        }
+        // Delay zero still means Cyclic. Use only the lookup date for
+        // verification, never turn an old delay into a new first date.
+        if(before==='sd-0'||before==='sd-1'){
+          const current=Number(before[3]),proposed=1-current
+          valid(after==='sd-'+proposed&&saved.includes('weekly-1'))
+          const label=n=>'Cyclic · Every 3 days · Delay at review '+(n?'1 day':'0 days')+' · 1 min'
+          return {before,after,kind:'Cyclic delay',choice:{field:'short_delay',current,proposed,nextDay:true},
+            labels:[label(current),label(proposed)]}
+        }
+        // A later capture of the Cyclic plan cannot change the original receipt.
+        if(['sc-0','sc-1','sn-0','sn-1'].includes(before)){
+          const nextDay=before.startsWith('sn-'),current=Number(before[3]),proposed=1-current
+          valid(after===before.slice(0,3)+proposed&&saved.includes('weekly-1'))
+          const field=nextDay?'short_next_cycle':'short_cycle'
+          const labels=['Weekly · Every day · Start 4 only · 1 min',
+            'Cyclic · Every 3 days · Original delay '+(nextDay?'1 day':'0 days')+' · 1 min']
+          return {before,after,kind:'one-minute schedule',choice:{field,current,proposed,nextDay},
+            labels:[labels[current],labels[proposed]]}
+        }
+        const parse=value=>typeof value==='string'&&/^(wm|ct|cn|wd|ws|cd|cs|wp|cp)-([1-9]\d{0,4})$/.exec(value)
+        const a=parse(before),b=parse(after)
+        valid(a&&b&&a[1]===b[1]&&before!==after)
+        const [anchor,field]={
+          wm:['weekly','weekly_minutes'],ct:['today-3','cycle_minutes'],cn:['tomorrow-3','cycle_minutes'],
+          wd:['weekly','weekly_days'],ws:['weekly','weekly_days_1'],
+          cd:['tomorrow-3','cycle_days'],cs:['tomorrow-3','cycle_days_1'],
+          wp:['weekly','weekly_plan'],cp:['tomorrow-3','cycle_plan']
+        }[a[1]]
+        // Only the enrolled helper selects and verifies a reference. Keep the
+        // canonical delay and duration labels even when only its short form exists.
+        valid(saved.includes(anchor)||saved.includes(anchor==='weekly'?'weekly-1':anchor+'-short'))
+        const values=[Number(a[2]),Number(b[2])],nextDay=anchor==='tomorrow-3'
+        const choice={field,current:values[0],proposed:values[1],nextDay}
+        if(field.endsWith('_plan')){
+          const {kind,from,to}=composedChange(choice)
+          valid(directPanels.has(kind))
+          return {before,after,kind,choice,labels:[from.label,to.label]}
+        }
+        const duration=field.endsWith('_minutes'),kind=duration?'duration':'repeat'
+        valid(directPanels.has(kind)&&values.every(n=>duration?n<=59:nextDay?[3,4,6].includes(n):n<=127))
+        const minutes=field.endsWith('_1')?1:15
+        const labels=values.map(n=>duration?describe(anchor).replace(/15 min$/,n+' min'):
+          repeatLabel(nextDay,n,minutes))
+        return {before,after,kind,choice,labels}
+      }
+      function catalog(value,hour){
+        const result=programFields(value)
+        const {saved,first}=rememberedPlans(result)
+        const {before,after}=result
+        const pending=before!=='-'||after!=='-'
+        let direct
+        if(pending){
+          if(plans.has(before))valid(saved.includes(before)&&saved.includes(after)&&route(before,after,'recover'))
+          else direct=directReceipt(before,after,saved,hour)
+        }
+        const label=pending?'Interrupted save\nFrom '+(direct?.labels[0]||describe(before))+
+          '\nTo '+(direct?.labels[1]||describe(after))+
+          '\n'+(calculatedField(direct?.choice.field)?switchDeadline:'Today and tomorrow refer to the original selections.')+
+          ' Wait nine minutes after the attempt ends before verifying.':
+          'No pending receipt. Read the stored program separately to check the timer.'
+        const entry=name=>describe(name)+(name===first?' · First captured':'')
+        const list=saved.length?'Remembered on this server\n'+saved.map(entry).join('\n'):
+          'No enrollment found. If you expected one, check the server and keep your previous records.'
+        return {before,after,pending,direct,saved,first,text:label+'\n\n'+list}
+      }
+      // Only a confirmed import can start this shortcut. A catalog can
+      // filter drafts, never authorize a change or refresh the reading.
+      const keys=['alternatives','alternative-find','alternative-fields','alternative-choice',
+        'alternative-preview','alternative-note','alternative-limit','alternative-help','alternative-title','alternative-fill']
+      const parts=keys.map($)
+      if(hasSaveGuard()&&parts.every(Boolean)&&copyIds.every(id=>copy[id])&&typeof panel.copiedProgram==='function'){
+        const [box,find,options,choice,preview,note,limit,help,title,fill]=parts
+        const heading=title.textContent,description=help.textContent
+        const prompt=s=>s.source.comparison?'Choose a plan to compare its remembered settings.':
+          'Choose a plan to check its details before previewing it.'
+        const details=item=>(item.calculated==='short_delay'?delayExplanation:item.calculated?shortExplanation:'')+item.text
+        let session
+        function reset(){
+          if(session)session.offer=undefined
+          fill.hidden=fill.disabled=true
+          choice.options.length=0
+          choice.value=''
+          choice.disabled=preview.disabled=preview.hidden=options.hidden=true
+          note.textContent=''
+        }
+        function clear(){
+          clearTimeout(session?.alarm)
+          session=undefined
+          box.hidden=find.disabled=true
+          limit.hidden=true
+          limit.textContent=''
+          title.textContent=heading
+          help.textContent=description
+          reset()
+        }
+        function current(s,selecting=false){
+          if(!s||s!==session)return false
+          try{
+            const entries=[...s.items]
+            if(s.basis===basis&&s.visit===rainVisit&&!attempt&&changeHere()&&copyReady()&&
+                (!s.source.comparison||(!basis&&preview.disabled&&!limit.hidden&&limit.textContent===s.notice&&
+                  Math.abs(Date.now()-s.started-(performance.now()-s.tick))<=2000))&&
+                s.form===form()&&draftAction.value==='keep'&&chosenDraft==='keep'&&
+                !document.hidden&&ui.stored.open&&!ui.stored.hidden&&!ui['stored-card'].hidden&&
+                copy.programs.open&&!copy.programs.hidden&&!box.hidden&&!find.hidden&&
+                keys.every((key,i)=>$(key)===parts[i]&&parts[i].isConnected!==false)&&
+                !box.closest?.('[hidden],[inert]')&&!note.hidden&&note.isConnected!==false&&
+                choice.options.length===entries.length&&
+                entries.every(([id,item],i)=>{
+                  const option=choice.options[i]
+                  return option.value===id&&option.text===item.label&&option.label===item.label&&!option.disabled
+                })&&(!s.selected||note.textContent===details(s.items.get(s.selected)))&&
+                (selecting||s.selected===choice.value)&&s.lifetime.check()>0&&s.source.current())return true
+          }catch{}
+          clear()
+          return false
+        }
+        function offer(result){
+          clear()
+          if(filled)withdraw()
+          if(!basis||basis.result!==result||basis.visit!==rainVisit||attempt)return
+          let source
+          try{source=panel.copiedProgram(result,basis.started)}catch{return}
+          const matches=[],targets=new Map()
+          for(const [id,[,kind,value]] of plans){
+            try{
+              const item=source.project(kind,value)
+              if(item.match)matches.push(id)
+              else targets.set(id,item)
+            }catch{ /* Not a one-field change or not a certain local time. */ }
+          }
+          if(matches.length!==1||(!targets.size&&matches[0]!==captureOnly))return
+          const {visit,lifetime,started,tick}=basis
+          if(source.comparison){
+            // Discard the review basis. Only the original expiry and
+            // the comparison data survive, even if a button is restored.
+            endChange()
+            native.check.disabled=true
+            const hour=String(source.hour).padStart(2,'0')+':00'
+            title.textContent='Compare remembered plans'
+            help.textContent='Selecting a plan leaves the draft and timer unchanged. Cyclic delays do not include a first date.'
+            limit.textContent='Comparison only. Reading date '+source.date+' · '+source.zone+
+              '. The cutoff for today’s '+hour+' hour has passed. Read the timer again on a new day at least 33 minutes before '+hour+'.'
+            limit.hidden=false
+          }
+          const s=session={basis,visit,lifetime,started,tick,source,notice:limit.textContent,form:form(),
+            from:matches[0],targets,items:new Map(),selected:''}
+          box.hidden=find.disabled=false
+          function watch(){if(current(s))s.alarm=setTimeout(watch,1000)}
+          watch()
+        }
+        // A confirmed copy identifies the displayed preset, never the full
+        // record. Fill empty selectors only. Capture still needs its own click.
+        function canFill(s){
+          const h=String(s.source.hour)
+          const option=(field,value,text)=>{
+            const item=[...field.options].find(o=>o.value===value)
+            return item&&item.text===text&&item.label===text&&!item.disabled
+          }
+          return !s.source.comparison&&!filled&&!suggested&&!learn.learn.hidden&&
+            task.value==='capture'&&!from.value&&!to.value&&(!targetHour.value||targetHour.value===h)&&
+            option(from,s.from,describe(s.from))&&option(targetHour,h,h.padStart(2,'0')+':00')
+        }
+        fill.onclick=event=>{
+          const s=session
+          if(event?.isTrusted!==true||reading||fill.hidden||fill.disabled||!current(s)||
+              !s.offer||s.offer!==note.textContent||!canFill(s))return
+          endChange()
+          native.check.disabled=true
+          withdraw()
+          filled={name:s.from,hour:String(s.source.hour),autoHour:!targetHour.value,current:s.source.current}
+          from.value=filled.name
+          targetHour.value=filled.hour
+          if(!learn.learn.open)learn.learn.open=true
+          render()
+          report.textContent='Check the expected program, hour and time zone. Choose Read twice and remember to check the timer. Nothing has been saved.'
+          from.focus?.()
+        }
+        // Reuse the planner's exact one-minute shape checks in both directions.
+        // The calculated switch never adds an entry to the remembered list.
+        function calculatedSwitch(s,saved,nextDay){
+          if(!s.basis?.copied||s.source.comparison||!saved.includes('weekly-1'))return
+          // Today's captured pair keeps its original route. A remembered
+          // delayed cycle is never a named switch or a substitute for Weekly.
+          if(!nextDay&&saved.includes('today-3-short'))return
+          const names=['weekly-1',nextDay?captureOnly:'today-3-short']
+          const current=names.indexOf(s.from),proposed=1-current
+          if(current<0)return
+          const item=s.targets.get(names[proposed]),{date,hour,zone}=s.source
+          const field=nextDay?'short_next_cycle':'one_minute_mode'
+          if(!item?.encoded||!sameProgram({field,current,proposed,nextDay,date,hour,zone},item.request))return
+          return {...item,calculated:nextDay?'short_next_cycle':'short_cycle',label:'Calculated · '+item.label}
+        }
+        function calculatedDelay(s,saved){
+          if(!s.basis?.copied||s.source.comparison||!saved.includes('weekly-1'))return
+          const names=['today-3-short',captureOnly]
+          const current=names.indexOf(s.from)
+          if(current<0)return
+          const proposed=1-current,field='short_delay'
+          const item=s.targets.get(names[proposed]),{date,hour,zone}=s.source
+          if(!item?.encoded||typeof item.nextChange!=='function'||
+              !sameProgram({field,current,proposed,nextDay:true,date,hour,zone},item.request))return
+          return {...item,calculated:field,label:'Calculated · '+item.label}
+        }
+        function show(s,result){
+          if(!result)return note.textContent='Plans unavailable. Check the saved link and remembered plans.'
+          if(result.pending)return note.textContent=calculatedField(result.direct?.choice.field)?
+            'A switch is pending. Choose Find remembered plans to load the receipt. '+cycleHelp(result.direct.choice):
+            'A save is pending. Use Verify an interrupted save before another change.'
+          const saved=result.saved.includes(s.from)
+          const calculated=[false,true].map(delay=>calculatedSwitch(s,result.saved,delay)).filter(Boolean)
+          const delay=calculatedDelay(s,result.saved)
+          if(delay)calculated.push(delay)
+          if(!saved&&!calculated.length){
+            if(!canFill(s))return note.textContent='Remember the current plan on this server first.'
+            s.offer='This server has no copy of the displayed plan. Use this reading to fill the expected program and start hour, then check both before remembering it.'
+            note.textContent=s.offer
+            fill.hidden=fill.disabled=false
+            return
+          }
+          const items=new Map([['',{label:'Choose a plan'}]])
+          if(saved)for(const id of result.saved){
+            const item=s.targets.get(id),path=route(s.from,id,'recover')
+            if(item&&path&&Object.keys(path).every(k=>Object.is(path[k],item.request[k])))items.set(id,item)
+          }
+          for(const item of calculated){
+            const prefix=item.calculated==='short_delay'?'short-delay-':item.request.nextDay?'short-next-cycle-':'short-cycle-'
+            items.set(prefix+item.request.proposed,item)
+          }
+          if(items.size===1)return note.textContent='No compatible alternative is remembered for this reading.'
+          if(new Set([...items.values()].map(entry=>entry.label)).size!==items.size)
+            return note.textContent='The choices could not be distinguished. Check the remembered plans.'
+          s.items=items
+          for(const [id,item] of items)choice.add(new Option(item.label,id))
+          choice.value=''
+          options.hidden=preview.hidden=choice.disabled=false
+          note.textContent=prompt(s)
+        }
+        find.onclick=async event=>{
+          const s=session
+          if(event?.isTrusted!==true||reading||find.disabled||!current(s))return
+          reset()
+          s.selected=''
+          s.items.clear()
+          const {zone,date,hour}=s.source
+          const payload={address:known.address,addressType:known.addressType,zone,date,hour,confirm:'catalog-program'}
+          const ask=hostDeadline(15000)
+          find.disabled=reading=true
+          note.textContent='Checking remembered plans on this server…'
+          render()
+          let result
+          try{
+            if(!await sameModal(ask)||!current(s))return
+            const reply=await ask(()=>requestChange.call(host,'/catalog-program',payload))
+            if(!current(s)||!await sameModal(ask)||!current(s))return
+            result=catalog(reply,payload.hour)
+          }catch{ /* A failed lookup cannot keep or restore an earlier choice. */ }
+          finally{
+            reading=false
+            if(mounted())render()
+            if(current(s)){
+              find.disabled=false
+              show(s,result)
+            }
+          }
+        }
+        choice.onchange=event=>{
+          const s=session
+          if(event?.isTrusted!==true||event.target!==choice||reading||choice.disabled||choice.hidden||options.hidden)return clear()
+          if(!current(s,true))return
+          if(!s.items.has(choice.value))return clear()
+          s.selected=choice.value
+          preview.disabled=s.source.comparison||!s.selected
+          note.textContent=s.selected?details(s.items.get(s.selected)):prompt(s)
+        }
+        preview.onclick=async event=>{
+          const s=session
+          if(event?.isTrusted!==true||reading||!current(s)||s.source.comparison||preview.disabled||!s.selected||options.hidden||
+              choice.disabled||preview.hidden||choice.hidden)return
+          const item=s.items.get(s.selected)
+          reading=find.disabled=preview.disabled=choice.disabled=true
+          render()
+          try{
+            if(!await sameModal(hostDeadline())||!current(s)||options.hidden||preview.hidden||choice.hidden)return
+            clear()
+            panel.load(item.encoded)
+            for(const entry of directPanels.values())entry.check.disabled=true
+            const pair=['short_next_cycle','short_delay'].includes(item.calculated)?item.nextChange():
+              panel.programChange(basis.result,basis.started)
+            if(!pair.current()||pair.after!==item.text||panel.encode()!==item.encoded)throw expired
+            if(item.calculated){
+              if(!sameProgram(item.request,pair.request))throw expired
+              // Only the selected projection can use this route. Retain the
+              // planner's revision, original visit and full draft checks.
+              const visit=programVisit
+              basis.shortCycle={...pair,request:{...pair.request,field:item.calculated},
+                current:()=>basis===s.basis&&s.visit===rainVisit&&visit===programVisit&&s.form===form()&&pair.current()}
+            }
+            native.note.textContent=''
+            draftInfo.textContent='Alternative preview only. Your saved draft and timer are unchanged.'
+            copy['copy-result'].textContent='Preview loaded. '+item.text+'. '+(writeAccess()?
+              'Open Change the timer program and choose Check change on timer to review. ':
+              'Schedule editing is off. ')+'No save requested.'
+            copy['copy-result'].focus?.()
+          }catch{
+            endChange(stale)
+            copy['copy-result'].textContent='Check the preview and read the timer again. No save requested.'
+          }finally{
+            if(session===s)clear()
+            reading=false
+            if(mounted())render()
+          }
+        }
+        if(typeof MutationObserver==='function'){
+          new MutationObserver(events=>{
+            if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))clear()
+          }).observe(copy.programs,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+        }
+        copy.programs.addEventListener?.('toggle',()=>{if(!copy.programs.open)clear()})
+        const wake=()=>current(session)
+        document.addEventListener?.('resume',wake)
+        document.defaultView?.addEventListener?.('focus',wake)
+        document.defaultView?.addEventListener?.('pageshow',wake)
+        clear()
+        alternatives={choice,clear,offer}
+      }
+      // The first plan is the seed of this server's catalog, never the
+      // selected draft or an assertion about a previously installed timer.
+      const check=learn['first-check'],hint=learn['first-help'],outcome=learn['first-report']
+      const caption='Check first saved plan'
+      const lookupStamp=()=>JSON.stringify([form(),task.value,from.value,to.value,targetHour.value,enrollmentBody(true)])
+      let offerFirst,firstAlarm
+      function clearFirst(){
+        clearTimeout(firstAlarm)
+        offerFirst=undefined
+        check.disabled=check.hidden=hint.hidden=outcome.hidden=true
+        hint.textContent=outcome.textContent=''
+        outcome.classList.toggle('gg-compare-match',false)
+        outcome.classList.toggle('gg-compare-review',false)
+      }
+      function leaveFirst(){
+        firstVisit++
+        clearFirst()
+      }
+      let firstVisit=0
+      clearFirst()
+      document.addEventListener?.('visibilitychange',()=>{if(document.hidden)leaveFirst()})
+      document.defaultView?.addEventListener?.('pagehide',leaveFirst)
+      function showFirst(result,stamp,payload){
+        if(!result?.saved.length||result.pending||!result.saved.includes(result.first))return
+        try{if(!enrollmentBody(true,true))return}catch{
+          hint.textContent='To compare the first saved plan, allow at least 30 minutes before the selected hour today.'
+          hint.hidden=false
+          return
+        }
+        const name=result.first,plan=describe(name).replace(' · five past','').replace(' · today · ',' · original delay 0 days · ')
+          .replace(' · tomorrow · ',' · original delay 1 day · ')
+        const target=plan+' · '+String(payload.hour).padStart(2,'0')+':'+(name==='weekly-05'?'05':'00')+' · '+payload.zone
+        const text='Compare with the first plan remembered here. '+target+
+          '. Close Galcon BT and wait for the timer to be idle. Two Bluetooth checks can take up to two minutes. This leaves the timer unchanged.'
+        const lifetime=hostDeadline(120000)
+        const page=firstVisit,opened=visit
+        const current=()=>page===firstVisit&&opened===visit&&changeHere()&&learn.learn.open&&shown(learn.learn)&&
+          !document.hidden&&!attempt&&lookupStamp()===stamp
+        offerFirst={name,target,current,text,lifetime,listing:result.text}
+        hint.textContent=text
+        check.disabled=check.hidden=hint.hidden=false
+        firstAlarm=setTimeout(clearFirst,lifetime.check())
+      }
+      check.onclick=async event=>{
+        if(event?.isTrusted!==true||reading||check.disabled||!offerFirst)return
+        const {name,target,current,text,lifetime,listing}=offerFirst
+        let body
+        try{
+          if(!current()||!shown(check)||check.textContent!==caption||!shown(hint)||
+              hint.textContent!==text||!shown(inventory)||
+              inventory.textContent!==listing||!lifetime.check())return clearFirst()
+          body={...enrollmentBody(true,true),name,confirm:'check-first-plan'}
+        }catch{return clearFirst()}
+        clearFirst()
+        endChange()
+        clearStored()
+        clearSnapshot()
+        panel.cancelWeather?.()
+        panel.retireTimerReview()
+        const ask=hostDeadline(110000)
+        reading=true
+        render()
+        outcome.hidden=false
+        outcome.textContent='Checking the complete program over two Bluetooth connections…'
+        let match=false
+        let message='Comparison incomplete\nKeep the existing records. Check the link, hour and time zone.'
+        try{
+          if(!current()||!await sameModal(ask)||!current())throw expired
+          // Host settings may take time to load. Recheck the offer and
+          // calendar before sending, then time only the actual comparison.
+          if(check.textContent!==caption||!lifetime.check()||!enrollmentBody(true,true))throw expired
+          const tick=performance.now(),wall=Date.now()
+          const result=programFields(await ask(()=>requestChange.call(host,'/check-first-plan',body)))
+          const elapsed=performance.now()-tick
+          if(['first-match','weekly-short','different'].includes(result?.state)&&
+              !(elapsed>=9500&&elapsed<=105000&&Math.abs(Date.now()-wall-elapsed)<=2000))throw expired
+          if(!current()||!await sameModal(ask)||!current()||!enrollmentBody(true,true))throw expired
+          if(Object.keys(result??{}).join('|')==='state'){
+            if(result.state==='first-match'){
+              match=true
+              message='First plan confirmed\nBoth readings match all 20 bytes. '+target+
+                '. This check cannot confirm the next run or water flow.'
+            }
+            else if(result.state==='weekly-short'&&name==='weekly')
+              message='Duration still differs\nBoth readings show Weekly at 1 minute per run. The first saved plan used 15 minutes. Only the duration differs. Review duration separately to restore it.'
+            else if(result.state==='different')
+              message='Different program\nBoth readings agree. The stored program differs from the first plan saved here. Choose Read stored program to see the current settings.'
+            else if(result.state==='pending')
+              message='Save pending\nKeep the receipt. Choose Find remembered plans to review it. Do not repeat Save.'
+          }
+        }catch{ /* Keep the incomplete result. A lost answer never certifies a return. */ }
+        finally{
+          reading=false
+          clearFirst()
+          if(mounted()){
+            render()
+            let visible=false
+            try{visible=current()}catch{}
+            if(visible){
+              outcome.classList.toggle(match?'gg-compare-match':'gg-compare-review',true)
+              outcome.textContent=message+' No save requested.'
+              outcome.hidden=false
+              outcome.focus?.()
+              firstAlarm=setTimeout(clearFirst,120000)
+            }
+          }
+        }
+      }
+      lookup.onclick=async event=>{
+        if(event?.isTrusted!==true||lookup.disabled||reading||attempt||!changeHere()||
+           document.hidden||learn.learn.hidden||!learn.learn.open||lookup.hidden)return
+        let payload
+        try{payload=enrollmentBody(true)}catch{return}
+        if(!payload)return
+        const stamp=lookupStamp
+        withdraw(targetHour)
+        const first=stamp(),opened=visit,page=firstVisit
+        const same=()=>page===firstVisit&&opened===visit&&changeHere()&&!document.hidden&&learn.learn.open&&!learn.learn.hidden&&!lookup.hidden&&stamp()===first
+        const ask=hostDeadline(15000)
+        endChange()
+        clearStored()
+        clearSnapshot()
+        panel.cancelWeather?.()
+        panel.retireTimerReview()
+        reading=true
+        render()
+        inventory.hidden=false
+        inventory.textContent='Checking remembered plans on this server…'
+        let result
+        try{
+          if(!await sameModal(ask)||!same())throw expired
+          const reply=await ask(()=>requestChange.call(host,'/catalog-program',payload))
+          if(!same()||!await sameModal(ask)||!same())throw expired
+          result=catalog(reply,payload.hour)
+        }catch{ /* Never suggest a direction from an incomplete answer. */ }
+        finally{
+          reading=false
+          if(mounted()){
+            let current=false
+            try{current=same()}catch{}
+            render()
+            try{current=current&&same()}catch{current=false}
+            if(!current){
+              inventory.textContent=''
+              inventory.hidden=true
+            }else{
+              if(result?.pending){
+                report.textContent=''
+                suggested=true
+                task.value='recover'
+                if(result.direct){
+                  const {zone,hour,date}=payload
+                  interruptedDirect={...result.direct,zone,hour,date,form:form(),first:result.first}
+                  from.add(new Option(result.direct.labels[0],result.before))
+                  to.add(new Option(result.direct.labels[1],result.after))
+                }
+                from.value=result.before
+                to.value=result.after
+                render()
+              }
+              inventory.hidden=false
+              inventory.textContent=result?.text||'Could not verify the saved records. Check the server, hour and time zone. Keep the existing receipt. If your first capture failed before any save, check which listed plan is on the timer.'
+              showFirst(result,first,payload)
+              inventory.focus?.()
+            }
+          }
+        }
+      }
+      const messages={
+        captured:'Program remembered on this server. The timer is unchanged.',
+        pending:'A save is still pending. Use Verify an interrupted save before another change.',
+        wait:'Too soon to verify. Wait nine minutes after the original attempt ends.',
+        original:'Two new readings match the original program. The receipt is closed.',
+        proposed:'Two new readings match the proposed program. The receipt is closed.',
+        clear:'No pending receipt. Read the stored program separately to check the timer.'
+      }
+      // Keep the offer bound to the chosen plan and hour, including what the
+      // selectors display. A restored field need not deliver a change event.
+      let captureEpoch=0
+      const copyPrompt=' Choose Review as draft under Program on the timer to preview a copy.'
+      function selected(select,value,text){
+        const options=[...select.options].filter(item=>item.value===value)
+        const [item]=options
+        return select.value===value&&options.length===1&&!item.hidden&&!item.disabled&&
+          item.text===text&&item.label===text
+      }
+      function captureWindow(payload,same){
+        const {name,zone,hour}=payload,started=Date.now(),tick=performance.now()
+        // Include the inactive preview, disabled starts and rain controls.
+        // Encoding just the active draft misses a silent browser restoration.
+        const lifetime=hostDeadline(programLifetimeMs),page=rainVisit,visit=programVisit,sameDraft=panel.rainReview?.(true)
+        if(!sameDraft)return null
+        const epoch=captureEpoch,zoneText=learn['learn-zone'].textContent
+        let wall=started,elapsed=tick
+        const current=()=>{
+          const now=Date.now(),next=performance.now()
+          if(now<wall||next<elapsed||Math.abs(now-started-(next-tick))>2000||
+             Math.max(now-started,next-tick)>=programLifetimeMs)return false
+          wall=now
+          elapsed=next
+          return epoch===captureEpoch&&page===rainVisit&&visit===programVisit&&same()&&copyReady()&&
+            [learn.learn,task,targetHour,from,button,learn['learn-zone']].every(shown)&&
+            (reading||![task,targetHour,from,button].some(field=>field.disabled))&&
+            button.textContent==='Read twice and remember'&&learn['learn-zone'].textContent===zoneText&&
+            (!task.selectedOptions||selected(task,'capture','Remember an existing plan'))&&
+            selected(from,name,describe(name))&&selected(targetHour,String(hour),String(hour).padStart(2,'0')+':00')&&
+            lifetime.check()>0&&sameDraft()
+        }
+        return {current,present({program,copyId}){
+          if(!current()||!shown(ui.stored))return false
+          // A remembered program is a source for Copy only. It cannot clear
+          // a rain warning, start a change review or count as fresh weather.
+          const summary=panel.observeStored(program,started,undefined,true)
+          if(!summary.current?.()||!current())return false
+          if(!ui.stored.open)ui.stored.open=true
+          storedCard(summary)
+          const details=['stored-kind','stored-repeat','stored-days','stored-slot','stored-time','stored-length']
+          if(program.pattern==='cyclic')details.push('stored-delay')
+          const labels=details.map(id=>ui[id].textContent)
+          const visible=()=>current()&&details.every((id,i)=>shown(ui[id])&&ui[id].textContent===labels[i])
+          const dismiss=()=>{
+            if(report.textContent===messages.captured+copyPrompt)report.textContent=messages.captured
+          }
+          const copied=()=>offerChange(program,started,lifetime,zone,page,tick)
+          return offerCopy(summary,program,visit,lifetime,{current:visible,copyId,copied,dismiss})
+        }}
+      }
+      button.onclick=async event=>{
+        if(event?.isTrusted!==true||button.disabled||reading||attempt||!changeHere()||
+           document.hidden||learn.learn.hidden||!learn.learn.open||button.hidden)return
+        if(filled&&(!filled.current()||task.value!=='capture'||from.value!==filled.name||targetHour.value!==filled.hour)){
+          withdraw()
+          render()
+          report.textContent='The reading or form changed. Read the timer again before using it.'
+          return
+        }
+        let payload
+        try{payload=enrollmentBody()}catch(error){if(error.message==='window')report.textContent=tooClose}
+        if(!payload){
+          if(interruptedDirect){
+            button.disabled=true
+            report.textContent=checkAgain()
+            report.focus?.()
+          }
+          return
+        }
+        const action=task.value,stamp=form(),originalBody=JSON.stringify(payload),opened=visit
+        const same=()=>opened===visit&&changeHere()&&!document.hidden&&learn.learn.open&&!learn.learn.hidden&&stamp===form()&&
+          JSON.stringify(enrollmentBody())===originalBody
+        const ask=hostDeadline(110000)
+        endChange()
+        clearStored()
+        clearSnapshot()
+        panel.cancelWeather?.()
+        panel.retireTimerReview()
+        // A plan auto-filled from an earlier copy is withdrawn after this
+        // action. That path intentionally keeps the single-purpose request.
+        const windowForCopy=action==='capture'&&!filled&&copyReady()?captureWindow(payload,same):null
+        let offer
+        reading=true
+        render()
+        report.textContent='Checking the saved link and the timer. Keep this window open.'
+        const cycleRecovery=action==='recover'&&involvesCycle(payload)
+        let resolved=false
+        let message=action==='recover'?checkAgain(payload):'Check incomplete. Verify your selections and the saved link.'
+        try{
+          if(!await sameModal(ask)||!same())throw expired
+          if(windowForCopy&&!windowForCopy.current())throw expired
+          const body=windowForCopy?{...payload,offerDraft:true}:{...payload}
+          const result=programFields(await ask(()=>requestChange.call(host,'/'+payload.confirm,body)))
+          const program=programFields(result?.program)
+          if(!same()||!await sameModal(ask)||!same())throw expired
+          const stateOnly=Object.keys(result??{}).join('|')==='state'
+          const short=stateOnly&&cycleRecovery&&calculatedField(payload.field)
+          if(stateOnly&&action==='capture'&&result.state==='capture-busy'){
+            message='Garden could not reserve Bluetooth. Wait for other timer checks to finish. No program was saved.'
+          }else if(stateOnly&&action==='capture'&&['capture-link','capture-relink'].includes(result.state)){
+            const stage=result.state==='capture-link'?'Garden could not connect over Bluetooth for the first reading.':
+              'Garden read the plan once, but could not reconnect for the second reading.'
+            message=stage+' No program was saved. Disconnect Galcon BT and check that the Homebridge server is in range of the timer.'
+          }else if(short&&result.state==='cycle-pending'){
+            message='Two readings match Cyclic · 1 min every 3 days. The first day is unknown. The receipt stays open. Do not repeat Save. Check the next irrigation in Galcon BT.'
+          }else if(short&&payload.field==='short_delay'&&result.state==='weekly-short'){
+            resolved=true
+            message='Two readings match the remembered Weekly plan · 1 min per run. The receipt is closed. Restoring a longer duration requires a separate change. This check did not change the timer or confirm the interrupted save.'
+          }else if(short&&result.state==='restored'&&payload.firstWeekly===true&&interruptedDirect?.first==='weekly'){
+            resolved=true
+            message='Two readings match the first captured Weekly plan · 15 min per run. The receipt is closed. This check did not change the timer or confirm the interrupted save. Keep this editor and its history.'
+          }else if(stateOnly&&
+            (action==='capture'?['pending','captured']:['original','proposed','clear','pending','wait']).includes(result.state)){
+            resolved=['original','proposed','clear'].includes(result.state)
+            message=messages[result.state]+verifiedRun(payload,result.state)+
+              (cycleRecovery&&['wait','pending'].includes(result.state)?' '+cycleHelp(payload):'')
+          }else if(windowForCopy&&result?.state==='captured'&&Object.keys(result).length===3&&
+              validReview(result.copyId)&&sameProgram(captureProjection(payload),program)){
+            offer={program,copyId:result.copyId}
+            message=messages.captured
+          }
+          else if(action==='capture')message='Garden could not verify this plan. Check the timer connection, hour, time zone and selected plan. Leave at least 30 minutes before the hour and avoid a clock change in the next week. Choose a listed plan already on the timer.'
+        }catch{message=cycleRecovery?checkAgain(payload):'Result unavailable. Reopen Plugin Config to check the timer or receipt. No save was requested.'}
+        finally{
+          reading=false
+          if(mounted()){
+            render()
+            let current=false
+            try{current=same()}catch{}
+            if(filled||(suggested&&current&&resolved))withdraw()
+            let ready=false
+            if(offer&&current){
+              try{ready=windowForCopy.present(offer)}catch{retireRemember()}
+              message+=ready?copyPrompt:' For a draft copy, use Read stored program.'
+            }
+            report.textContent=current?message:cycleRecovery?'The page changed. '+checkAgain(payload):
+              'The page changed. Read the timer again before continuing.'
+            if(ready)copy['review-copy'].focus?.()
+            else if(current)report.focus?.()
+          }
+        }
+      }
+    }
+    if(canChange&&savedGrant){
+      const title=native.title.textContent,label=native.save.textContent
+      function impact(request){
+        const {field,current,proposed}=request
+        if(field==='weekly_plan'||field==='cycle_plan'){
+          const {cycle,from,to,kind}=composedChange(request)
+          const label=n=>cycle?'every '+n+' days':repeatDays(n)
+          const effect=kind==='duration'?
+            'Each run changes from '+from.minutes+' min to '+to.minutes+' min. Repeat stays '+label(to.repeat)+'. ':
+            (cycle?'The interval changes':'Weekly days change')+' from '+label(from.repeat)+' to '+label(to.repeat)+
+              '. Duration stays '+to.minutes+' min. '
+          const caution=cycle?'The first day assumes tomorrow. Saving may reset the cycle. Verify an interrupted save on the same garden day. ':
+            kind==='repeat'?'The next planned date may change. ':''
+          return 'Experimental '+kind+' change. '+effect+caution+'Check the next irrigation in Galcon BT. '+notice
+        }
+        if(field==='weekly_start_1')
+          return 'Start 4 moves five minutes '+(proposed?'later':'earlier')+' every day. Each run stays at one minute. '+
+            'Earlier editors cannot reopen this change history. Verify the next irrigation in Galcon BT. '+notice
+        if(field==='weekly_days'||field==='weekly_days_1')
+          return 'Experimental repeat change. Weekly days change from '+repeatDays(current)+' to '+repeatDays(proposed)+
+            '. The next planned date may change. Verify the next irrigation in Galcon BT. '+notice
+        if(field==='cycle_days'||field==='cycle_days_1')
+          return 'Experimental repeat change. The interval changes from every '+current+' days to every '+proposed+
+            ' days. The first day assumes tomorrow. Saving may reset the cycle. Check the next irrigation in Galcon BT. Verify an interrupted save on the same garden day. '+notice
+        if(field==='weekly_minutes'||field==='cycle_minutes')
+          return 'Experimental duration change. Each run changes from '+current+' min to '+proposed+' min '+
+            (field==='weekly_minutes'?'every day. ':'every 3 days. Saving may reset the first run of the cycle. Verify an interrupted save on the same garden day. ')+notice
+        if(field==='duration'&&current===1)
+          return 'Each daily run increases from 1 minute to '+proposed+' minutes. '+notice
+        if(field==='duration'&&proposed===1)
+          return 'Each daily run decreases from '+current+' minutes to 1 minute. '+notice
+        if(field==='short_delay')
+          return delayExplanation+(proposed===1?
+            'This can postpone the first run until tomorrow. ':
+            'This can bring the first run forward to today. ')+
+            'The cycle stays at 1 minute every 3 days. Saving may restart the cycle. Check the next irrigation in Galcon BT. '+
+            'Earlier editors cannot reopen this change history. '+cycleDeadline(request)+' '+notice
+        if(field==='short_next_cycle')
+          return shortExplanation+(proposed===1?
+            'This replaces today’s Weekly start. The new cycle is 1 minute every 3 days with a delay of 1 day. Check the first date. ':
+            'Returning to Weekly can bring the next run forward to today. The new weekly plan is 1 minute every day using only Start 4. ')+
+            'Earlier editors cannot reopen this change history. '+cycleDeadline(request)+' '+notice
+        if(field==='one_minute_mode'||field==='short_cycle')
+          return (field==='short_cycle'?shortExplanation:'')+
+            (proposed===1?'The new cycle is 1 minute every 3 days with a delay of 0 days. ':
+            'The new weekly plan is 1 minute every day using only Start 4. ')+cycleDeadline(request)+' '+notice
+        return involvesCycle(request)?cycleDeadline(request)+' '+notice:notice
+      }
+      const visible=el=>!el.hidden&&!el.inert&&el.isConnected!==false&&!el.closest?.('[hidden],[inert]')
+      function directHere(kind){
+        const entry=directPanels.get(kind)
+        return entry&&basis?.copied&&hasSaveGuard()&&changeHere()&&panel[entry.method]===entry.project&&
+          $(kind+'-only')===entry.box&&$(kind+'-check')===entry.check&&$(kind+'-help')===entry.help&&
+          entry.check.textContent===entry.caption&&entry.help.textContent===entry.advice&&
+          [entry.box,entry.check,entry.help].every(visible)
+      }
+      const displayed=run=>!run.save||(
+        [native.review,native.title,native.before,native.after,native.zone,native.alert,native.agree,native.save].every(visible)&&
+        native.alert.textContent===impact(run.pair.request)&&native.title.textContent===title&&native.save.textContent===label&&
+        native.zone.textContent===run.save.date+' · '+run.save.zone&&
+        native.before.textContent===run.pair.before&&native.after.textContent===run.pair.after)
+      // Closing the review during the last host check permanently withdraws assent.
+      // Once sent, reconcile the original request even if the page is hidden.
+      const close=()=>{
+        if(!attempt||attempt.dispatched)return
+        attempt.withdrawn=true
+        if(!attempt.saving)endChange('Review cancelled. No save requested.')
+      }
+      const interrupted=events=>events?.some(event=>event.attributeName!=='open'||event.oldValue!==null)
+      let watch
+      if(typeof MutationObserver==='function'){
+        watch=new MutationObserver(events=>{if(interrupted(events))close()})
+        watch.observe(native.box,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+        watch.observe(learn.learn,{attributes:true,attributeFilter:['data-schedule-editor'],attributeOldValue:true})
+      }
+      native.box.ontoggle=()=>{if(!native.box.open)close()}
+      document.addEventListener?.('visibilitychange',()=>{if(document.hidden)close()})
+      document.defaultView?.addEventListener?.('pagehide',close)
+      const readyHere=()=>!document.hidden&&changeHere()&&writeAccess()&&
+        native.box.open&&visible(native.box)
+      function valid(run){
+        try{
+          if(interrupted(watch?.takeRecords?.()))run.withdrawn=true
+          return run===attempt&&run.basis===basis&&!run.withdrawn&&readyHere()&&displayed(run)&&
+            (!run.direct||directHere(run.direct))&&
+            run.form===form()&&basis.zone===panel.programZone()&&basis.lifetime.check()>0&&run.pair.current()&&
+            (!run.limit||run.limit.check()>0)
+        }catch{return false}
+      }
+      const localWindow='Check the garden’s date and time zone. On Linux, approve at least 33 minutes before today’s selected hour. Verification must finish at least 30 minutes before that hour.'
+      const problems={
+        same:'The preview matches the reading. Edit one setting in Programs & rain first.',
+        draft:'Refresh the draft preview and check the values before reviewing.',
+        rain:'Turn rain advice off before a timer change.',
+        conflict:'Resolve the earlier comparison warning before changing the timer.',
+        pending:'Finish the pending draft or weather action first.',
+        window:localWindow,
+        shape:'Choose a supported change between remembered plans or use Galcon BT.',
+        stale
+      }
+      native.cancel.onclick=close
+      native.check.onclick=event=>{if(event?.isTrusted===true)return review()}
+      for(const [kind,entry] of directPanels)entry.check.onclick=event=>{
+        if(event?.isTrusted===true&&directHere(kind)&&!entry.check.disabled)return review(kind)
+      }
+      async function review(direct){
+        if(!basis||reading||attempt||!readyHere()||native.check.hidden||native.check.disabled)return
+        watch?.takeRecords?.()
+        alternatives?.clear()
+        let pair
+        try{
+          basis.lifetime.check()
+          if(basis.zone!==panel.programZone())throw Error('stale')
+          if(basis.shortCycle){
+            if(direct||!basis.shortCycle.current())throw expired
+            pair=basis.shortCycle
+          }else{
+            pair=direct?directPanels.get(direct).project(basis.result,basis.started):
+              panel.programChange(basis.result,basis.started)
+            if(calculatedField(pair.request.field))throw expired
+          }
+          if(pair.request.field.endsWith('_plan')&&composedChange(pair.request).kind!==direct)throw Error('shape')
+        }catch(error){
+          if(error===expired||error?.message==='stale')return endChange(stale)
+          native.note.textContent=direct==='start'&&error?.message==='shape'?
+            'Change only Start 4 between the hour and five past. Keep the same hour, every day and one minute.':
+            direct==='repeat'&&error?.message==='shape'?
+            'Change only Weekly days with Start 4 alone, or the interval of a Cyclic plan starting tomorrow to 3, 4 or 6 days. Keep the same whole hour and duration of 1–59 minutes.':
+            direct==='duration'&&error?.message==='shape'?
+            'Change only the duration to 1–59 minutes. Keep the same whole hour, Weekly days with Start 4 alone or Cyclic interval and first day.':
+            Object.hasOwn(problems,error?.message)?problems[error.message]:problems.shape
+          return
+        }
+        clearSnapshot()
+        const run=attempt={basis,pair,direct,form:form(),accepted:false,requested:false,saving:false}
+        const body={address:known.address,addressType:known.addressType,...pair.request}
+        const ask=hostDeadline(55000)
+        reading=native.check.disabled=true
+        for(const entry of directPanels.values())entry.check.disabled=true
+        native.note.textContent='Checking the enrolled program and idle status. No save requested.'
+        render()
+        try{
+          if(!await sameModal(ask)||!valid(run))throw expired
+          run.requested=true
+          const reply=programFields(await ask(()=>host.request('/review-change',{...body,confirm:'review-change'})))
+          if(run!==attempt)return
+          if(!valid(run))throw expired
+          if(reply?.state==='window'&&Object.keys(reply).length===1)return endChange(localWindow+' No save requested.')
+          // A pending receipt may belong to a different change. Identify it
+          // from the catalog before explaining any date or program limits.
+          if(reply?.state==='pending')return endChange(
+            'A previous save is pending. Choose Find remembered plans to identify it. No new save requested.')
+          if(reply&&Object.keys(reply).length===1){
+            if(reply.state==='review-link')return endChange(
+              'The server could not confirm its Bluetooth connection to the timer. Disconnect Galcon BT if connected and check Bluetooth range from the server. No save requested.')
+            if(reply.state==='review-busy')return endChange(
+              'The server could not confirm Bluetooth was free. Wait for any active check to finish, then choose Read stored program. No save requested.')
+            if(reply.state==='review-mismatch')return endChange(
+              'The timer reading differed from the expected program. Choose Read stored program and compare it with your draft. No save requested.')
+            if(reply.state==='review-idle'){
+              panel.focusedReading(null,'check-rain')
+              return endChange(
+                'Could not confirm idle. In Galcon BT, check Status and Rain off. Leave intentional or unfamiliar pauses in place. No save requested.')
+            }
+          }
+          if(reply?.state==='blocked')return endChange(calculatedField(body.field)?
+            'Review unavailable. Check the remembered one-minute Weekly plan, status-only access and the timer. No save requested.':direct?
+            'Review unavailable. Check the matching remembered 1- or 15-minute plan, status-only access and the timer. No save requested.':
+            'Review unavailable. Check both remembered plans, status-only access and the timer. No save requested.')
+          if(reply?.state==='unavailable')return endChange('Schedule review unavailable. Check the program in Galcon BT. No save requested. '+localWindow)
+          if(reply?.state!=='matched'||Object.keys(reply).sort().join('|')!=='challenge|current|field|proposed|seconds|state'||
+            !['field','current','proposed'].every(k=>Object.is(reply[k],body[k]))||typeof reply.challenge!=='string'||
+            !/^[0-9a-f]{48}$/.test(reply.challenge)||!Number.isInteger(reply.seconds)||reply.seconds<2||reply.seconds>65){
+            stopEditing('The timer or saved settings could not be confirmed.')
+            return endChange('The timer or proposed program could not be verified. No save requested.')
+          }
+          run.limit=hostDeadline((reply.seconds-1)*1000)
+          const proposal={...body,confirm:'save-change',challenge:reply.challenge}
+          if(!await sameModal(ask)||!valid(run))throw expired
+          run.save=proposal
+          native.zone.textContent=body.date+' · '+body.zone
+          native.before.textContent=pair.before
+          native.after.textContent=pair.after
+          native.alert.textContent=impact(pair.request)
+          native.note.textContent=''
+          native.review.hidden=native.agree.checked=native.cancel.disabled=native.agree.disabled=false
+          native.check.hidden=native.save.disabled=true
+          native.title.focus?.()
+          function expiry(){
+            if(run!==attempt||run.saving)return
+            if(!valid(run))return endChange(stale)
+            let left
+            try{left=Math.ceil(Math.min(run.limit.check(),run.basis.lifetime.check())/1000)}catch{return endChange(stale)}
+            native.time.textContent='Review expires in '+left+' s'
+            run.alarm=setTimeout(expiry,500)
+          }
+          expiry()
+        }catch{if(run===attempt){stopEditing('The review ended before confirmation.');endChange(stale)}}
+      }
+      native.agree.onchange=event=>{
+        const run=attempt
+        if(!run||run.saving||!run.save||native.review.hidden||event?.target!==native.agree||event.isTrusted!==true)return
+        if(!valid(run))return endChange(stale)
+        run.accepted=native.agree.checked
+        native.save.disabled=!run.accepted
+      }
+      native.save.onclick=async event=>{
+        const run=attempt
+        if(!run?.save||run.saving||!run.accepted||event?.isTrusted!==true||!native.agree.checked||native.review.hidden||native.save.disabled)return
+        if(!valid(run))return endChange(stale)
+        // Consume assent before yielding. Even a lost reply cannot be retried.
+        run.saving=true
+        run.accepted=false
+        clearTimeout(run.alarm)
+        native.agree.disabled=native.cancel.disabled=native.save.disabled=true
+        native.time.textContent='Checking settings before Save…'
+        let stored=false
+        let message='Settings changed or the review expired. No save requested.'
+        try{
+          if(!await sameModal(hostDeadline())||!valid(run)||!native.agree.checked||native.review.hidden)return
+          message=unknown
+          native.time.textContent='Waiting for independent readback. Keep this window open. Do not repeat Save.'
+          const result=programFields(await hostDeadline(155000)(()=>{run.dispatched=true;return host.request('/save-change',run.save)}))
+          // The review deadline limits dispatch. A verified receipt may arrive later.
+          if(Object.keys(result??{}).join('|')!=='state'||run!==attempt||!changeHere()||!displayed(run))return
+          if(result.state==='stored'){
+            if(!await sameModal(hostDeadline())||run!==attempt||!displayed(run))return
+            stored=true
+            message='Program stored. Two fresh connections verified the change. Homebridge settings are unchanged.'+
+              verifiedRun(run.pair.request,'proposed')
+            if(run.direct)message+=' For another change, read the timer again and replace the preview.'
+          }
+          const checkReceipt=' Do not repeat Save. Reopen Plugin Config, choose Find remembered plans and check for a receipt. Then read the stored program.'
+          if(result.state==='save-link')
+            message='Bluetooth could not connect for Save. No program was sent. Check bridge range and disconnect other Bluetooth apps.'+checkReceipt
+          if(result.state==='save-stopped'||result.state==='interrupted')
+            message='The timer helper stopped before sending the program.'+checkReceipt
+          if(result.state==='unsent')
+            message='Homebridge did not forward this Save approval to the timer helper.'+checkReceipt
+        }catch{}finally{
+          if(run.dispatched&&!stored){
+            if(involvesCycle(run.pair.request))message+=' '+cycleHelp(run.pair.request)
+            receiptWarning=true
+            stopEditing(message)
+          }
+          if(mounted()){
+            clearStored()
+            panel.interruptedStored()
+          }
+          run.saving=false
+          endChange(message,!run.dispatched)
+          if(mounted()&&(run.dispatched||!run.withdrawn)){native.box.open=true;native.note.focus?.()}
+        }
+      }
+    }
     const weeklyReader={
       ready,
       read:unchanged=>checkTimer(unchanged,'weekly'),
@@ -4076,7 +6281,7 @@ function weekly(snapshot){
       confirm:(unchanged,id)=>checkTimer(unchanged,null,id)
     }
     const validReview=id=>typeof id==='string'&&/^[0-9a-f]{32}$/.test(id)
-    async function checkTimer(unchanged,operation,review){
+    async function checkTimer(unchanged,operation,review,copyId){
       const program=operation==='program-status'||operation==='view-program'
       const manualSnapshot=operation==='view-countdown'
       const countdown=manualSnapshot||operation==='countdown'
@@ -4085,13 +6290,17 @@ function weekly(snapshot){
       if(reading||!permitted()||!unchanged())return {state:'changed'}
       // A rejected comparison can be the first sign that the saved
       // timer or access changed in another window.
+      if(operation!=='copy-draft')endChange()
       if(!program&&operation!=='copy-draft')clearStored()
       if(indicatorCheck){
         // This status can supersede an old match, even if the section is
         // dismissed before it returns. A zero cannot reinstate an old one.
         panel.cancelWeather?.()
         panel.focusedReading(null,'unavailable')
-        panel.retireTimerReview()
+      }
+      if(manualSnapshot||indicatorCheck){
+        remembered?.retireListing()
+        panel.retireTimerReview?.()
       }
       if(!countdown)clearSnapshot()
       if(operation!=='timing'&&offerTiming)idleReport.textContent=''
@@ -4114,9 +6323,7 @@ function weekly(snapshot){
       const rejectSaved=(state='configuration')=>{
         if(mounted()&&!reopenRequired){
           reopenRequired=true
-          const reason=indicatorCheck&&state==='unsupported'?
-            'Rain status unavailable. Use Homebridge UI X on a supported Linux server.':'Saved settings could not be confirmed.'
-          const warning=reason+' Close without saving and reopen Plugin Config before applying changes.'
+          const warning='Saved settings could not be confirmed. Close without saving and reopen Plugin Config before applying changes.'
           $('intro').textContent=warning
           say(warning,true)
         }
@@ -4124,9 +6331,8 @@ function weekly(snapshot){
       }
       const matches=async()=>{
         try{
-          if(indicatorCheck&&!rainHost())return false
           const latest=await ask(()=>host.getPluginConfig())
-          if(indicatorCheck)return rainHost()&&rainSettings(latest)
+          if(indicatorCheck||copyId!==undefined)return scheduleSettings(latest)
           return !!latest?.[0]?.platform&&JSON.stringify(hostBlocks(latest))===original
         }catch(error){
           if(error===expired)throw error
@@ -4152,11 +6358,11 @@ function weekly(snapshot){
         if(confirming){
           let reply
           try{
-            reply=programFields(await ask(()=>host.request('/confirm-program',
-              {address:known.address,addressType:known.addressType,confirm:'copy-draft'})))
+            const body={address:known.address,addressType:known.addressType,confirm:'copy-draft'}
+            if(copyId!==undefined)body.copyId=copyId
+            reply=programFields(await ask(()=>host.request('/confirm-program',body)))
           }catch(error){return rejectSaved(error===expired?'expired':'configuration')}
-          if(!reply||Object.keys(reply).length!==Object.keys(review).length||
-            !Object.keys(review).every(key=>review[key]===reply[key])||!await matches())return rejectSaved()
+          if(!sameProgram(review,reply)||!await matches())return rejectSaved()
           return {state:active()?'current':'changed'}
         }
         const refresh=program||operation==='weekly-status'||operation==='cycle-days-status'
@@ -4185,14 +6391,16 @@ function weekly(snapshot){
         // A lost service refusal must not leave the host's cached manual
         // permission available for Apply. Only the child can confirm the file.
         if(indicatorCheck&&state!==expected&&
-           !(keys==='state'&&['expired','busy','unavailable'].includes(state)))
-          return rejectSaved(keys==='state'&&state==='unsupported'?'unsupported':'configuration')
+           !(keys==='state'&&['expired','busy','unavailable','no-link'].includes(state)))return rejectSaved()
         if(state!==expected){
           if(noLink&&state==='no-link')return unverified(attached&&active()?'no-link':'changed')
           if(keys==='state'&&state==='expired')return unverified('expired')
           // A failed program check can invalidate a previous comparison even
           // if the user closed the card. A busy reply alone cannot establish a refusal.
-          // A missed connection grants no fresh status or rain advice.
+          // A failed opening is distinct only for the message. It cannot
+          // clear Rain off or confirm that an old timer comparison still holds.
+          if(indicatorCheck&&keys==='state'&&state==='no-link')
+            return {state:attached&&active()?'no-link':'changed'}
           const openingFailed=program&&state==='no-link'
           if(!indicatorCheck&&!timing&&!countdown&&keys==='state'&&(state==='check-rain'||state==='unavailable'||openingFailed)){
             if(mounted())panel.focusedReading(null,openingFailed?'unavailable':state)
@@ -4250,10 +6458,20 @@ function weekly(snapshot){
     // Restoring browser form values can change .checked without a user
     // action. Only a confirmation's own input/change may record assent.
     const accepted=new Set()
+    // A scripted checkbox click can yield trusted input and change events.
+    // Only its own trusted activation may grant or renew schedule access.
+    let scheduleClick
+    if(canGrant)for(const item of [grant,grantAck]){
+      item.onclick=event=>{
+        scheduleClick=event?.isTrusted===true&&event.target===item&&item.checked&&
+          !item.disabled&&grantHere()?item:undefined
+      }
+    }
     const confirmations=['ack','long-ack']
     let reviewedAccess,statusShown=configured,manualShown=$('control').checked
     let enteredResult=''
     const matchesReview=()=>draftAction.value===chosenDraft&&reviewedAccess===accessKey()&&
+      (!grantChoice||grantHere()&&grant.checked&&renewed())&&
       confirmations.every(id=>accepted.has($(id))===$(id).checked)
     const render=event=>{
       if(!current())return
@@ -4285,6 +6503,8 @@ function weekly(snapshot){
       }
       const direct=item=>event?.target===item&&['input','change'].includes(event.type)&&
         !sent&&!fields.disabled&&!item.disabled
+      const activated=event?.isTrusted===true&&event.target===scheduleClick
+      scheduleClick=undefined
       if(direct(draftAction))chosenDraft=draftAction.value
       else if(chosenDraft!==draftAction.value)draftAction.value=chosenDraft='keep'
       const draftChange=chosenDraft==='store'||(chosenDraft==='clear'&&hasDraft)
@@ -4317,6 +6537,13 @@ function weekly(snapshot){
       statusShown=$('enabled').checked
       $('control').disabled=!configured||!$('enabled').checked
       if($('control').disabled||(!manualShown&&!direct($('control'))))$('control').checked=false
+      if(grantBox&&grant){
+        const available=canGrant&&$('enabled').checked&&!$('control').checked
+        if(!available||!grant.checked)grantChoice=false
+        else if(direct(grant)&&activated&&grantHere())grantChoice=true
+        grant.checked=grantChoice
+        grantBox.hidden=grant.disabled=!available
+      }
       // A browser can restore hidden selects even on a different timer.
       // Reopen manual controls at the saved values and discard unsaved edits
       // when the owner switches back to status only.
@@ -4333,6 +6560,16 @@ function weekly(snapshot){
       $('long-note').hidden=!$('control').checked||cap<=300
       const access=accessKey()
       if(access!==reviewedAccess)accepted.clear()
+      // The dashboard may still return the original modal after another tab
+      // revoked permission. Never carry a saved grant into Apply implicitly.
+      if(retain&&grantAck){
+        const keep=savedGrant&&grantChoice
+        if(!keep||!grantAck.checked)accepted.delete(grantAck)
+        else if(access===reviewedAccess&&direct(grantAck)&&activated&&
+          grantHere()&&!retain.hidden)accepted.add(grantAck)
+        grantAck.checked=accepted.has(grantAck)
+        retain.hidden=grantAck.disabled=!keep
+      }
       for(const id of confirmations){
         const item=$(id)
         const visible=id==='ack'?!$('consent').hidden:!$('long-note').hidden
@@ -4344,10 +6581,13 @@ function weekly(snapshot){
       const manual=$('control').checked
       const status=$('enabled').checked
       const mode=manual?'Manual watering allowed':status?'Status only':'Bluetooth status off'
-      const detail=manual?
+      const detail=(manual?
         'Default '+minutes(Number($('length').value)/60)+' · Maximum per run '+minutes(cap/60)+'. Start also requires Enable Zone.':
         status?'Home can show timer status. Start and Stop are unavailable.':
-          'Valve status, Start and Stop are unavailable. The timer stays linked.'
+          'Valve status, Start and Stop are unavailable. The timer stays linked.')+
+        (grantChoice?(renewed()?' Schedule editing will be on after Save.':
+          ' To apply settings, confirm that you want to keep schedule editing on or turn it off.'):
+          prior?.enableScheduleEdits===true?' Saving these settings turns off schedule editing.':'')
       // Update the live region only when its message changes.
       if($('access-mode').textContent!==mode)$('access-mode').textContent=mode
       if($('access-detail').textContent!==detail)$('access-detail').textContent=detail
@@ -4370,6 +6610,9 @@ function weekly(snapshot){
           if(ui.stored.hidden)ui.stored.open=false
         }
       }
+      renderSchedule?.(event)
+      renderEnrollment?.(event)
+      remembered?.render(event)
       if(offerSnapshot){
         snapshotPanel.hidden=!snapshotReady()
         snapshotButton.disabled=reading||snapshotPanel.hidden
@@ -4384,10 +6627,11 @@ function weekly(snapshot){
         rainUI.read.disabled=reading||hidden
         if(event||hidden||(reading&&!rainReading))clearIndicator()
         if(hidden)rainUI.check.open=false
+        refreshHistory(!!event,reading)
       }
       const validName=$('name').value.trim().length>0
       panel?.setWeeklyReader?.(ready()?weeklyReader:null)
-      $('apply').disabled=sent||reading||reopenRequired||!!resultError||!validName||(unbound&&!draftChange)||
+      $('apply').disabled=sent||reading||reopenRequired||!!resultError||!validName||(unbound&&!draftChange)||!renewed()||
         (!$('long-note').hidden&&!$('long-ack').checked)||(!$('consent').hidden&&!$('ack').checked)
     }
     $('fields').disabled=false
@@ -4396,10 +6640,15 @@ function weekly(snapshot){
       // Their input bubbles through the planner before its change handler.
       // Only ignore the actual controls on the current mounted panel.
       const planner=$('planner')
-      if(planner&&event?.target===planner&&mounted()){
+      if(!attempt&&planner&&event?.target===planner&&mounted()){
         const source=event.composedPath?.()[0],root=planner.shadowRoot
         if(source&&root&&['pauseHours','pauseUntil'].some(id=>root.getElementById(id)===source))return
       }
+      if(isHistoryConsent(event?.target))return
+      if(canChange&&event?.target===native.agree)return
+      if(alternatives&&event?.target===alternatives.choice)return
+      if(attempt&&!attempt.saving)endChange(stale)
+      else if(basis&&!attempt&&event?.target!==$('planner')&&event?.target!==draftAction)endChange()
       revision++
       if(event?.target!==$('planner'))panel?.cancelWeather?.()
       if(reading&&offerHost)report.textContent=''
@@ -4410,7 +6659,7 @@ function weekly(snapshot){
     // check. It never receives an area through its settings or request API.
     if(!settingsOnly&&!practice&&typeof host.request==='function'&&panel?.enableWeather){
       const programs=$('programs')
-      // This optional read can never supply a copy or an
+      // This optional read can never supply a copy, an edit review or an
       // authorization to water. A delayed read needs Status only access.
       let checkingWeather=false
       const canCompare=()=>rainReady()&&storedReady()&&!document.hidden&&
@@ -4418,6 +6667,59 @@ function weekly(snapshot){
         !panel.hasRainHold()
       const timer=offerIndicator&&typeof panel.hasRainHold==='function'?{
         manual:viewOnly,
+        saved:historyBox&&hasDraft&&draftLoaded&&known&&scheduleEditor&&JSON.parse(prior.programDraft)?.rain?.enabled===true?{
+          draft:JSON.parse(prior.programDraft),ending:known.address.slice(-5),
+          cancel(){
+            if(!scheduleHost())return
+            hostDeadline()(()=>requestChange.call(host,'/rain-advice',{action:'cancel'})).catch(()=>{})
+          },
+          async request(body,valid){
+            if(reading||!canCompare()||!valid())throw Error()
+            const ask=hostDeadline(body.action==='compare'?55000:body.action==='recheck'?4500:15000)
+            const here=()=>canCompare()&&valid()
+            const matches=async()=>here()&&scheduleSettings(await ask(()=>readBlocks.call(host)))&&here()
+            checkingWeather=reading=true
+            try{
+              render()
+              if(!await matches())throw Error()
+              const reply=programFields(await ask(()=>{
+                if(!here())throw Error()
+                return requestChange.call(host,'/rain-advice',body)
+              }))
+              const keys=reply&&Object.keys(reply).sort().join('|')
+              const exact=(value,expected)=>value&&Object.keys(value).sort().join('|')===expected
+              const list=(value,n)=>{
+                if(!Array.isArray(value)||value.length!==n||Reflect.ownKeys(value).length!==n+1)return false
+                for(let i=0;i<n;i++){
+                  const field=Object.getOwnPropertyDescriptor(value,String(i))
+                  if(!field?.enumerable||!Object.hasOwn(field,'value'))return false
+                }
+                return true
+              }
+              if(body.action==='compare'&&mounted()){
+                // A negative observation can retire older advice after the
+                // panel closes. It never promotes a late reply into a match.
+                if(keys==='state'&&reply.state==='possible-pause')panel.focusedReading(null,'check-rain')
+                else if(keys!=='match|state'||reply.state!=='matched')panel.focusedReading(null,'unavailable')
+              }
+              if(!reply||!here()||!await matches())throw Error()
+              if(body.action==='review'){
+                if(keys!=='chance|ending|manual|minimum|minutes|mode|plan|slot|state|visit|zone')throw Error()
+                const plan=programFields(reply.plan)
+                if(reply.mode==='weekly'){
+                  if(!exact(plan,'days|starts')||!list(plan.starts,4)||!Array.isArray(plan.days)||
+                     !(plan.days.length>=1&&plan.days.length<=7)||!list(plan.days,plan.days.length))throw Error()
+                }else if(reply.mode!=='cyclic'||!exact(plan,'at|every|first|unit'))throw Error()
+                reply.plan=plan
+              }else if(body.action==='compare'?keys!=='match|state':
+                       body.action!=='recheck'||keys!=='state')throw Error()
+              return reply
+            }finally{
+              reading=checkingWeather=false
+              render()
+            }
+          }
+        }:undefined,
         capture(){
           if(!canCompare()||reading)return
           // Consent itself bubbles through the planner and advances revision.
@@ -4430,6 +6732,7 @@ function weekly(snapshot){
         async read(current){
           if(reading||!canCompare()||!current())return
           clearStored()
+          remembered?.retireListing()
           panel.retireTimerReview()
           checkingWeather=true
           try{
@@ -4469,6 +6772,7 @@ function weekly(snapshot){
       try{
         staged=update(blocks,{raw:rawResult(),name:$('name').value,draftAction:draftAction.value,
           enabled:$('enabled').checked,enableControl:$('control').checked,
+          enableScheduleEdits:grantChoice,scheduleAck:accepted.has(grantAck),
           duration:$('control').checked?Number($('length').value):duration,
           maximumDuration:$('control').checked?Number($('cap').value):maximumDuration,
           ack:accepted.has($('ack')),longAck:accepted.has($('long-ack'))})
@@ -4507,16 +6811,18 @@ function weekly(snapshot){
         lock('Settings changed during Apply. Changes may be staged. Close without saving and reopen Plugin Config.')
         return false
       }
-      clearIndicator()
       sent=true
+      endChange()
       clearSnapshot()
+      clearIndicator()
       clearStored()
       disable()
       let attempted=false
       try{
         const latest=await ask(()=>host.getPluginConfig())
         if(!current())return
-        if((linked?!sameSetup(latest):JSON.stringify(hostBlocks(latest))!==original)||!unchanged()){
+        if((linked?!sameSetup(latest):JSON.stringify(hostBlocks(latest))!==original)||
+            (grantChoice&&!scheduleSettings(latest))||!unchanged()){
           lock('Settings changed while this page was open. Reopen the editor to review the current values.')
           return
         }
@@ -4549,7 +6855,7 @@ function weekly(snapshot){
           if(!stillReviewed())return
         }
         const {prior:record}=initial(hostBlocks(reply))
-        const keys=['name','address','addressType','enabled','enableControl','duration','maximumDuration','programDraft']
+        const keys=['name','address','addressType','enabled','enableControl','enableScheduleEdits','duration','maximumDuration','programDraft']
         valid(record&&keys.every(key=>record[key]===staged[0][key]))
         // The last preview comparison also consumes the confirmation budget.
         ask.check()
@@ -4560,7 +6866,8 @@ function weekly(snapshot){
         say(!known&&!staged[0].enabled?
           'Draft change ready. Use Save in the host. No timer is linked. Bluetooth status and manual watering stay off.'+childHint:
           settingsOnly&&!practice?'Ready to save. Check that the water is off first. Save in the host can restart the bridge. Reopen settings to verify manual access.':
-          'Ready to save. Review the change and use Save in Homebridge. Restart the selected bridge only while the water is off.')
+          'Ready to save. Review the change and use Save in Homebridge. Restart the selected bridge only while the water is off.'+
+          (grantChoice===savedGrant?'':' Reopen Plugin Config after saving to verify schedule access.'))
         if(guardSave)host.enableSaveButton()
       }catch(error){
         if(error===expired){

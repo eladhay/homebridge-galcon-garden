@@ -13,6 +13,13 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg p,#gg small{display:block;font-size:14px;margin:5px 0}
 #gg fieldset{border:0;min-width:0;padding:0;margin:0}
 #gg label{display:block;font-weight:600;margin:14px 0 3px;font-size:15px}
+#gg #gg-history-note:not(:empty){background:#ebf6f1;color:#153f33;border-left:3px solid #14785e;padding:10px 12px;margin:12px 0;overflow-wrap:anywhere;border-radius:4px 10px 10px 4px}
+#gg #gg-history-warning{color:#674216;background:#fff4df;padding:10px 12px;border-radius:9px}
+#gg #gg-history-new small{margin:10px 0 6px}
+#gg #gg-history-cancel{display:inline-block;background:transparent;color:inherit;box-shadow:inset 0 0 0 1px #8ba59b}
+#gg #gg-history-new:not([hidden]){display:contents}
+#gg #gg-history-create{margin-right:6px}
+#gg #gg-history [hidden]{display:none!important}
 #gg .gg-tick{display:flex;align-items:baseline;gap:10px}
 #gg small{opacity:.85}
 #gg textarea,#gg input[type=text],#gg select{display:block;border-radius:9px;border:1px solid #8ea399;font:inherit;max-width:100%;width:100%;padding:9px 12px;margin-top:6px;height:auto}
@@ -33,7 +40,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-host-check,#gg .gg-check{border:1px solid #98a89e88;border-radius:13px;padding:14px 16px;margin-bottom:14px}
 #gg-host-check p,#gg .gg-check p{margin:4px 0;line-height:1.4}
 #gg-host-check button,#gg .gg-check button{margin:7px 0 0;padding:9px 15px}
-#gg-host-report:not(:empty),#gg-idle-report:not(:empty){border-top:1px solid #98a89e88;padding-top:10px;margin-top:12px}
+#gg-host-report:not(:empty),#gg-schedule-report:not(:empty),#gg-idle-report:not(:empty){border-top:1px solid #98a89e88;padding-top:10px;margin-top:12px}
 #gg .gg-check{margin:13px 0 0}
 #gg .gg-check summary{font-weight:650;cursor:pointer;font-size:15px}
 #gg .gg-check[open] summary{margin-bottom:8px}
@@ -49,6 +56,11 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-stored-rain{margin:4px 12px 10px;padding:10px 12px;background:white;color:#173f34;border-radius:9px;line-height:1.45}
 #gg-stored-rain b,#gg-stored-rain span{display:block}
 #gg-stored-rain-result{white-space:pre-line}
+#gg #gg-first-report{margin:12px 0 8px;border-left:3px solid #607777;border-radius:6px;padding:10px 12px;background:#eff4f4;color:#203735;white-space:pre-line;overflow-wrap:anywhere}
+#gg #gg-first-report.gg-compare-match{border-color:#137357;background:#e4f5ee;color:#104e3c}
+#gg #gg-first-report.gg-compare-review{border-color:#aa5a16;background:#fff2db;color:#683b12}
+#gg #gg-first-report::first-line{font-weight:650}
+#gg #gg-first-help{overflow-wrap:anywhere}
 #gg-stored-credit{font-size:13px;line-height:1.5;margin-top:8px;overflow-wrap:anywhere}
 #gg-stored-credit a{color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 #gg-stored-rain b{font-size:13px;font-weight:650;margin-bottom:3px}
@@ -59,6 +71,30 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg #gg-rain-report p{margin:4px 0 0}
 #gg #gg-rain-value{border-top:1px solid currentColor;margin:10px 0 0;padding-top:8px;font-size:13px;line-height:1.4}
 #gg-stored-copy{margin-top:6px}
+#gg-remembered,#gg-alternatives{margin-top:16px;padding-top:12px;border-top:1px solid #98a89e88;overflow-wrap:anywhere}
+#gg #gg-remembered label,#gg #gg-alternatives label{margin:10px 0 0;font-size:14px}
+#gg #gg-alternative-choice{width:100%;max-width:100%;font-size:14px}
+#gg #gg-alternative-limit{border-left:3px solid #5f967a;padding:3px 11px;margin:9px 0}
+#gg #gg-alternative-note:not(:empty){margin:10px 0 0;padding:10px 12px;border-left:3px solid #5f967a;border-radius:4px;background:#edf5ef;color:#153e33;line-height:1.5}
+#gg #gg-remembered select{width:auto;min-width:9em}
+#gg #gg-saved-list:not(:empty){white-space:pre-line;margin-top:10px;line-height:1.7}
+#gg #gg-saved-match:not(:empty){border-left:3px solid #5f967a;padding:3px 11px;margin-top:9px}
+#gg-change{overflow-wrap:anywhere;margin-top:17px}
+#gg-change summary{display:list-item}
+#gg-change .gg-eyebrow{display:block;font-size:11px;letter-spacing:1.2px;font-weight:700;text-transform:uppercase}
+#gg-change dl{border-radius:12px;background:#edf5ef;color:#1c4336;margin:13px 0;padding:0 14px}
+#gg-change dl div{padding:10px 0}
+#gg-change dl div+div{border-top:1px solid #c4d7ca}
+#gg-change dd{margin:3px 0 0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+#gg-change dt{color:#3e6a53}
+#gg-change .gg-commit{display:flex;flex-wrap:wrap;gap:8px}
+#gg #gg-change-save{background:#913c1c}
+#gg #gg-change-cancel{background:#edf5ef;color:#204739}
+#gg-change-note:not(:empty){padding:10px 0 4px;font-weight:550}
+#gg-change-alert{color:#733410;background:#fff1db;padding:10px 12px;border-radius:9px}
+#gg-change-time{font-size:13px}
+#gg-duration-only,#gg-repeat-only,#gg-start-only{border-block-start:1px solid #cedfd7;padding-top:14px;margin-top:16px}
+#gg #gg-duration-check,#gg #gg-repeat-check{background:#edf5ef;color:#204739}
 #gg-copy-review{overflow-wrap:anywhere;border-left:3px solid #7ea693;margin-top:12px;padding:2px 0 3px 12px}
 #gg-copy-review strong{font-size:15px}
 #gg #gg-copy-cancel{background:transparent;color:inherit;text-decoration:underline;text-underline-offset:3px}
@@ -164,6 +200,18 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
           <small>Two readings agreed. The timer can return old settings. Check the active program and next irrigation in Galcon BT.</small>
         </div>
       </div>
+      <button id="gg-show-rain" type="button" aria-controls="gg-rain-check" aria-describedby="gg-stored-note" hidden>Show Rain off check</button>
+      <section id="gg-remembered" aria-labelledby="gg-saved-title" hidden>
+        <strong id="gg-saved-title">Remembered plans</strong>
+        <small id="gg-saved-help">Look up plans on this server without Bluetooth. To compare them, also read the stored program above.</small>
+        <label>Original start hour<select id="gg-saved-hour" class="form-select" aria-describedby="gg-saved-zone"></select></label>
+        <small id="gg-saved-zone"></small>
+        <button id="gg-saved-find" type="button" aria-describedby="gg-saved-help" disabled>Find remembered plans</button>
+        <div role="status" aria-atomic="true">
+          <p id="gg-saved-list"></p>
+          <p id="gg-saved-match"></p>
+        </div>
+      </section>
       <div id="gg-stored-copy" hidden>
         <button type="button" id="gg-review-copy" aria-controls="gg-copy-review" aria-expanded="false">Review as draft</button>
         <div id="gg-copy-review" hidden>
@@ -175,6 +223,18 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
         </div>
       </div>
       <p id="gg-copy-result" role="status" tabindex="-1"></p>
+      <section id="gg-alternatives" aria-labelledby="gg-alternative-title" hidden>
+        <strong id="gg-alternative-title">Try a different plan</strong>
+        <small id="gg-alternative-help">Find plans that match this timer and start hour. A preview replaces both tabs. Your saved draft and timer stay unchanged.</small>
+        <p id="gg-alternative-limit" role="status" hidden></p>
+        <button type="button" id="gg-alternative-find" aria-describedby="gg-alternative-help gg-alternative-limit" disabled>Find alternatives</button>
+        <div id="gg-alternative-fields" hidden>
+          <label>Alternative plan<select class="form-select" id="gg-alternative-choice" autocomplete="off" disabled></select></label>
+        </div>
+        <p id="gg-alternative-note" role="status" aria-atomic="true"></p>
+        <button type="button" id="gg-alternative-fill" aria-describedby="gg-alternative-note" aria-controls="gg-learn" hidden disabled>Use this reading</button>
+        <button type="button" id="gg-alternative-preview" aria-describedby="gg-alternative-note" hidden disabled>Preview this plan</button>
+      </section>
     </details>
     <details id="gg-rain-check" class="gg-check" hidden>
       <summary>Check Rain off</summary>
@@ -185,6 +245,58 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
         <p id="gg-rain-note"></p>
         <small id="gg-rain-value" hidden></small>
       </div>
+      <button id="gg-show-program" type="button" aria-controls="gg-stored" aria-describedby="gg-rain-note" hidden>Show stored program check</button>
+    </details>
+    <details id="gg-history" class="gg-check" hidden>
+      <summary>Rain history on Homebridge</summary>
+      <p>Check the record for the saved timer. This stays on Homebridge and uses no Bluetooth or weather service.</p>
+      <button type="button" id="gg-history-inspect" aria-controls="gg-history-note">Check saved history</button>
+      <p role="status" id="gg-history-note" aria-atomic="true"></p>
+      <div id="gg-history-new" hidden>
+        <p id="gg-history-warning">Used rain history before or moved Homebridge? Stop here and recover the original profile.</p>
+        <label class="gg-tick"><input type="checkbox" id="gg-history-first" autocomplete="off">This is the first rain history for this timer.</label>
+        <label class="gg-tick"><input type="checkbox" id="gg-history-link" autocomplete="off">Keep the history in this Homebridge profile.</label>
+        <small>This saves immediately and leaves watering unchanged.</small>
+        <button type="button" id="gg-history-create" aria-describedby="gg-history-warning" disabled>Create local history</button>
+      </div>
+      <button type="button" id="gg-history-cancel" hidden>Cancel setup</button>
+    </details>
+    <div id="gg-schedule-grant" hidden>
+      <label class="gg-tick"><input id="gg-schedule-edits" type="checkbox" autocomplete="off" aria-describedby="gg-schedule-grant-help" disabled>Allow schedule edits on the timer</label>
+      <small id="gg-schedule-grant-help">Anyone with Plugin Config access could change future watering. Each change still needs review and Save to timer. Home cannot start or stop watering. To change this permission, choose Apply to Homebridge, Save, then reopen Plugin Config.</small>
+      <div id="gg-schedule-retain" hidden>
+        <label class="gg-tick"><input id="gg-schedule-ack" type="checkbox" autocomplete="off" disabled>Keep schedule editing on when I save these settings</label>
+      </div>
+    </div>
+    <details id="gg-schedule-check" class="gg-check" hidden>
+      <summary>Check schedule editing</summary>
+      <p id="gg-schedule-access"></p>
+      <label>Start hour on the timer<select id="gg-schedule-hour" class="form-select" aria-describedby="gg-schedule-zone" autocomplete="off"></select></label>
+      <small id="gg-schedule-zone"></small>
+      <p id="gg-schedule-help">Check saved access, server requirements and today’s time window. This snapshot leaves settings unchanged and never contacts the timer.</p>
+      <button id="gg-check-schedule" type="button" disabled aria-describedby="gg-schedule-access gg-schedule-help">Check schedule editing</button>
+      <p id="gg-schedule-report" role="status" aria-atomic="true"></p>
+    </details>
+    <details id="gg-learn" data-schedule-editor="1" class="gg-check" hidden>
+      <summary>Remember a timer program</summary>
+      <p id="gg-learn-intro">Experimental · Find saved plans or remember the current Weekly or Cyclic program. A daily one-minute Weekly plan lets you switch to a three-day cycle and back. Other switches need two compatible plans.</p>
+      <label>Start hour on the timer<select id="gg-learn-hour" class="form-select"></select></label>
+      <small id="gg-learn-zone"></small>
+      <button type="button" id="gg-learn-list" disabled aria-describedby="gg-learn-list-help">Find remembered plans</button>
+      <small id="gg-learn-list-help">Check this server for plans and an interrupted save. This leaves the timer alone.</small>
+      <p id="gg-learn-list-result" style="white-space:pre-line" role="status" tabindex="-1"></p>
+      <button type="button" id="gg-first-check" aria-describedby="gg-first-help" hidden disabled>Check first saved plan</button>
+      <small id="gg-first-help" hidden></small>
+      <p id="gg-first-report" role="status" aria-atomic="true" tabindex="-1" hidden></p>
+      <label>Task<select id="gg-learn-task" class="form-select">
+        <option value="capture">Remember an existing plan</option>
+        <option value="recover">Verify an interrupted save</option>
+      </select></label>
+      <label><span id="gg-learn-from-label">Expected program</span><select id="gg-learn-from" class="form-select"></select></label>
+      <label id="gg-learn-after" hidden>Proposed program<select id="gg-learn-to" class="form-select"></select></label>
+      <p id="gg-learn-effect">Garden stores the complete program privately on this server after two independent Bluetooth checks. This does not change the timer.</p>
+      <button id="gg-learn-action" type="button" disabled aria-describedby="gg-learn-zone gg-learn-effect">Read twice and remember</button>
+      <p id="gg-learn-result" role="status" tabindex="-1"></p>
     </details>
     <details id="gg-snapshot" class="gg-check" hidden>
       <summary>Time left on a run</summary>
@@ -198,7 +310,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
     </details>
     <div id="gg-manual" hidden>
       <label class="gg-tick"><input id="gg-control" type="checkbox" autocomplete="off">Allow manual watering</label>
-      <small>Home can start timed runs and stop them early. Keep regular schedules in Galcon BT.</small>
+      <small id="gg-control-help">Home can start timed runs and stop them early. Keep regular schedules in Galcon BT.</small>
       <div id="gg-durations" hidden>
         <label>Maximum per run<select id="gg-cap" class="form-select"></select></label>
         <label>Default duration<select id="gg-length" class="form-select"></select></label>
@@ -220,15 +332,51 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
       </label>
       <small>Store saves only the selected program and rain rules. It does not activate a schedule, collect your location or change the manual controls.</small>
     </details>
+    <details id="gg-change" class="gg-check" hidden>
+      <summary>Change the timer program</summary>
+      <p id="gg-change-help">Experimental · After Replace preview, choose Find alternatives. A remembered daily one-minute Weekly plan can also support a switch to Cyclic every 3 days and back. Keep rain advice off. Review one change at a time.</p>
+      <button id="gg-change-check" type="button" aria-describedby="gg-change-help" disabled>Check change on timer</button>
+      <div id="gg-duration-only" hidden>
+        <strong>Duration only · Experimental</strong>
+        <p id="gg-duration-help">Copy a fresh reading and turn rain advice off. Change only the duration to 1–59 minutes. Keep the same Weekly days with Start 4 alone, or the same Cyclic interval and first day. Use a remembered plan of 1 or 15 minutes at the same whole hour (01:00–23:00). For Weekly it must run daily. For Cyclic it must run every 3 days with the same first day.</p>
+        <button id="gg-duration-check" type="button" aria-describedby="gg-duration-help" disabled>Check duration only</button>
+      </div>
+      <div id="gg-repeat-only" hidden>
+        <strong>Repeat only · Experimental</strong>
+        <p id="gg-repeat-help">Copy a fresh reading. Keep rain advice off, the same duration (1–59 minutes) and the same whole hour (01:00–23:00). Use a remembered plan of 1 or 15 minutes at that hour. For Weekly, start from a daily reference with Start 4 only and choose the weekdays. For Cyclic, use a reference every 3 days starting tomorrow and choose 3, 4 or 6 days. Keep tomorrow as the first day. Read the timer again before changing the duration.</p>
+        <button id="gg-repeat-check" type="button" aria-describedby="gg-repeat-help" disabled>Check repeat only</button>
+      </div>
+      <div id="gg-start-only" hidden>
+        <strong>Weekly start only · Experimental</strong>
+        <p id="gg-start-help">Move Start 4 between the hour and five past. Keep the same hour, every day and one minute. First remember the plan on the hour. Keep rain advice off.</p>
+        <button id="gg-start-check" type="button" aria-describedby="gg-start-help" disabled>Check start only</button>
+      </div>
+      <div id="gg-change-review" hidden>
+        <strong id="gg-change-title" tabindex="-1">Review future watering</strong>
+        <p id="gg-change-zone"></p>
+        <dl>
+          <div><dt class="gg-eyebrow">On the timer</dt><dd id="gg-change-before"></dd></div>
+          <div><dt class="gg-eyebrow">Proposed program</dt><dd id="gg-change-after"></dd></div>
+        </dl>
+        <p id="gg-change-alert">Saving replaces the program stored on the timer. It can change when watering starts, even if the bridge goes offline. Check the dates and time zone. In status-only mode, Home cannot stop watering. Keep the local shutoff accessible.</p>
+        <label class="gg-tick"><input id="gg-change-agree" type="checkbox" autocomplete="off">I checked both programs and want this change on the timer.</label>
+        <div class="gg-commit">
+          <button id="gg-change-save" type="button" aria-describedby="gg-change-alert gg-change-time" disabled>Save to timer</button>
+          <button id="gg-change-cancel" type="button">Cancel</button>
+        </div>
+        <p id="gg-change-time"></p>
+      </div>
+      <p id="gg-change-note" role="status" aria-atomic="true" tabindex="-1"></p>
+    </details>
     <div role="status" aria-atomic="true" id="gg-access" hidden>
       <div class="gg-caption">Apple Home after Save and restart</div>
       <strong id="gg-access-mode"></strong>
       <p id="gg-access-detail"></p>
-      <p id="gg-access-warning" hidden>Check that the water is off first. Saving does not stop a run or change the timer’s schedule.</p>
+      <p id="gg-access-warning" hidden>Check that the water is off first. Saving Homebridge settings does not stop a run or change the timer’s schedule.</p>
     </div>
     <button type="button" id="gg-apply" disabled>Apply to Homebridge</button>
   </fieldset>
-  <p role="status" id="gg-message">This editor never opens a valve. Applying changes stages them for review in Homebridge.</p>
+  <p role="status" id="gg-message">Apply stages settings for Homebridge review. It cannot start watering or change the timer’s program.</p>
   <div id="gg-project" role="group" aria-label="Author and optional support">
     __GARDEN_PROJECT__
   </div>

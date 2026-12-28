@@ -3,10 +3,11 @@
 The UI server checks the saved link and access mode before launching this
 helper. The stored program and countdown views also accept manual access.
 The three *-status estimates request status once before reading
-the program. Only --program-status may reopen a lost initial connection,
-before discovery. Matching samples can still be stale. --time-idle, --countdown
-and --rain-status request status once and never read a program. The rain
-indicator cannot authorize control or verify a pause. Fail without output.
+the program. The --program-status and --rain-status checks can reopen a lost
+initial connection once before discovery. Matching samples can still be stale.
+The idle, countdown and rain checks request status once and never read a
+program. The rain indicator cannot authorize control or verify a pause.
+Fail without output.
 """
 import os
 from pathlib import Path
@@ -113,7 +114,8 @@ def estimate(weekly, data, fd, *, cycle_days=False, request_status=False, stored
     result = None
     try:
         # Only an explicit stored-program check can reopen before discovery.
-        channel = weekly.channel(peer, stored_client=check_client) if stored else weekly.channel(peer)
+        channel = (weekly.channel(peer, stored_client=check_client, program_started=time.monotonic())
+                   if stored else weekly.channel(peer))
         with channel as link:
             if request_status:
                 link = RequestedLink(link.link, link.worker, link.reader)
@@ -239,7 +241,11 @@ def status_check(weekly, data, fd, *, countdown, rain=False):
             return reply
 
     began = time.monotonic()
-    with weekly.channel(peer, report_connect_loss=not (countdown or rain)) as channel:
+    # Only reopen before discovery. Both attempts share the reader lock,
+    # client checks and the original opening budget. Never repeat a refresh.
+    opening = (weekly.channel(peer, stored_client=check_client) if rain else
+               weekly.channel(peer, report_connect_loss=not countdown))
+    with opening as channel:
         connected = time.monotonic()
         weekly.require(0 <= connected - began < 15)
         link = StatusLink(channel.link, channel.worker, channel.reader)
@@ -298,7 +304,7 @@ def main(args):
         except weekly.ConnectionAttemptLost:
             return 76 if flag == '--time-idle' else 1
         except weekly.StoredConnectionLost:
-            return 76 if flag == '--program-status' else 1
+            return 76 if flag in ('--program-status', '--rain-status') else 1
         # One short pipe write after closing the channel. No buffered text
         # or diagnostics to flush if the UI already closed its end.
         if os.write(fd, line) != len(line):

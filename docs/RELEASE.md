@@ -1,28 +1,65 @@
 # Compatibility and evidence
 
-This source preview targets one Galcon GL7001A per Linux bridge. The package is private and `UNLICENSED`. It has no public npm release or HOOBS catalog listing. The project is independent of Galcon, Homebridge and HOOBS.
+**Source preview `0.3.0-preview.23`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
+
+## Moving from the program reader
+
+The earlier reader (`0.3.0-preview.5`) could read a program and store a draft. This source adds an installed editor that can replace a supported program. Follow the [upgrade checks](INSTALL.md#upgrade-from-the-reader) before changing an existing installation.
+
+- **Start and Stop** in Home require manual access. Before Start, the valve, adapter and current Bluetooth worker must agree on the maximum run time. Disagreement blocks Start. Early Stop has its own checks. [Check manual control](CONFIG.md#enable-manual-watering).
+- **Save to timer** requires a saved **Status only** link, a separate [permission](CONFIG.md#allow-schedule-edits) and review. Home loses Start and Stop in this mode. Check idle and actual shutoff before switching. Reinstalling the editor can restore a previous grant.
+- **Drafts** cover a wider range than [supported timer changes](PROGRAM.md#which-changes-can-reach-the-timer). The program runs independently of Homebridge. A stored delay cannot prove the next run. A return to Weekly may require a separate duration change.
+- **Weather advice** works offline with the sample or an imported forecast. Requesting a live Open-Meteo forecast shares an approximate area and the network source address. A failed idle check that suggests Rain off withholds advice in both planners. Check the valve and any pause in Galcon BT. A fresh full program read can clear the warning. A zero indicator alone cannot. Automatic rain skips remain off.
+
+## Evidence from earlier builds
+
+The following checks used earlier versions. A successful test in a disposable dashboard or a simulated connection does not verify a paired installation.
+
+On Linux ARM64 with Homebridge 2.6.0 and UI X 5.31.0, separate sign-ins to a test dashboard covered a one-minute Weekly reference, a three-day Cyclic switch, moving the projected first day in both directions and returning to Weekly. Each approved change sent one simulated save. Two final readings matched the original 20 sample bytes. The next run, actual recurrence and physical flow still need independent observation on hardware.
+
+A separate test used a sample profile to grant, keep and remove schedule permission. The [illustrated steps](CONFIG.md#allow-schedule-edits) show the saved and unsaved choices. Settings changes sent no program write. Check the active permission after every upgrade or rollback.
 
 ## What has been checked
 
 | Area | Evidence | Remaining limit |
 | --- | --- | --- |
-| Manual watering limit | Tests using a simulated timer check that the valve and current Bluetooth worker agree on the manual limit before Start. They cover missing and mismatched limits and a separate early Stop. | These tests do not establish physical flow or shutoff. |
-| Timer check before a forecast | The installed reader in a Homebridge UI X 5.30.2 dashboard test compared a simulated Weekly program before one intercepted weather request. Manual access and settings stayed unchanged. Separate tests cover Cyclic, mismatches, cancellation and possible pauses. | The dashboard test used simulated Bluetooth and weather. A match applies to the reading only. Automatic skips remain off. |
+| Saved-plan weather review | In two isolated Homebridge UI X profiles, one Weekly and one Cyclic review each matched two simulated readings and made one intercepted weather request. Profile settings and history stayed unchanged. | No live timer or forecast. The results are advisory. |
+| Local rain history | In an earlier isolated trial, two sample accounts in Homebridge UI X each cancelled once, created one record and reopened it after a fresh login. The saved configuration stayed unchanged. | The local record cannot confirm that a real pause belongs to this bridge. There is no automatic rain control. |
 | First dashboard setup | On Linux, Homebridge UI X 5.31.0 saved a draft but failed to create the child bridge in standalone mode while offline. The [same profile under the Homebridge service](INSTALL.md#if-saving-the-child-bridge-fails) kept the account and draft. Homebridge 2.6.0 started a single unpaired child twice with the same identity. | This test used a local archive without a timer. It did not test a registry install, radio access or Apple Home pairing. |
+| Copy a remembered program | An earlier editor copied the program from a real timer into a draft during a signed-in visit. The separate follow-up connection failed. A later check confirmed the original program. Simulated checks covered Cancel, a Rain off warning and conflicting readings. | Repeat the copy on this build with an independent readback. A draft copy cannot confirm a timer save. |
 | Initial setup | Simulated terminal tests cover a second Linux scanner, hidden prompts, cancellation, stale results and a successful idle check. An interrupted direct scan discards the selection. The editor requires a successful library and service registration check before offering BlueZ search. Simulated results cover an unregistered service, missing libraries and an inconclusive check. A simulated slow BlueZ startup still leaves a full search window to catch conflicting identifiers. | A complete transfer between two physical Linux hosts still needs verification. |
 | Bluetooth and valve | Two [one-minute tests](#one-minute-test-on-a-real-timer) on a GL7001A covered Start, a falling countdown, early Stop and automatic expiry. | These checks cover one controller. Neither test measured water flow or used the Apple Home tile. |
-| Programs | The [Weekly draft check](#weekly-draft-check) verified the fields displayed after reading a GL7001A and copying the result into the packaged editor. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. The native dashboard still needs a separate check. The preview does not write schedules. |
+| Program reads | The [Weekly draft check](#weekly-draft-check) verified the fields displayed after reading a GL7001A and copying the result into a test editor. Separate device comparisons support some Cyclic day intervals. | A stored pattern can be stale. A reported delay cannot prove the next start. |
+| Program changes | In two signed-in Homebridge UI X visits, an earlier editor [changed and restored Weekly on a GL7001A](#weekly-duration-on-a-real-timer). A separate hardware test used another tool to switch to Cyclic and back. | The current package still needs a live check. The signed-in Cyclic switch, interrupted saves and scheduled starts need their own hardware tests. |
 | Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. A separate manual test used the Homebridge API and real Bluetooth. | The restart and fault tests use simulated radio responses. A paired Home installation can behave differently. |
 | Dashboard | Browser tests exercise saved drafts, simulated forecasts and one-time countdowns with manual access on and off. | A host may display a simpler form. The [HOOBS configuration page](#hoobs-configuration) opened without settings. |
 | Weather | Synthetic forecasts exercise hourly thresholds, missing data, expired forecasts and multiple starts inside a proposed pause. The editor also tests an unknown end before, during and after a program read, and clears stale advice when the browser restores changed settings. Clock tests check that the stored comparison clears if the forecast will expire before the first Weekly or Cyclic start. Both examples check that the following start falls outside the proposed pause. Cyclic tests cover garden midnight and clock changes. | A prediction cannot establish actual rain, a controller suspension or independent resumption of watering. |
 
 For supported software ranges, see the [package engines](../package.json). A compatible dashboard can impose additional requirements. Use the [Linux setup guide](INSTALL.md) for the radio and account checks.
 
+### Weekly duration on a real timer
+
+One signed-in visit shortened a Weekly program. A second visit restored it. Each visit sent a single save after review. Two independent readings matched the temporary program. After restoration, two follow-up connections failed before the timer received a request. A later read-only check matched the entire original 20-byte program twice. Neither save was repeated.
+
+The separate comparison confirmed the stored program. It could not confirm a scheduled start, physical flow or how a different build would behave. If a reply is lost, [check the receipt without saving again](CONFIG.md#verify-an-interrupted-save).
+
+### Schedule changes
+
+After an interrupted calculated switch, two connections can confirm either the remembered one-minute Weekly plan or an independent return to the exact 15-minute Weekly plan captured first on this installation. Only the latter records a separate `restored` outcome. Older editors cannot read that entry. A cached page that cannot identify this recovery option is refused before a timer connection. After midnight, matching Cyclic settings leave the receipt open because the first day is uncertain. Simulated tests cover both switch directions, conflicting bytes on either connection, a missing or later capture and a date change during verification. This recovery path still needs a physical timer check. Never repeat Save to check the result.
+
+**Remember** requires two separate connections and matching program readings. If a connection fails before the first request, the editor can close it and try opening it once more within the original deadline. A lost reply ends the check. Review, Save and recovery keep their existing limits. Offline tests cover interrupted connections, the reader lock and changes to the installed files while waiting. The effect on physical timers still needs verification.
+
+The [local schedule check](CONFIG.md#check-schedule-editing) checks the saved configuration and service account, installation layout, folder access, time zone and review window. It has no path to Bluetooth, a save or an automatic change of permission. A separate check still has to resolve any pending receipt and verify the live program. Include stale editor windows and an approaching clock change when testing the installed release.
+
+The installed editor can replace the active program after a separate review. A saved **Status only** link blocks Start and Stop in Home. Reviewing and saving changes also requires a separate saved permission. With manual permission on, the program view is read-only. The offline preview has no live save path.
+
+The installed editor also offers [repeat changes](PROGRAM.md#change-repeat-only) from a single remembered reference. The current editor supports a new duration after changing days and a new repeat setting after changing minutes. Each save needs its own current reading. Before release, verify both edit orders on hardware, compare every program byte and test interrupted recovery. Keep a compatible reader for follow-up edits even after restoration. Verify that an earlier reader can handle the receipt history before rolling back. Keep the matching reader available if the earlier one cannot. Preserve the history even when the visible plan has been restored.
+
+Earlier timer checks verified selected changes and restoration using other tools. A complete program match proves only what the timer returned. A Cyclic save may shift the first run. Check the active program and **Next irrigation** independently. [Verify an interrupted save](CONFIG.md#verify-an-interrupted-save) without resending it.
+
 ### HOOBS configuration
 
-The HOOBS Mac app 5.1.8 listed the plugin on a running bridge. **Plugin Configuration** showed only a heading. A separate catalog check returned no result for the package.
-
-In an offline replay, a missing catalog result stopped the page before the client requested details about the installed plugin. With sample catalog details and a simulated ready signal, the client opened an editor frame. We did not capture the app’s catalog response during the visit. The cause of the blank pane and native Save behavior remain unverified. [Keep an existing pairing](INSTALL.md#if-plugin-config-is-missing-or-blank).
+The HOOBS scope is the [seven basic fields](INSTALL.md#basic-settings-form). An offline replay with sample catalog details showed a basic form. A missing catalog result could leave the page blank. The cause of a blank pane in a live client, a native installation and reliable saving remain unverified. [Keep an existing pairing](INSTALL.md#if-plugin-config-is-missing-or-blank).
 
 ### Manual access after a restart
 
@@ -38,11 +75,11 @@ The reader took two matching status samples and two matching program samples on 
 
 Offline tests use synthetic replies to verify that a status refusal stops a program check before the first sample or discards both matching samples at the final check. The final read uses the same connection and deadline and sends no additional refresh. The **Rain off** reminder is a troubleshooting step. The field comparison used a separate reader.
 
-The installed editor’s separate [Rain off check](CONFIG.md#check-rain-off) displays the final status value only after two matching samples with the expected status format. Its simulated checks cover both access modes, stale replies and permission changes. The field comparison above did not exercise this button.
+In synthetic editor tests, a program check that prompted a Rain off review withheld recommendations and possible restart times across both drafts. The warning survived a switch of tabs, a focused reading and a discarded comparison. A current, visible full reading on the same link could clear it. These checks cover the open editor and do not establish whether a physical timer paused or resumed.
+
+The installed editor’s separate [Rain off check](CONFIG.md#check-rain-off) displays the final status value only after two matching idle-shaped samples. Its simulated checks cover both access modes, stale replies and permission changes. The field comparison above did not exercise this button.
 
 One comparison cannot establish the meaning of that byte. No scheduled start or natural expiry was observed during this check. Garden cannot yet detect a pause reliably, cancel one or enable automatic rain skips.
-
-In synthetic editor tests, a program check that prompted a Rain off review withheld recommendations and possible restart times across both drafts. The warning survived a switch of tabs, a focused reading and a discarded comparison. A current, visible full reading on the same link could clear it. These checks cover the open editor and do not establish whether a physical timer paused or resumed.
 
 ### Rain off timing
 
@@ -61,11 +98,19 @@ In a test dashboard, the packaged editor in Chrome used a temporary copy of the 
 
 No settings were saved. This check did not exercise the native HOOBS form, suspend irrigation or verify when watering would resume.
 
+### Rain Off and schedule review
+
+An earlier build read the program and copied it to the draft on a real timer. The separate review was blocked before approval. The saved history showed no attempt to change the program. A separate Rain Off check failed during Bluetooth connection setup. The review failure remains unexplained.
+
+In simulated tests, the updated Rain Off reader closed a failed socket and opened a new one before discovery. It requested one refresh and compared two matching status readings. The initial schedule review also recovered from a lost opening. Once the first connection carries a request, neither check can reopen it. The original approval, save and independent confirmation steps still apply. Hardware results for these changes are pending.
+
 ### Reconnecting before a program read
 
 In simulated Bluetooth tests, **Read stored program** closed a failed socket and connected on the second attempt. The two attempts took longer than 13 seconds together and finished within the 18-second limit. The reader sent one status refresh and checked two matching program samples. A busy bridge or a disconnected editor stopped the check. Once discovery starts, the reader cannot reconnect.
 
-Recovery on a physical timer remains unverified. This change leaves manual watering unchanged.
+The [settings editor](CONFIG.md#read-the-stored-program) can also report a failure before the first request. Simulated checks covered both access modes. Two failed connections sent no timer requests and produced no draft to copy. A later failure or an uncertain result still gets a separate message. The editor preserves any existing rain warning.
+
+These tests cover the connection logic. The editor can still report that a real timer is unavailable. This change leaves manual watering and program saves untouched.
 
 ### Program reads during an update
 
@@ -83,7 +128,7 @@ A controller can stop listening while HomeKit is waiting to send a batch of upda
 
 In a test with the Homebridge library and a simulated timer, the first reply arrived after 9.4 seconds. The returning reader missed all three activity fields on the previous build. The updated build delivered all three on the next verified idle reading. The other reader received no duplicates. This simulation cannot establish what a paired controller displays.
 
-**Paired Mac observation.** On two cold overview visits with a real timer, one stayed Off from the first readable sample. On the other, **No Response** cleared on its own after about 3½ seconds. Off remained visible for another 48 seconds. Neither visit opened the tile or settings. The observation confirms recovery in that case. It cannot identify which update reached the Mac or establish reliable recovery on other visits or clients.
+Paired clients have shown both spontaneous recovery and persistent warnings. A warning during a possible scheduled run remains unresolved. The display alone cannot identify the update that reached a client or establish whether watering was active.
 
 ### Check a real visit
 
@@ -107,7 +152,7 @@ If a reply is late or absent, the timer may already have acted. **Do not repeat 
 
 ### One-minute test on a real timer
 
-An isolated plugin instance on Linux used Homebridge 1.8.4 and the same five valve and Bluetooth runtime files as this preview. The test set the default duration and maximum per run to one minute and sent one Start. It sent one Stop about 12 seconds later.
+An earlier isolated plugin instance on Linux used Homebridge 1.8.4. The test set the default duration and maximum per run to one minute and sent one Start. It sent one Stop about 12 seconds later.
 
 | Observation | Result |
 | --- | --- |

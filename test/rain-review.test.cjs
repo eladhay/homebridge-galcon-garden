@@ -6,6 +6,8 @@ const {join} = require('node:path')
 const {tmpdir} = require('node:os')
 const {provisionRainHistory}=require('../diagnostics/rain-history.cjs')
 const {prepareRainReview}=require('../diagnostics/rain-review.cjs')
+const consent=Object.freeze({checkTimer:true,shareArea:true})
+const readIndicator=()=>({state:'rain-indicator',indicator:0})
 const minute=60000, hour=60*minute, day=24*hour
 const from=Date.UTC(2027,0,1,6), until=from+6*hour
 const weekly={mode:'weekly',zone:'UTC',minutes:10,
@@ -32,7 +34,7 @@ function session(t,program=weekly) {
   const rain={enabled:true,minimum:2,chance:60}
   const draft=JSON.stringify({version:1,...program,rain})
   const calls=[],now={at:from-10000,tick:20000}
-  const open=opts=>prepareRainReview({root,key,draft,latitude:12.3456,longitude:45.6789,
+  const open=opts=>prepareRainReview({readIndicator,root,key,draft,latitude:12.3456,longitude:45.6789,
     from,hours:6,clock:()=>now,get:async (...args)=>{calls.push(args);return response()},...opts})
   function proof({binding}) {
     const days=program.plan.unit==='days', isWeekly=program.mode==='weekly'
@@ -42,7 +44,7 @@ function session(t,program=weekly) {
       status:{synced:true,enabled:true,mode:'idle',seconds:0,rainHold:false},
       window:{from,until,preservesProgram:true,suppressesStarts:true,resumesOffline:true,cancellable:true}}
   }
-  return {open,proof,calls,now,draft,arrive:()=>Object.assign(now,{at:from,tick:30000})}
+  return {root,key,open,proof,calls,now,draft,arrive:()=>Object.assign(now,{at:from,tick:30000})}
 }
 test('a separate area decision precedes exactly one rounded request, and reservation survives reopening',async t=>{
   const {open,proof,calls,draft,arrive}=session(t)
@@ -50,7 +52,7 @@ test('a separate area decision precedes exactly one rounded request, and reserva
   assert.deepEqual(seen,{latitude:'12.3',longitude:'45.7',zone:'UTC',mode:'weekly',
     minutes:10,from,until,policy:{enabled:true,chance:60,minimum:2},targets,following:targets[0]+day})
   assert.equal(calls.length,0)
-  const report=await run.request(seen,draft,true)
+  const report=await run.request(seen,draft,consent)
   assert.equal(calls.length,1)
   const [[url,options]]=calls
   assert.equal(url.origin,'https://api.open-meteo.com')
@@ -58,20 +60,28 @@ test('a separate area decision precedes exactly one rounded request, and reserva
   assert.equal(url.searchParams.get('longitude'),seen.longitude)
   assert.equal(options.credentials,'omit')
   assert.equal(options.redirect,'error')
+  assert.equal(url.href,'https://api.open-meteo.com/v1/forecast?latitude=12.3&longitude=45.7'+
+    '&forecast_days=7&timeformat=unixtime&timezone=GMT&hourly=precipitation_probability%2Crain%2Cshowers&precipitation_unit=mm')
+  assert.ok(options.signal instanceof AbortSignal)
+  assert.deepEqual(options,{signal:options.signal,redirect:'error',credentials:'omit',
+    referrerPolicy:'no-referrer',cache:'no-store',headers:{Accept:'application/json'}})
+  assert.equal(calls[0].length,2)
   assert.equal(report.summary,seen)
   assert.match(report.credit,/Open-Meteo/)
   assert.deepEqual(report.results,targets.map(at=>({at,mm:2,peak:60,decision:'skip'})))
   assert.doesNotMatch(JSON.stringify(report),/12\.3456|45\.6789|hourly/)
   for(const x of [run,report,report.results,...report.results,seen,seen.targets,seen.policy])
     assert.ok(Object.isFrozen(x))
-  assert.deepEqual(await run.request(seen,draft,true),blocked('closed'))
+  assert.deepEqual(await run.request(seen,draft,consent),blocked('closed'))
   assert.equal(calls.length,1)
   arrive()
   assert.deepEqual(run.reserve(report,draft,targets,proof(run)),{decision:'reserved',from,until,count:4,targets})
   assert.deepEqual(run.reserve(report,draft,targets,proof(run)),blocked('closed'))
   const again=open()
-  const fresh=await again.request(again.summary,draft,true)
-  assert.deepEqual(again.reserve(fresh,draft,targets,proof(again)),blocked('replay'))
+  const fresh=await again.request(again.summary,draft,consent)
+  assert.equal(calls.length,1,'overlap should skip the second forecast')
+  assert.deepEqual(fresh,blocked('replay'))
+  assert.deepEqual(again.reserve(fresh,draft,targets,proof(again)),blocked('closed'))
 })
 
 test('an exact end protects a later dry Weekly start from consent through a restart',async t=>{
@@ -84,7 +94,7 @@ test('an exact end protects a later dry Weekly start from consent through a rest
   const first=from+hour, following=first+15*minute
   const wet=()=>response({wetHour:8})
   const longer=open({get:wet})
-  const all=await longer.request(longer.summary,draft,true)
+  const all=await longer.request(longer.summary,draft,consent)
   assert.deepEqual(all.results.map(x=>x.decision),['skip','clear'])
   const run=open({hours:undefined,localUntil,get:wet})
   const {pause,rows}=require('../tools/advice.cjs').preflight(draft,from,localUntil)
@@ -94,7 +104,7 @@ test('an exact end protects a later dry Weekly start from consent through a rest
   assert.equal(run.summary.following,pause.next.utc)
   assert.equal(run.summary.following,following)
   assert.deepEqual(run.summary.targets,rows.map(x=>x.utc))
-  const report=await run.request(run.summary,draft,true)
+  const report=await run.request(run.summary,draft,consent)
   assert.deepEqual(report.results.map(x=>x.decision),['skip'])
   arrive()
   const evidence=r=>{
@@ -107,8 +117,9 @@ test('an exact end protects a later dry Weekly start from consent through a rest
   assert.deepEqual(run.reserve(report,draft,[first],evidence(run)),
     {decision:'reserved',from,until:end,count:1,targets:[first]})
   const again=open({hours:undefined,localUntil,get:wet})
-  const fresh=await again.request(again.summary,draft,true)
-  assert.deepEqual(again.reserve(fresh,draft,[first],evidence(again)),blocked('replay'))
+  const fresh=await again.request(again.summary,draft,consent)
+  assert.deepEqual(fresh,blocked('replay'))
+  assert.deepEqual(again.reserve(fresh,draft,[first],evidence(again)),blocked('closed'))
 })
 
 test('an exact Cyclic end must match native expiry and the next unaffected start',async t=>{
@@ -117,7 +128,7 @@ test('an exact Cyclic end must match native expiry and the next unaffected start
   for(const [delta,shift,expected] of [[1,0,'window'],[0,1,'program'],[0,0,null]]){
     const run=open({hours:undefined,localUntil:'2027-01-01T08:00'})
     assert.equal(run.summary.following,following)
-    const report=await run.request(run.summary,draft,true)
+    const report=await run.request(run.summary,draft,consent)
     arrive()
     const n=proof(run)
     n.window.until=end+delta
@@ -150,15 +161,17 @@ test('a missing, repeated or clock-changing end stops review before any forecast
 
 test('no disabled, incomplete, past or out-of-scope request and no default network transport',async t=>{
   const {open,draft,calls}=session(t)
-  for (const options of [{get:undefined},{latitude:91},{longitude:-181},{latitude:'1'},{hours:2},{hours:'2027-01-01T12:00'},
+  for (const options of [{get:undefined},{readStored:readIndicator,current(){}},
+    {readIndicator:undefined,readStored:readIndicator,current(){}},
+    {latitude:91},{longitude:-181},{latitude:'1'},{hours:2},{hours:'2027-01-01T12:00'},
     {from:from-20000},{from:from+3*hour},{from:from+45*minute},
     {draft:draft.replace('true','false')},{draft:draft.replace(/0[67]:[0-9]{2}/g,'18:00')}])
     assert.throws(()=>open(options))
-  for(const args of [(s)=>[s,draft,false],(s)=>[s,draft,1],(s)=>[s,draft+' ',true],
-    (s)=>[{...s},draft,true]]){
+  for(const args of [(s)=>[s,draft,false],(s)=>[s,draft,1],(s)=>[s,draft+' ',consent],
+    (s)=>[{...s},draft,consent]]){
     const run=open()
     assert.deepEqual(await run.request(...args(run.summary)),blocked('consent'))
-    assert.deepEqual(await run.request(run.summary,draft,true),blocked('closed'))
+    assert.deepEqual(await run.request(run.summary,draft,consent),blocked('closed'))
   }
   assert.equal(calls.length,0)
 })
@@ -167,20 +180,20 @@ test('every affected start needs consent, a threshold match and fresh weather',a
   const {open,proof,draft,arrive}=session(t)
   for(const [config,expected] of [[{wetHour:8},'threshold'],[{count:14},'forecast']]){
     const run=open({get:()=>response(config)})
-    const result=await run.request(run.summary,draft,true)
+    const result=await run.request(run.summary,draft,consent)
     assert.deepEqual(result.results.map(x=>x.decision),['skip','skip','skip',expected==='threshold'?'clear':'review'])
     arrive()
     assert.deepEqual(run.reserve(result,draft,targets,proof(run)),blocked(expected))
   }
   const run=open()
-  const review=await run.request(run.summary,draft,true)
+  const review=await run.request(run.summary,draft,consent)
   assert.deepEqual(run.reserve(review,draft,targets.slice(0,3),proof(run)),blocked('targets'))
 })
 
 test('a later Cyclic hours start needs a refresh and Cyclic days needs its own following occurrence',async t=>{
   for (const unit of ['hours','days']) {
     const {open,proof,draft,arrive}=session(t,cyclic(unit))
-    const run=open(),review=await run.request(run.summary,draft,true)
+    const run=open(),review=await run.request(run.summary,draft,consent)
     const list=run.summary.targets
     assert.equal(run.summary.following,proof(run).following)
     arrive()
@@ -195,10 +208,10 @@ test('a later Cyclic hours start needs a refresh and Cyclic days needs its own f
 
 test('a report cannot be imported, transferred, used after edits or spent after cancellation',async t=>{
   const {open,proof,draft,arrive}=session(t)
-  const other=open(),old=await other.request(other.summary,draft,true)
+  const other=open(),old=await other.request(other.summary,draft,consent)
   arrive()
   for (const edit of ['clone','draft','other','timer','cancel','unknown']){
-    const run=open(),result=await run.request(run.summary,draft,true)
+    const run=open(),result=await run.request(run.summary,draft,consent)
     if (edit==='cancel') run.cancel()
     const seen=edit==='other'?old:edit==='clone'?JSON.parse(JSON.stringify(result)):result
     const input=edit==='unknown'?undefined:proof(edit==='timer'?other:run)
@@ -212,7 +225,7 @@ test('even a recent controller report must come after the forecast on both clock
   const {open,draft,proof,arrive}=session(t)
   arrive()
   for (const field of ['at','tick']) {
-    const run=open(),report=await run.request(run.summary,draft,true),native=proof(run)
+    const run=open(),report=await run.request(run.summary,draft,consent),native=proof(run)
     native[field]-=1000
     assert.deepEqual(run.reserve(report,draft,targets,native),blocked('stale'))
   }
@@ -222,8 +235,9 @@ test('a concurrent request cannot duplicate a download, cancellation interrupts 
   const {open,draft,proof}=session(t)
   let calls=0,signal
   const run=open({get:(_,options)=>{calls++;signal=options.signal;return new Promise(()=>{})}})
-  const pending=run.request(run.summary,draft,true)
-  assert.deepEqual(await run.request(run.summary,draft,true),blocked('closed'))
+  const pending=run.request(run.summary,draft,consent)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.deepEqual(await run.request(run.summary,draft,consent),blocked('closed'))
   run.cancel()
   assert.equal(calls,1)
   assert.equal(signal.aborted,true)
@@ -236,7 +250,7 @@ test('wrong area, malformed body, transport failure or late response leaves no u
   for(const get of [()=>response({latitude:20}),()=>new Response('{}'),
     ()=>{throw Error('private')},()=>{now.at+=8000;now.tick+=8000;return response()}]){
     const run=open({get})
-    const result=await run.request(run.summary,draft,true)
+    const result=await run.request(run.summary,draft,consent)
     assert.equal(result.decision,'blocked')
     assert.deepEqual(run.reserve(result,draft,targets,proof(run)),blocked('closed'))
   }
@@ -250,7 +264,7 @@ test('both clocks are checked across review, including cancellation after reserv
       if (committing && ++reads===3 && condition==='revoke') run.cancel()
       return now
     }})
-    const seen=await run.request(run.summary,draft,true)
+    const seen=await run.request(run.summary,draft,consent)
     arrive()
     if(condition==='rollback')now.tick=1
     if(condition==='drift')now.at+=2500
@@ -274,7 +288,7 @@ test('a slow wall clock cannot hide a missed start before sharing, on receipt or
       return response()
     }})
     if (phase==='share') now.tick+=900
-    const report=await run.request(run.summary,draft,true)
+    const report=await run.request(run.summary,draft,consent)
     assert.equal(calls,phase==='share'?0:1)
     if (phase!=='persist') assert.equal(report.decision,'blocked')
     else {
@@ -293,7 +307,7 @@ async function reserved(t,program=weekly,options={}) {
   let interleave
   const clock=()=>{interleave?.();return {...now}}
   const run=open({...options,clock}), {summary}=run
-  const report=await run.request(summary,draft,true)
+  const report=await run.request(summary,draft,consent)
   arrive()
   const native=proof(run)
   native.window.until=summary.until
@@ -379,7 +393,7 @@ test('a native sample can disagree with the first clock even when each adjacent 
     Object.assign(now,{at:from-6000,tick:22000})
     return response()
   }})
-  const seen=await run.request(run.summary,draft,true)
+  const seen=await run.request(run.summary,draft,consent)
   assert.equal(seen.received,from-6000)
   Object.assign(now,{at:from,tick:28000})
   const native={...proof(run),tick:26501}
@@ -390,20 +404,25 @@ test('a native sample can disagree with the first clock even when each adjacent 
 test('uncertainty from the forecast, controller and disk checks follows the entire comparison',async t=>{
   for (const lead of ['storage','native','forecast','release','accumulated','early']){
     const {open,proof,draft,arrive,now}=session(t)
-    let reading=0
+    // Distort only the second reservation clock sample. Counting from the
+    // start of a forecast would move this into an earlier phase on a new read.
+    let spending=false,reading=0
     const run=open({clock:()=>{
-      if(++reading===5 && ['storage','release'].includes(lead)) now.at+=900
+      if(spending && ++reading===2 && ['storage','release'].includes(lead)) now.at+=900
       return now
     }})
     if(lead==='forecast') now.tick+=900
-    const seen=await run.request(run.summary,draft,true)
+    const seen=await run.request(run.summary,draft,consent)
     arrive()
     if(lead==='forecast') now.tick+=900
     const native=proof(run)
     if(lead==='native'||lead==='early') native.tick-=900
     if(lead==='early') now.tick-=900
     if(lead==='forecast') native.tick+=900
+    spending=true
     const result=run.reserve(seen,draft,targets,native)
+    spending=false
+    assert.ok(reading>=2)
     assert.equal(result.decision,'reserved',lead)
     const base=now.tick-now.at
     function visit(at,held=true,skew=0){
@@ -472,7 +491,7 @@ test('only the successful review can observe, and cancellation or a changed read
   const {open,draft,proof,arrive}=session(t)
   const fresh=open()
   assert.deepEqual(fresh.observe(),blocked('closed'))
-  const report=await fresh.request(fresh.summary,draft,true)
+  const report=await fresh.request(fresh.summary,draft,consent)
   arrive()
   assert.deepEqual(fresh.reserve(report,draft,[],proof(fresh)),blocked('targets'))
   assert.deepEqual(fresh.observe(),blocked('closed'))
@@ -492,3 +511,236 @@ test('only the successful review can observe, and cancellation or a changed read
     assert.deepEqual(sample(from+2*minute),blocked('closed'))
   }
 })
+
+const {bindRainIndicator}=require('../diagnostics/rain-review.cjs')
+const {reader}=require('../homebridge-ui/weekly')
+const clear={state:'rain-indicator',indicator:0}
+function pending() {
+  let resolve
+  const result=new Promise(done=>{resolve=done})
+  return {result,resolve}
+}
+function journal(root) {
+  const dir=join(root,fs.readdirSync(root).find(n=>n.startsWith('rain-')))
+  return {head:join(dir,'head'),marker:join(dir,'pending')}
+}
+
+test('each permission must be explicit and current before either service runs',async t=>{
+  const {open,draft,calls}=session(t)
+  let reads=0
+  for(const permission of [undefined,true,1,{},null,{checkTimer:true},{shareArea:true},
+    {checkTimer:1,shareArea:true},{checkTimer:true,shareArea:1},{...consent,clear:true},
+    Object.create(consent),new Proxy(consent,{}),{get checkTimer(){reads++;return true},shareArea:true}]){
+    const r=open({readIndicator(){reads++;return clear}})
+    assert.deepEqual(await r.request(r.summary,draft,permission),blocked('consent'))
+    assert.deepEqual(await r.request(r.summary,draft,consent),blocked('closed'))
+  }
+  assert.equal(reads,0)
+  assert.equal(calls.length,0)
+})
+
+test('every nonzero value vetoes sharing without reserving, inferring days or assuming ownership',async t=>{
+  const {open,root,calls,draft}=session(t)
+  const {head}=journal(root), initial=fs.readFileSync(head)
+  let reads=0
+  for(let indicator=1;indicator<=255;indicator++){
+    const r=open({readIndicator(){reads++;return {...clear,indicator}}})
+    assert.deepEqual(await r.request(r.summary,draft,consent),blocked('possible-pause'))
+    assert.deepEqual(r.reserve(null,draft,targets),blocked('closed'))
+  }
+  assert.equal(reads,255)
+  assert.equal(calls.length,0)
+  assert.deepEqual(fs.readFileSync(head),initial)
+})
+
+test('malformed, unverified, missing and failed checks cannot share an area',async t=>{
+  const {open,draft,calls}=session(t)
+  let touched=false
+  const fail=()=>{throw Error('private')}
+  const tries=[undefined,fail,async()=>fail(),...[
+    null,undefined,{},0,'0',false,{state:'busy'},{state:'idle',indicator:0},
+    {state:'unavailable'},{state:'configuration'},{...clear,days:0},
+    {get indicator(){touched=true;return 0},state:'rain-indicator'},
+    ...[NaN,Infinity,-1,-0,false,null,'0',256,3.14].map(indicator=>({...clear,indicator}))
+  ].map(value=>()=>value)]
+  for(const readIndicator of tries){
+    const r=open({readIndicator})
+    assert.deepEqual(await r.request(r.summary,draft,consent),blocked('indicator'))
+  }
+  assert.equal(touched,false)
+  assert.equal(calls.length,0)
+})
+
+test('cancelling the only read ends the session even if the helper ignores cancellation',async t=>{
+  const {open,draft,calls}=session(t)
+  const result=pending()
+  let signal,reads=0
+  const r=open({readIndicator(s){reads++;signal=s;return result.result}})
+  const waiting=r.request(r.summary,draft,consent)
+  assert.deepEqual(await r.request(r.summary,draft,consent),blocked('closed'))
+  r.cancel()
+  assert.equal(signal.aborted,true)
+  assert.deepEqual(await waiting,blocked('closed'))
+  result.resolve(clear)
+  await new Promise(resolve=>setImmediate(resolve))
+  assert.equal(calls.length,0)
+  assert.equal(reads,1)
+})
+
+test('synchronous revocation and a failed reader settle once',async t=>{
+  const {open,draft,calls}=session(t)
+  const r=open({readIndicator(){r.cancel();throw Error('private')}})
+  assert.deepEqual(await r.request(r.summary,draft,consent),blocked('closed'))
+  assert.equal(calls.length,0)
+})
+
+test('withdrawal during either phase and a lost connection cannot yield an approval',async t=>{
+  for(const key of ['checkTimer','shareArea'])for(const stage of ['indicator','forecast']){
+    const {open,draft,proof}=session(t)
+    const permission={...consent}
+    let downloads=0
+    const r=open({
+      readIndicator(){if(stage==='indicator')permission[key]=false;return clear},
+      get(){downloads++;permission[key]=false;return response()}
+    })
+    const seen=await r.request(r.summary,draft,permission)
+    assert.deepEqual(seen,blocked('consent'))
+    assert.equal(downloads,stage==='forecast'?1:0)
+    assert.deepEqual(r.reserve(seen,draft,targets,proof(r)),blocked('closed'))
+  }
+})
+
+test('expired or shifted clocks after a read never open the provider',async t=>{
+  for(const [wall,tick] of [[10001,10001],[9999,10001],[10001,9999],[-1,1],[100,2300],[50000,50000]]){
+    const {open,draft,now,calls}=session(t)
+    if(wall===50000){now.at-=60000;now.tick+=60000}
+    const r=open({readIndicator(){now.at+=wall;now.tick+=tick;return clear}})
+    assert.equal((await r.request(r.summary,draft,consent)).decision,'blocked')
+    assert.equal(calls.length,0)
+  }
+})
+
+test('damaged history and a pending write block the first read and the forecast',async t=>{
+  for(const when of ['opening','after'])for(const damage of ['head','pending']){
+    const {open,root,draft,calls}=session(t)
+    const {head,marker}=journal(root)
+    function disturb(){
+      if(damage==='head')fs.appendFileSync(head,'!')
+      else fs.writeFileSync(marker,'',{flag:'wx',mode:0o600})
+    }
+    let reads=0
+    const r=open({readIndicator(){reads++;disturb();return clear}})
+    if(when==='opening')disturb()
+    assert.deepEqual(await r.request(r.summary,draft,consent),blocked('history'))
+    assert.equal(reads,when==='opening'?0:1)
+    assert.equal(calls.length,0)
+    assert.ok(damage==='head'?fs.readFileSync(head,'utf8').endsWith('!'):fs.existsSync(marker))
+  }
+})
+
+test('a competing reservation wins before the read, during the read or during the forecast',async t=>{
+  for(const stage of ['first','indicator','forecast','reserve']){
+    const {open,draft,proof,arrive}=session(t)
+    const first=open()
+    const report=await first.request(first.summary,draft,consent)
+    arrive()
+    let reads=0,downloads=0,winner
+    const spend=()=>{winner=first.reserve(report,draft,targets,proof(first))}
+    const next=open({
+      readIndicator(){reads++;if(stage==='indicator')spend();return clear},
+      get(){downloads++;if(stage==='forecast')spend();return response()}
+    })
+    if(stage==='first')spend()
+    const result=await next.request(next.summary,draft,consent)
+    if(stage==='reserve'){
+      assert.equal(result.results.length,4)
+      spend()
+      assert.deepEqual(next.reserve(result,draft,targets,proof(next)),blocked('replay'))
+    }else assert.deepEqual(result,blocked('replay'))
+    assert.equal(winner.decision,'reserved')
+    assert.equal(reads,stage==='first'?0:1)
+    assert.equal(downloads,['forecast','reserve'].includes(stage)?1:0)
+  }
+})
+
+test('a zero from the screen never substitutes for native evidence or cancels another pause',async t=>{
+  for(const program of [weekly,cyclic('days')]){
+    for(const change of [null,'held','window']){
+      const {open,draft,proof,arrive,root}=session(t,program)
+      const {head}=journal(root), initial=fs.readFileSync(head)
+      const r=open()
+      const report=await r.request(r.summary,draft,consent)
+      assert.ok(report.results.every(x=>x.decision==='skip'))
+      arrive()
+      const native=proof(r)
+      if(change==='held')native.status.rainHold=true
+      if(change==='window')delete native.window
+      const result=r.reserve(report,draft,r.summary.targets,change?native:clear)
+      assert.equal(result.decision,'blocked')
+      assert.deepEqual(fs.readFileSync(head),initial)
+    }
+  }
+})
+
+for(const enableControl of [false,true]){
+  test('saved UI X '+(enableControl?'manual':'status-only')+' link checks precede a single weather request',async t=>{
+    let mono=0
+    t.mock.method(performance,'now',()=>mono)
+    for(const kind of ['zero','possible','other-link','other-mode','changed','short']){
+      const {root,draft,open,calls}=session(t,enableControl?cyclic('days'):weekly)
+      const file=join(root,'config.json')
+      const saved={name:'Sample Garden',platform:'GalconGarden',enabled:true,enableControl,
+        address:'C2:01:02:03:04:05',addressType:'random'}
+      const bytes=JSON.stringify({platforms:[saved]})
+      fs.writeFileSync(file,bytes,{mode:0o600})
+      const actions=[]
+      const handlers=reader(file,{allowed:()=>true,probe:async(peer,signal,command)=>{
+        actions.push(command)
+        mono+=kind==='short'?1799:1800
+        if(kind==='changed')fs.writeFileSync(file,bytes+' ')
+        return {indicator:kind==='possible'?255:0}
+      }})
+      const source={...saved}
+      if(kind==='other-link')source.address='C2:01:02:03:04:06'
+      if(kind==='other-mode')source.enableControl=!enableControl
+      const r=open({readIndicator:bindRainIndicator(handlers,source)})
+      const result=await r.request(r.summary,draft,consent)
+      if(kind==='zero'){
+        assert.equal(result.summary,r.summary)
+        assert.deepEqual(calls.map(([u])=>u.origin),['https://api.open-meteo.com'])
+        assert.doesNotMatch(calls[0][0].href,/C2|Sample|Garden|address|every|days=3/)
+      }else{
+        assert.deepEqual(result,blocked(kind==='possible'?'possible-pause':'indicator'))
+        assert.equal(calls.length,0)
+      }
+      assert.deepEqual(actions,kind.startsWith('other-')?[]:['rain-status'])
+      assert.equal(fs.readFileSync(file,'utf8'),kind==='changed'?bytes+' ':bytes)
+      handlers.close()
+    }
+  })
+}
+
+for (const phase of [1,2,3]){
+  test('slow history cannot carry a rain check past the deadline at step '+phase,async t=>{
+    const {open,draft,now}=session(t)
+    now.at=from-2000
+    let local=0,downloads=0,heads=0
+    function advance(ms){now.at+=ms;now.tick+=ms}
+    const run=open({
+      readIndicator(){local++;advance(1999);return clear},
+      get(){downloads++;return response()}
+    })
+    const read=fs.readFileSync
+    const mock=t.mock.method(fs,'readFileSync',(...args)=>{
+      const value=read(...args)
+      if(typeof args[0]==='number'&&++heads===phase)advance(phase===1?2001:5)
+      return value
+    })
+    let outcome
+    try{outcome=await run.request(run.summary,draft,consent)}
+    finally{mock.mock.restore()}
+    assert.equal(local,phase===1?0:1)
+    assert.equal(downloads,phase===3?1:0)
+    assert.deepEqual(outcome,blocked(phase===1?'window':'late'))
+  })
+}

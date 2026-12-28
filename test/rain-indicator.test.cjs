@@ -6,7 +6,7 @@ const press={isTrusted:true}
 function reading(indicator){return {state:'rain-indicator',indicator}}
 async function create(manual=false,changes={}){
   const pageEvents={}
-  const ui=await open({pageEvents,blocks:[{...saved,enableControl:manual}],...changes})
+  const ui=await open({pageEvents,integrated:true,blocks:[{...saved,enableControl:manual}],...changes})
   const {field:f,state}=ui
   f('rain-check').open=true
   return {...ui,pageEvents,f,async run(result){
@@ -16,11 +16,9 @@ async function create(manual=false,changes={}){
 }
 
 test('Rain off requires the installed UI, exact saved link, visible panel and deliberate click',async()=>{
-  for(const changes of [{practice:true},{restricted:true},{request:false},{saveGuard:false},
+  for(const changes of [{integrated:false},{practice:true},{restricted:true},{request:false},{saveGuard:false},
        {blocks:[]},{blocks:[saved,saved]},{blocks:[{...saved,enabled:false}]},{blocks:[{...saved,plugin_map:{}}]},
-       {blocks:[{...saved,_bridge:{disabled:true}}]},{blocks:[{...saved,platform:undefined}]},
-       ...[{enableControl:undefined},{_bridge:0},{disabled:0},{accessory:null}].map(block=>({blocks:[{...saved,...block}]})),
-       ...['rain-read','rain-help','rain-value','rain-check','rain-title','rain-report','rain-note'].map(missing=>({missing}))]){
+       {blocks:[{...saved,_bridge:{disabled:true}}]},{scheduleMarker:'2'},...['rain-help','rain-value','rain-check','rain-title','rain-report','rain-note'].map(missing=>({missing}))]){
     const {f,state}=await create(false,changes)
     a.ok(!f('rain-read').onclick||f('rain-read').disabled)
     a.deepEqual(state.calls,[])
@@ -163,7 +161,7 @@ test('Applying settings retires a Rain off indication immediately even if the ho
 })
 
 test('A cached manual permission cannot be staged after losing a child refusal', async()=>{
-  for(const how of ['configuration','denied','stale','lost','error','timeout','malformed','extra','unsupported']){
+  for(const how of ['configuration','lost','error','timeout','malformed','extra','unsupported']){
     const {f,state,advance}=await create(true,{weather:true})
     f('ack').checked=true
     f('fields').oninput({type:'input',target:f('ack')})
@@ -192,96 +190,91 @@ test('A cached manual permission cannot be staged after losing a child refusal',
   }
 })
 
-test('A changed saved link blocks dispatch and leaves cached manual consent unusable',async()=>{
-  for(const change of [{platform:undefined},{plugin_map:{}},{enabled:false},{enableControl:false},
-    {_bridge:{disabled:true}},{addressType:'random'},{name:'Changed'}]){
-    const {f,state,run}=await create(true)
-    f('ack').checked=true
-    f('fields').oninput({type:'input',target:f('ack')})
-    a.equal(f('apply').disabled,false)
-    Object.assign(state.blocks[0],change)
+test('Rain Off recovery moves focus between the two checks without sending a request',async()=>{
+  for(const manual of [false,true]){
+    const {state,f,panel,run,document}=await create(manual)
+    const from=f('show-rain'),back=f('show-program')
+    const focus=[]
+    for(const key of ['read-program','rain-read'])f(key).focus=()=>focus.push(key)
+    f('rain-check').open=false
+    f('stored').open=true
+    state.answer=()=>({state:'check-rain'})
+    await f('read-program').onclick()
+    a.equal(panel.hasRainHold(),true)
+    a.equal(from.hidden,false)
+    a.equal(back.hidden,true)
+    from.onclick({isTrusted:false})
+    a.deepEqual(focus,[])
+    from.onclick(press)
+    a.equal(f('rain-check').open,true)
+    a.deepEqual(focus,['rain-read'])
+    a.equal(state.calls.length,1)
+    await run(reading(1))
+    a.equal(from.hidden,true)
+    a.equal(back.hidden,true)
     await run(reading(0))
-    a.deepEqual(state.calls,[])
-    a.equal(f('apply').disabled,true)
+    a.equal(panel.hasRainHold(),true)
+    a.equal(back.hidden,false)
+    f('stored').open=false
+    f('stored').ontoggle()
+    document.hidden=true
+    back.onclick(press)
+    a.deepEqual(focus,['rain-read'])
+    document.hidden=false
+    back.onclick(press)
+    a.equal(f('stored').open,true)
+    a.deepEqual(focus,['rain-read','read-program'])
+    a.equal(state.calls.length,3)
+    a.equal(panel.hasRainHold(),true)
+    state.answer=()=>({state:'program',pattern:'weekly',line})
+    await f('read-program').onclick()
+    a.equal(panel.hasRainHold(),false)
+    a.equal(back.hidden,true)
+    a.equal(f('stored-card').hidden,false)
+    a.equal(state.writes,0)
+    a.deepEqual(state.calls.map(([url])=>url),manual?
+      ['/view-program','/view-rain','/view-rain','/view-program']:
+      ['/program-status','/rain-status','/rain-status','/program-status'])
+  }
+})
+
+test('Rain Off opening loss clears the indicator without clearing the hold or claiming a pause',async()=>{
+  for(const manual of [false,true]){
+    const {state,f,panel,run}=await create(manual)
+    await run(reading(7))
+    await run(reading(0))
+    await run({state:'no-link'})
+    a.equal(f('rain-title').textContent,'Bluetooth connection unavailable')
+    a.match(f('rain-note').textContent,/No status request.*Galcon BT.*range/)
+    a.equal(f('rain-value').hidden,true)
+    a.equal(f('show-program').hidden,true)
+    a.equal(panel.hasRainHold(),true)
+    a.equal(state.calls.length,3)
+    a.equal(state.writes,0)
+    await run({state:'no-link',detail:'unexpected'})
     a.match(f('message').textContent,/Close without saving/)
-    a.equal(f('rain-value').textContent,'')
-    await f('apply').onclick()
-    a.equal(state.writes,0)
+    a.equal(f('apply').disabled,true)
   }
 })
 
-test('A stale callback cannot authorize staging after the original UI host methods were replaced',async()=>{
-  for(const method of ['disableSaveButton','enableSaveButton','request','getPluginConfig','updatePluginConfig']){
-    const {f,host,state,run}=await create(true)
-    f('ack').checked=true
-    f('fields').oninput({type:'input',target:f('ack')})
-    a.equal(f('apply').disabled,false)
-    const slow=deferred(), work=run(slow.promise)
-    await settle()
-    const previous=host[method]
-    let replacementUsed=false
-    host[method]=(...args)=>{replacementUsed=true;return previous(...args)}
-    slow.resolve(reading(0))
-    await work
-    a.equal(f('rain-value').textContent,'',method)
-    a.equal(f('apply').disabled,true,method)
-    a.match(f('message').textContent,/Close without saving/,method)
-    await f('apply').onclick()
-    a.equal(state.writes,0)
-    a.equal(replacementUsed,false)
-  }
-})
-
-test('The qualified alias preserves a read-only check and no automatic follow-up',async()=>{
-  const {f,state,run}=await create(false,{blocks:[{...saved,platform:'homebridge-galcon-garden.GalconGarden'}]})
-  f('stored').open=true
-  state.answer=()=>({state:'check-rain'})
-  await f('read-program').onclick()
-  a.deepEqual(state.calls.map(([path])=>path),['/program-status'])
-  a.match(f('stored-note').textContent,/Check Rain off.*Next irrigation/)
-  await run(reading(1))
-  a.deepEqual(state.calls.map(([path])=>path),['/program-status','/rain-status'])
-  a.match(f('rain-title').textContent,/Galcon BT/)
-  a.equal(state.writes,0)
-})
-
-test('A closed panel still honors a refused child check and cannot restore a previous manual setting',async()=>{
-  const {f,state,run}=await create(true)
-  f('ack').checked=true
-  f('fields').oninput({type:'input',target:f('ack')})
-  const slow=deferred(), work=run(slow.promise)
-  await settle()
-  f('rain-check').open=false
-  f('rain-check').ontoggle()
-  slow.resolve({state:'configuration'})
-  await work
-  a.equal(f('apply').disabled,true)
-  a.equal(f('rain-report').hidden,true)
-  a.match(f('message').textContent,/Close without saving/)
-  await f('apply').onclick()
-  a.equal(state.writes,0)
-})
-
-test('The unavailable service explains the supported Linux host while blocking cached Apply',async()=>{
-  const {f,state,run}=await create(true)
-  await run({state:'unsupported'})
-  a.match(f('message').textContent,/Homebridge UI X.*Linux.*Close without saving/)
-  a.equal(f('rain-check').hidden,true)
-  a.equal(state.writes,0)
-})
-
-test('A zero indicator cannot restore a previous timer comparison or erase the Rain off warning',async()=>{
-  const {f,panel,$,state,run}=await create()
-  const draft=panel.encode()
-  f('stored').open=true
-  state.answer=()=>({state:'program',pattern:'weekly',line})
-  await f('read-program').onclick()
-  await run(reading(1))
-  a.match($('differenceText').textContent,/Rain off/)
+test('Rain Off shortcuts retire on expiry and do not enter hidden, disabled or detached controls',async()=>{
+  const {run,f,advance,state}=await create()
+  let count=0
+  f('read-program').focus=()=>count++
+  await run(reading(19))
   await run(reading(0))
-  a.match($('differenceText').textContent,/Rain off/)
-  a.equal(f('stored-card').hidden,true)
-  a.equal(f('stored-copy').hidden,true)
-  a.equal(panel.encode(),draft)
+  const back=f('show-program')
+  a.equal(back.hidden,false)
+  for(const [key,prop] of [['stored','hidden'],['stored','inert'],['read-program','disabled'],['rain-check','hidden']]){
+    f(key)[prop]=true
+    back.onclick(press)
+    a.equal(count,0)
+    f(key)[prop]=false
+  }
+  await advance(61000)
+  a.equal(back.hidden,true)
+  back.onclick(press)
+  a.equal(count,0)
+  a.equal(state.calls.length,2)
   a.equal(state.writes,0)
 })

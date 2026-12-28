@@ -688,7 +688,8 @@ function weekly(snapshot){
     const hourly=forecastSource.data.payload.hourly
     const start=hourly.time.indexOf((Math.ceil(row.utc/3600000)+1)*3600)
     const changed=offset(row.utc)!==offset(hourly.time[start+11]*1000)
-    const rule=(rainAlert?'Forecast only. Check Rain off in Galcon BT before using rain advice.':
+    const rule=(rainAlert===draftHold?'Forecast only. '+draftHold:
+      rainAlert?'Forecast only. Check Rain off in Galcon BT before using rain advice.':
       (forecast.refreshBeforeStart?'Recheck before this start. The forecast expires first. ':'')+
       forecast.mm+' mm counted toward '+minimum+' mm. Rain and showers count at '+chance+'% chance or higher.')+
       (changed?' Clock change in this window. Follow the GMT offsets.':'')
@@ -730,12 +731,14 @@ function weekly(snapshot){
   const comparisons={weekly:new Map(),cyclic:new Map()}
   const rainCheck='Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.'
   let pastedCycle,rainAlert=''
+  const draftHold='To check rain advice for a remembered draft, choose Read stored program.'
   const rainReviewSteps='Check Rain off and Status → Next irrigation in Galcon BT. Disconnect the app and choose Read stored program before using rain advice.'
   // Both a refused program check and a nonzero indicator apply across drafts.
   // Only a new full program check on the same visible visit can retire it.
-  function rainReview(){
-    if(!rainAlert)return
-    const snapshot=()=>JSON.stringify([revision,forecastRevision,programInputs(),files.encode()])
+  function rainReview(includeDraft=false){
+    if(!rainAlert&&includeDraft!==true)return
+    const snapshot=()=>JSON.stringify([revision,forecastRevision,programInputs(),files.encode(),
+      includeDraft===true?$('startIn').value:null])
     try{
       const before=snapshot()
       return ()=>before===snapshot()
@@ -758,7 +761,7 @@ function weekly(snapshot){
       // A refused program read reports no indicator value. Preserve any
       // earlier explicit warning without inferring that a pause is active.
       if(refusal==='rain-indicator')rainAlert='A pause may be active. '+rainReviewSteps
-      else if(!rainAlert)rainAlert='Could not confirm idle. '+rainReviewSteps
+      else if(!rainAlert||rainAlert===draftHold)rainAlert='Could not confirm idle. '+rainReviewSteps
       example(true)
       return
     }
@@ -887,7 +890,7 @@ function weekly(snapshot){
   // Reading never edits a draft. Compare against both tabs so changing
   // tabs cannot hide a mismatch. A reviewed copy may refresh this one
   // comparison, leaving independent pasted and focused warnings intact.
-  function observeStored(record,started,canReviewRain,{weatherOnly=false}={}){
+  function observeStored(record,started,canReviewRain,rememberOnly=false,{weatherOnly=false}={}){
     observedProgram=undefined
     const zone=$('planZone').value,now=Date.now()
     const weekly=record.pattern==='weekly'
@@ -908,15 +911,21 @@ function weekly(snapshot){
       check={zone,matched:count,day,cycleKey:planKey({mode:here,plan,minutes,zone})}
     }
     function compare(){
+      // Remember can supply draft settings. Only a full stored-program read
+      // can replace comparison evidence or clear a pause warning.
+      if(rememberOnly){
+        if(!rainAlert)rainAlert=draftHold
+        return example(true)
+      }
       comparisons[here].set('Stored',{...check,pattern:here})
       comparisons[other].set('Stored',{pattern:here})
       return example(true)
     }
     let firstRain=compare()
     // A forecast may record a difference but cannot create a reference
-    // for copying a program into the draft.
+    // for copying, remembering or editing a program.
     if(weatherOnly)return !rainAlert&&planKey(draft)===planKey(currentDraft({forSave:true}))
-    observedProgram={started,zone,encoded,now,tick:performance.now()}
+    const observation=observedProgram={started,zone,encoded,now,tick:performance.now()}
     // A display remains useful even when a partial draft cannot be replaced.
     let original
     try{original=files.encode()}catch{return summary}
@@ -926,7 +935,8 @@ function weekly(snapshot){
     const inputsMatch=()=>programZone()===zone&&before===programInputs()
     function current(){
       try{
-        return !pending()&&!reading&&forecastSource!==settingsHold&&edits===revision&&weather===forecastRevision&&inputsMatch()&&
+        return (!rememberOnly||observation===observedProgram)&&!pending()&&!reading&&forecastSource!==settingsHold&&
+          edits===revision&&weather===forecastRevision&&inputsMatch()&&
           original===files.encode()&&storedDraft(record,started,Date.now(),zone)===encoded
       }catch{return false}
     }
@@ -934,9 +944,10 @@ function weekly(snapshot){
       if(!current())throw Error('changed')
       files.load(encoded)
       compare()
+      observation.copiedForDirect=true
     }
     // Copy can call compare() again. It cannot supply fresh evidence.
-    if(rainAlert&&canReviewRain&&current()){
+    if(!rememberOnly&&rainAlert&&canReviewRain&&current()){
       let verified=false
       try{verified=canReviewRain()===true}catch{}
       if(verified){
@@ -944,7 +955,7 @@ function weekly(snapshot){
         firstRain=compare()
       }
     }
-    const rain=storedRain(draft,started,now,firstRain)
+    const rain=rememberOnly?undefined:storedRain(draft,started,now,firstRain)
     // The stored plan and its forecast have independent clocks. A clock
     // correction can invalidate the forecast before the card expires.
     if(rain){
@@ -977,6 +988,285 @@ function weekly(snapshot){
     // Keep that field for guidance and give measured results their own field.
     const report=rain?.utc===undefined?{rain}:{forecast:rain}
     return {...summary,zone,first:plan.first,current,replace,...report}
+  }
+  // Each entry names a complete supported program. Two plans
+  // may share exactly one editable field with different enrolled values.
+  // The host still has to verify both complete records independently.
+  function programShape({mode,plan,zone,minutes},now,direct,forCapture=false){
+    const weekly=mode==='weekly',at=weekly?plan.starts[3]:plan.at
+    if(!/^(?:0[1-9]|1\d|2[0-3]):(?:00|05)$/.test(at))throw Error('shape')
+    const hour=Number(at.slice(0,2)),minute=Number(at.slice(3))
+    let repeat,mask,delay=0,options={}
+    if(weekly){
+      if(plan.starts.slice(0,3).some(value=>value!==null))throw Error('shape')
+      mask=plan.days.reduce((n,d)=>n|(1<<d),0)
+      if(mask===127&&minute===0&&[1,14,15].includes(minutes)){
+        options.duration=minutes
+        if(minutes===1)options.one_minute_mode=0
+      }
+      if(minutes===15&&minute===0&&[7,25,42,126,127].includes(mask))options.weekdays=mask
+      if(minutes===15&&mask===127){
+        options.minute=minute
+        if(!minute)options.day_mode=0
+      }
+      const names=mask===127?'Every day':plan.days.map(i=>days[i].slice(0,3)).join(', ')
+      repeat='Weekly · '+names+' · Start 4 only'
+    }else{
+      delay=Plan.startInDays(zone,now,plan.first)
+      if(plan.unit!=='days'||minute!==0)throw Error('shape')
+      if(minutes===15){
+        if(delay===1&&[3,4,6].includes(plan.every))options.interval=plan.every
+        if(plan.every===3&&(delay===0||delay===1))options.day_mode=1
+      }else if(minutes===1&&plan.every===3&&delay===0)options.one_minute_mode=1
+      repeat='Cyclic · Every '+plan.every+' days · First day '+plan.first+' · Delay '+(delay?'1 day':'0 days')
+    }
+    // Preserve the existing routes whenever the fixed part fits one.
+    // Otherwise carry both values so the host can verify the unedited part.
+    if(direct==='start'){
+      // The signed-in host must still verify the sealed one-minute daily frame.
+      if(!weekly||minutes!==1||mask!==127||plan.days.length!==7)throw Error('shape')
+      options={weekly_start_1:minute}
+    }else if(direct){
+      const value=weekly?mask:plan.every
+      const today=!weekly&&delay===0&&value===3&&direct==='duration'
+      if(!Number.isInteger(minutes)||minutes<1||minutes>59||minute!==0||!Number.isInteger(value)||
+          (weekly?value<1||value>127:!today&&(delay!==1||![3,4,6].includes(value))))throw Error('shape')
+      if(direct==='duration'&&value===(weekly?127:3)){
+        options=weekly?{weekly_minutes:minutes}:{cycle_minutes:minutes}
+      }else if(direct==='repeat'&&[1,15].includes(minutes)){
+        const field=(weekly?'weekly_days':'cycle_days')+(minutes===1?'_1':'')
+        options={[field]:value}
+      }else if(direct==='duration'||direct==='repeat'){
+        options={[weekly?'weekly_plan':'cycle_plan']:value*100+minutes}
+      }else throw Error('shape')
+    }
+    // There is no named transition for this delayed one-minute shape.
+    // Only an explicit projection from the copied reading may pair it.
+    const captureOnly=forCapture&&!weekly&&delay===1&&plan.every===3&&minutes===1
+    if(!Object.keys(options).length&&!captureOnly)throw Error('shape')
+    const first=Plan[mode]({...plan,zone,minutes,now,count:1})[0]
+    if(!first||first.reason||(!weekly&&first.date!==plan.first))throw Error('window')
+    const projection=(direct==='repeat'||direct==='start')&&weekly?' · Next planned date '+first.date:''
+    return {hour,delay,options,captureOnly,text:repeat+' · '+at+' · '+minutes+' min · '+zone+projection}
+  }
+  // Keep the source separate from the changing preview. Importing it and
+  // editing one setting is allowed. A new observation retires every offer.
+  function programEvidence(record,started,direct,forCapture=false){
+    const source=observedProgram,zone=programZone()
+    if(!source||source.zone!==zone||source.started!==started||!Number.isSafeInteger(started)||
+        started>source.now)throw Error('stale')
+    const date=Plan.localDate(zone,source.now)
+    if(Plan.localDate(zone,started)!==date)throw Error('window')
+    function sameRecord(){
+      const weekly=Object.getOwnPropertyDescriptor(record,'pattern')?.value==='weekly'
+      const keys=weekly?['state','pattern','line']:['state','pattern','days','delay','at','minutes']
+      return Reflect.ownKeys(record).length===keys.length&&keys.every(key=>{
+        const field=Object.getOwnPropertyDescriptor(record,key)
+        return field?.enumerable&&Object.hasOwn(field,'value')
+      })&&record.state==='program'&&(weekly?record.line.trim()===record.line:!Object.is(record.delay,-0))&&
+        storedDraft(record,started,source.now,zone)===source.encoded
+    }
+    function available(){
+      if(direct&&!source.copiedForDirect)throw Error('stale')
+      if(pending()||reading||review||until)throw Error('pending')
+      if(forecastSource===settingsHold||$('planScenario').value!=='good')throw Error('conflict')
+      for(const checks of Object.values(comparisons))for(const [origin,item] of checks){
+        // A difference from this snapshot is the purpose of the review.
+        if(item.interrupted||item.zoneChanged||(origin!=='Stored'&&(item.changed||item.text)))throw Error('conflict')
+      }
+      if($('rainOpt').checked)throw Error('rain')
+      if($('page').isConnected===false||$(mode==='weekly'?'weekPane':'cyclePane').hidden||
+          !(mode==='weekly'?previewWeek:previewCycle))throw Error('draft')
+    }
+    let last=source.now,lastTick=source.tick
+    function checkTime(){
+      const now=Date.now(),tick=performance.now()
+      if(tick<lastTick||!Rain.clockOK(source.now,source.tick,now,tick,last))throw Error('stale')
+      last=now
+      lastTick=tick
+      const latest=Math.max(now,source.now+Math.ceil(tick-source.tick))
+      if(latest-started>=300000)throw Error('stale')
+      if(Plan.localDate(zone,latest)!==date)throw Error('window')
+      return latest
+    }
+    available()
+    const now=checkTime()
+    if(!sameRecord())throw Error('stale')
+    let draft
+    try{draft=GardenDraft.encode(currentDraft({forSave:true}),Plan,now)}catch{throw Error('draft')}
+    const originalDraft=JSON.parse(source.encoded)
+    if(direct==='duration'&&draft!==GardenDraft.encode({...originalDraft,minutes:JSON.parse(draft).minutes},Plan,now))
+      throw Error('shape')
+    if(direct==='start'){
+      if(originalDraft.mode!=='weekly')throw Error('shape')
+      const starts=[...originalDraft.plan.starts]
+      starts[3]=JSON.parse(draft).plan.starts?.[3]
+      const plan={...originalDraft.plan,starts}
+      if(draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
+    }
+    if(direct==='repeat'){
+      const key=originalDraft.mode==='weekly'?'days':'every'
+      const plan={...originalDraft.plan,[key]:JSON.parse(draft).plan[key]}
+      if(plan[key]===undefined||draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
+    }
+    const from=programShape(originalDraft,now,direct,forCapture)
+    const hour=from.hour
+    function pair(to){
+      if(hour!==to.hour)throw Error('shape')
+      if(forCapture&&(from.captureOnly||to.captureOnly)){
+        const other=from.captureOnly?to:from
+        if(other.delay!==0||![0,1].includes(other.options.one_minute_mode))throw Error('shape')
+        // A delay change stays Cyclic in both directions. Only the exact
+        // one-minute, three-day shapes may use this distinct approval.
+        const field=other.options.one_minute_mode===1?'short_delay':'short_next_cycle'
+        return Object.freeze({field,current:Number(from.captureOnly),
+          proposed:Number(to.captureOnly),nextDay:true,date,zone,hour})
+      }
+      if(from.delay===to.delay&&JSON.stringify(from.options)===JSON.stringify(to.options))throw Error('same')
+      const changes=Object.keys(from.options).filter(key=>Object.hasOwn(to.options,key)&&from.options[key]!==to.options[key])
+      if(changes.length!==1)throw Error('shape')
+      const field=changes[0]
+      return Object.freeze({field,current:from.options[field],proposed:to.options[field],
+        nextDay:!!(from.delay||to.delay),date,zone,hour})
+    }
+    const inputs=()=>JSON.stringify([mode,planEdits,revision,forecastRevision,programInputs(),$('startIn').value])
+    const original=inputs()
+    let retired=false
+    function current(allowed){
+      if(retired)return false
+      try{
+        available()
+        if(source===observedProgram&&zone===programZone()&&original===inputs()&&draft===files.encode()&&
+            sameRecord()&&allowed(checkTime()))return true
+      }catch{ /* A stale review must never become current again. */ }
+      retired=true
+      return false
+    }
+    return {source,from,draft,date,hour,zone,now,current,checkTime,pair}
+  }
+  function programWindow(data,margin){
+    const {zone,hour,date,now}=data
+    // Today's whole hour is the boundary even for a :05 minute change,
+    // an excluded weekday or a cycle starting tomorrow. Reject DST ambiguity.
+    const start=Plan.dates({zone,days:[0,1,2,3,4,5,6],at:String(hour).padStart(2,'0')+':00',
+      minutes:15,now,count:1})[0]
+    if(!start||start.reason||start.date!==date||start.utc-data.checkTime()<margin)throw Error('window')
+    return ()=>data.current(at=>start.utc-at>=margin)
+  }
+  const programChange=(record,started)=>changePair(record,started,false)
+  function changePair(record,started,delayed){
+    const data=programEvidence(record,started,undefined,delayed)
+    const {from,draft,now,pair}=data
+    const current=programWindow(data,delayed?reviewLead:1800000)
+    const to=programShape(JSON.parse(draft),now,undefined,delayed)
+    const request=pair(to)
+    if(delayed&&!['short_next_cycle','short_delay'].includes(request.field))throw Error('shape')
+    return Object.freeze({request,before:from.text,after:to.text,current})
+  }
+  // A new integrated review needs the 30-minute margin, the entire Save
+  // budget and two seconds to offer approval (homebridge-ui/program.js).
+  // This cutoff restricts only the shortcut. The host still checks every write.
+  const reviewLead=1800000+145000+2000
+  function programDirect(record,started,direct){
+    const data=programEvidence(record,started,direct)
+    const to=programShape(JSON.parse(data.draft),data.now,direct)
+    const request=data.pair(to)
+    return Object.freeze({request,before:data.from.text,after:to.text,current:programWindow(data,reviewLead)})
+  }
+  const programDuration=(record,started)=>programDirect(record,started,'duration')
+  const programRepeat=(record,started)=>programDirect(record,started,'repeat')
+  const programStart=(record,started)=>programDirect(record,started,'start')
+  function weeklyBoundary({zone,date,hour,draft}){
+    // Resolve today's slot from before this date, including *past* gaps
+    // and repeated hours that a forward-looking calendar would skip.
+    const day=Date.parse(date+'T00:00:00Z'),weekday=new Date(day).getUTCDay()
+    function resolve(at){
+      const row=Plan.dates({zone,days:[weekday],at,minutes:15,now:day-86400000,count:1})[0]
+      if(!row||row.reason||row.date!==date||!Number.isSafeInteger(row.utc))throw Error('window')
+      return row.utc
+    }
+    const at=String(hour).padStart(2,'0')+':00',utc=resolve(at)
+    if(JSON.parse(draft).plan.starts[3]!==at)resolve(at.slice(0,3)+'05')
+    return {utc,at,resolve}
+  }
+  // The catalog contains pattern names only. Project them from the exact
+  // confirmed copy, on its original clock. A projection is just a draft.
+  function copiedProgram(record,started){
+    const data=programEvidence(record,started,undefined,true)
+    const {source,draft,date,hour,zone,now,pair}=data
+    if(draft!==source.encoded)throw Error('changed')
+    const weekly=record.pattern==='weekly'&&weeklyBoundary(data)
+    const comparison=!!weekly&&weekly.utc-now<reviewLead
+    // Never convert a live choice into a comparison or revive an expired
+    // day. A different window needs its own fresh reading and confirmation.
+    const passed=comparison&&weekly.utc<=now
+    const current=comparison?
+      ()=>data.current(at=>weekly.utc-at<reviewLead&&(weekly.utc<=at)===passed):
+      programWindow(data,weekly?reviewLead:1800000)
+    function project(kind,value){
+      const tomorrow=kind==='capture_only'&&value===3
+      if(data.from.captureOnly){
+        if(tomorrow)return {match:true}
+        if(!['duration','one_minute_mode'].includes(kind)||value!==1)throw Error('shape')
+      }
+      if(tomorrow&&(comparison||![0,1].includes(data.from.options.one_minute_mode)))throw Error('shape')
+      // Only project listed presets. An unknown family must never silently
+      // turn into the default 15-minute Weekly plan.
+      const presets={base:[0],duration:[1,14],minute:[5],weekdays:[7,25,42,126],
+        day_mode:[1],interval:[3,4,6],one_minute_mode:[1],capture_only:[3]}
+      if(typeof kind!=='string'||!Object.hasOwn(presets,kind)||Object.is(value,-0)||
+          !presets[kind].includes(value))throw Error('shape')
+      const next=JSON.parse(draft)
+      const at=String(hour).padStart(2,'0')+(kind==='minute'?':05':':00')
+      const short=kind==='one_minute_mode'||tomorrow
+      next.minutes=kind==='duration'?value:short?1:15
+      if(kind==='day_mode'||kind==='interval'||short){
+        const delayed=kind==='interval'||tomorrow
+        if(comparison){
+          // A remembered delay has no first date. Never turn it into a
+          // dated Cyclic draft, or move a missed start to a later day.
+          if(delayed?value!==3:passed)throw Error('window')
+          if(delayed){
+            const next=Plan.dates({zone,days:[0,1,2,3,4,5,6],at,minutes:15,now:weekly.utc,count:1})[0]
+            if(!next||next.reason||next.utc-weekly.utc!==86400000)throw Error('window')
+          }
+          const delay=delayed?'Delay 1 day':'Delay 0 days'
+          return {label:delay+' · Cyclic every 3 days · '+next.minutes+' min',
+            text:'Cyclic · Every 3 days · '+delay+' · '+at+' · '+next.minutes+' min · '+zone,
+            request:pair({hour,delay:Number(delayed),options:short?{one_minute_mode:1}:{day_mode:1}})}
+        }
+        next.mode='cyclic'
+        next.plan={first:Plan.firstDay(zone,now,delayed?1:0),at,unit:'days',every:delayed?value:3}
+      }else{
+        if(comparison&&at!==weekly.at)weekly.resolve(at)
+        const mask=kind==='weekdays'?value:127
+        next.mode='weekly'
+        next.plan={days:[0,1,2,3,4,5,6].filter(i=>mask&(1<<i)),starts:[null,null,null,at]}
+      }
+      const encoded=GardenDraft.encode(next,Plan,now),shape=programShape(next,now,undefined,tomorrow)
+      if(encoded===draft)return {match:true}
+      // The collapsed select can clip a long date on phones. Put the distinguishing
+      // part first and keep the complete, independently checked review beneath it.
+      const label=next.mode==='cyclic'?
+        (shape.delay?'Tomorrow':'Today')+' · Cyclic every '+next.plan.every+' days · '+next.minutes+' min':
+        'Weekly · '+(next.plan.days.length===7?at+' · '+next.minutes+' min':
+          next.plan.days.map(i=>days[i].slice(0,3)).join(', '))
+      const item={label,text:shape.text,request:pair(shape),...(comparison?{}:{encoded})}
+      if(item.request.field==='short_next_cycle'||item.request.field==='short_delay'){
+        // Loading the alternative retires the copy. Keep a one-use comparison
+        // scoped to this observation, chosen date and exact encoded target.
+        if(comparison||!source.copiedForDirect)throw Error('shape')
+        programWindow(data,reviewLead)
+        let used=false
+        item.nextChange=()=>{
+          if(used||source!==observedProgram||files.encode()!==encoded)throw Error('stale')
+          used=true
+          return changePair(record,started,true)
+        }
+      }
+      return item
+    }
+    return Object.freeze({date,hour,zone,current,project,comparison})
   }
   function interruptedStored(){
     observedProgram=undefined
@@ -1262,6 +1552,8 @@ function weekly(snapshot){
     return draft
   }
   const files=draftTools(currentDraft,(value,original)=>{
+    // Loading any draft or remembered alternative retires a previous copy.
+    if(observedProgram)observedProgram.copiedForDirect=false
     if(!addZone(value.zone))throw Error('zone')
     const {plan,rain}=value
     // The restricted inline editor has no picker and supports examples only.
@@ -1708,20 +2000,20 @@ function weekly(snapshot){
     // Keep timer records in the planner. The area check learns only
     // whether this particular request can proceed.
     const linked=timer&&{
-      manual:timer.manual,capture:timer.capture,
+      manual:timer.manual,capture:timer.capture,saved:timer.saved,
       async match(current){
         const started=Date.now()
         const record=await timer.read(current)
         if(record?.state!=='program')return false
         try{
-          if(current()&&!rainAlert)return observeStored(record,started,null,{weatherOnly:true})
+          if(current()&&!rainAlert)return observeStored(record,started,null,false,{weatherOnly:true})
         }catch{}
         interruptedStored()
         return false
       }
     }
-    area=areaTools({linked,
-      ready:()=>available()&&!reading&&!files.pending()&&forecastSource!==settingsHold&&
+    area=areaTools({linked,rainNotice:()=>rainAlert,
+      ready:()=>!rainAlert&&available()&&!reading&&!files.pending()&&forecastSource!==settingsHold&&
         (!forecastSource?.loading||forecastSource.online)&&$('rainOpt').checked&&
         $('planScenario').value==='good'&&$('programDifference').hidden,
       read:()=>({draft:currentDraft({forSave:true}),edits:planEdits}),
@@ -1732,7 +2024,7 @@ function weekly(snapshot){
   if(snapshot?.source==='editor'){
     example()
     return Object.freeze(fullEditor?{...files,pending,pendingMessage,holdAdvice,setWeeklyReader,retireTimerReview,
-      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
+      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,programChange,programDuration,programRepeat,programStart,copiedProgram,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
   }
   $('bottom').innerHTML='<span class="sub">Preview only</span><button id="next" class="primary">Return to setup'+icon.next+'</button>'
   $('next').onclick=()=>{stopPreviewClock?.();clearTimer();summary.remove();welcome();window.scrollTo(0,0);$('plan').focus({preventScroll:true})}

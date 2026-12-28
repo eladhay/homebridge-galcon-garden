@@ -196,6 +196,19 @@ def decode(b):
     # They cannot authorize a manual change.
     raise ValueError('unknown-state')
 
+def observe_status(b):
+    # This is an observation for the running worker only. Program readers,
+    # setup and control continue to use decode(). A single candidate has
+    # no authority, including when a tap was waiting for this response.
+    if len(b)==7 and b[:5]==bytes((88,0,0,0,0)) and b[6]!=0:
+        raise ValueError('check-rain')
+    if len(b)==7 and b[:2]==bytes((89,0)) and b[6]==0:
+        h,m,s=b[2:5]
+        left=(h*60+m)*60+s
+        if m<60 and s<60 and 0<left<=MAX_MANUAL_SECONDS:
+            return {'mode':'countdown','seconds':left}
+    return decode(b)
+
 def validated_limit(limit):
     check(type(limit) is int and 60<=limit<=MAX_MANUAL_SECONDS and limit%60==0,'limit')
     return limit
@@ -242,33 +255,40 @@ class Timer:
         reply=self.link.recv(64)
         timely(deadline)
         check(reply==bytes([19]),'ack')
-    def _status(self):
+    def _status(self,observe=False):
         self.put(self.session,REFRESH)
         deadline=time.monotonic()+1.2+2.5
         getattr(self.link,'settle',time.sleep)(1.2)
         deadline=min(deadline,time.monotonic()+2.5)
         val,received=att(self.link,struct.pack('<BH',10,self.status),deadline,timestamp=True)
-        shot=decode(val)
+        shot=observe_status(val) if observe else decode(val)
         timely(deadline)
         return shot,received
     def _control(self,when):
         check(0<=time.monotonic()-when<1.6,'stale')
         return att(self.link,struct.pack('<BH',10,self.control),min(when+1.8,time.monotonic()+1.5))
-    def sample(self,*,start_check=False):
+    def sample(self,*,start_check=False,observe=False):
+        self.received_at=None
         self.last=None
         self.start_field=None
         check(not start_check or (self.allowed is True and self.verifying is None),'no-sample')
-        shot,received=self._status()
+        shot,received=self._status(observe)
         if start_check and shot['mode']=='idle':
             # A completed one-minute run can leave its last command in 0103.
             # Only an explicit new Start can check it. Require another fresh
             # idle after seeing that exact value, then compare again at send.
             field=self._control(received)
             if field==manual(60):
-                shot,received=self._status()
+                shot,received=self._status(observe)
             # An overtaking Stop still needs this link. Return any verified
             # manual status and defer the field veto until an actual Start.
             if shot['mode']=='idle':self.start_field=field
+        self.received_at=received
+        if shot['mode']=='countdown':
+            # No authorization in self.last and no acceptance of a command.
+            # Keep any pending verification outstanding. The host rejects
+            # confirmation, protects the run and retires the command worker.
+            return shot
         if self.verifying is not None:
             if self.verifying=='stop':check(shot['mode']=='idle','stop-unconfirmed')
             else:check(shot['mode']=='manual' and shot['seconds']<=self.verifying,'start-unconfirmed')
@@ -402,8 +422,8 @@ def serve():
                 # Elapsed until ATT receipt. Do not include decoding, the
                 # stdout queue or time waiting for the next command.
                 began=time.monotonic()
-                res=t.sample(start_check=start_check)
-                res['sampleMs']=int((t.last[0]-began)*1000)
+                res=t.sample(start_check=start_check,observe=True)
+                res['sampleMs']=int((t.received_at-began)*1000)
             else:res=t.act(req)
             emit(res)
 
@@ -415,7 +435,7 @@ def failure(error):
     if isinstance(error,socket.timeout):return 'link-transient'
     return str(error) if type(error)==ValueError and str(error) in (
         'busy','stale','stop-unconfirmed','start-unconfirmed','unknown-state',
-        'status-format','characteristic-mismatch','service-mismatch','account',
+        'check-rain','status-format','characteristic-mismatch','service-mismatch','account',
         'capabilities','ack','connect-timeout','att-denied','layout') else 'transport'
 
 if __name__=='__main__':

@@ -1,5 +1,6 @@
-// Installed UI X only. No access to timer settings, host requests or files.
-function areaTools({linked,ready,read,source,select,redraw,refreshTiming,observedTime}){
+// Installed UI X only. The saved-plan adapter accepts explicit actions
+// and opaque visit IDs. No coordinates go through that adapter.
+function areaTools({linked,rainNotice,ready,read,source,select,redraw,refreshTiming,observedTime}){
   const helpers=(()=>{
     const module={exports:{}}
 __RAIN_WINDOW__
@@ -39,6 +40,123 @@ __RAIN_WINDOW__
   const cancelled='Weather check cancelled. Review the current plan before checking again.'
   const expired='The scheduled check expired or the clock changed. Review the plan and choose a new check.'
   let shown,approval,active,expire
+  // One extra, opt-in route for the saved plan. Coordinates stay inside
+  // this closure and the existing provider frame. They never reach the host.
+  function savedTools(api){
+    $('areaPrivacy').insertAdjacentHTML('beforebegin',
+      '<div id="savedWeather" hidden>'+
+      '<strong>Weather for the saved plan</strong>'+
+      '<p class="sub">Check the linked rain history on Homebridge. Then choose whether to read the timer. Neither step shares an area.</p>'+
+      '<p id="savedWeatherInfo" role="status" aria-atomic="true"></p>'+
+      '<button type="button" id="savedWeatherReview">Review saved plan</button>'+
+      '<button type="button" id="savedWeatherRead" hidden>Check timer once</button>'+
+      '<button type="button" id="savedWeatherEnd" hidden>Cancel review</button></div>')
+    const box=$('savedWeather'),info=$('savedWeatherInfo'),open=$('savedWeatherReview')
+    const compare=$('savedWeatherRead'),exit=$('savedWeatherEnd')
+    const failed='Could not verify this plan. Check Rain history on Homebridge, the saved draft and any unfinished program change. No area shared.'
+    const ended='The review expired or changed. Review the saved plan again. No area shared.'
+    let item,alarm
+    const shape=({zone,mode,minutes,plan,rain})=>JSON.stringify([zone,mode,minutes,
+      mode==='weekly'?[plan.days,plan.starts]:[plan.first,plan.at,plan.every,plan.unit],rain.enabled,rain.minimum,rain.chance])
+    function visible(){
+      return panel.open&&!document.hidden&&!panel.hidden&&!panel.inert&&!panel.closest?.('[inert],[hidden]')&&
+        !box.hidden&&box===$('savedWeather')&&info===$('savedWeatherInfo')&&open===$('savedWeatherReview')&&
+        compare===$('savedWeatherRead')&&exit===$('savedWeatherEnd')&&consent===$('areaConsent')&&
+        check===$('areaCheck')&&cancel===$('areaCancel')&&!later.checked
+    }
+    function alive(t,view=preview(),slack=0){
+      if(!t||t!==item||t.dead||!view||view.at!==undefined||t.key!==view.key||t.slot!==view.slot||
+         t.text!==info.textContent||!visible()||!t.here())return false
+      const wall=Date.now(),tick=performance.now()
+      return Rain.clockOK(t.began,t.tick,wall,tick)&&
+        Math.max(wall-t.began,tick-t.tick)+slack<t.limit&&
+        Math.max(wall,t.began+Math.ceil(tick-t.tick))+slack<t.slot
+    }
+    function retire(message=''){
+      const old=item
+      clearTimeout(alarm)
+      item=message?{dead:true,text:message}:undefined
+      info.textContent=message
+      if(old&&!old.spent&&!old.dead)api.cancel()
+      if(old)forget()
+    }
+    function stage(t,step,text,limit){
+      clearTimeout(alarm)
+      Object.assign(t,{step,text,began:Date.now(),tick:performance.now(),limit})
+      info.textContent=text
+      alarm=setTimeout(()=>{if(item===t){retire(ended);refresh()}},limit)
+    }
+    function paint(view,notice){
+      // A refused timer check can invalidate its own review during redraw.
+      // Retire the approval and show the planner's recovery steps instead
+      // of offering another review that cannot clear the warning.
+      if(item&&notice)retire()
+      const available=view&&view.at===undefined&&linked.capture()&&shape(view.draft)===shape(api.draft)
+      box.hidden=!item&&(!available||!!active)
+      if(item&&!item.dead&&!alive(item,view))retire(ended)
+      open.hidden=!!item&&!item.dead
+      open.disabled=!available||!!active
+      compare.hidden=item?.step!=='ready'
+      exit.hidden=!item||!!active
+      return !!item
+    }
+    async function inspect(event){
+      const view=preview(),here=linked.capture()
+      if(!event.isTrusted||open.disabled||open.hidden||active||!visible()||!here||!view||
+         shape(view.draft)!==shape(api.draft))return
+      retire()
+      forget()
+      select({reason:'choose',message:'Reviewing the saved plan. No weather requested.'})
+      const t=item={...view,here}
+      stage(t,'opening','Checking local history…',15000)
+      redraw()
+      try{
+        const reply=await api.request({action:'review'},()=>alive(t))
+        if(!alive(t))throw Error()
+        const {state,visit,ending,manual,slot,mode,zone,minutes,plan,chance,minimum}=reply
+        if(state!=='ready'||typeof visit!=='string'||!/^[a-f0-9]{32}$/.test(visit)||
+            ending!==api.ending||manual!==linked.manual||slot!==t.slot||
+            shape({mode,zone,minutes,plan,rain:{enabled:true,minimum,chance}})!==shape(t.draft))throw Error()
+        t.visit=visit
+        t.summary=(mode==='weekly'?'Weekly':'Cyclic')+' · '+minutes+' min · Timer ending '+ending+
+          '\nNext planned start '+t.label+'\nRain threshold '+minimum+' mm at '+chance+'% or higher.'
+        stage(t,'ready',t.summary+'\nClose Galcon BT and check only while idle. '+
+          (manual?'Bluetooth can briefly delay Stop. ':'')+'Review lasts up to two minutes.',115000)
+      }catch{if(t===item)retire(failed)}
+      refresh()
+    }
+    async function readTimer(event){
+      const t=item
+      if(!event.isTrusted||active||compare.hidden||t?.step!=='ready'||!alive(t))return
+      stage(t,'reading','Checking two program readings and Rain off…',55000)
+      refresh()
+      try{
+        const reply=await api.request({action:'compare',visit:t.visit,checkTimer:true},()=>alive(t))
+        if(!alive(t))throw Error()
+        if(reply.state==='possible-pause'){
+          retire('Check Rain off in Galcon BT before proceeding. No area shared.')
+        }else{
+          if(reply.state!=='matched'||typeof reply.match!=='string'||!/^[a-f0-9]{32}$/.test(reply.match))throw Error()
+          t.match=reply.match
+          stage(t,'matched',t.summary+'\nThe stored program matched. Choose weather within 40 seconds or cancel. Watering stays unchanged.',40000)
+        }
+      }catch{if(t===item)retire('No fresh match. Check the timer and stored program in Galcon BT. No area shared.')}
+      refresh()
+    }
+    open.onclick=inspect
+    compare.onclick=readTimer
+    exit.onclick=()=>{if(!active){retire();clearArea();refresh()}}
+    return {paint,retire,busy:()=>!!item,match:()=>item?.step==='matched'?item:undefined,
+      valid:(t,view,slack)=>alive(t,view,slack)&&t.step==='matched'&&check.textContent==='Check weather for this match',
+      async recheck(t,current){
+        if(!current())return false
+        const reply=await api.request({action:'recheck',match:t.match},current)
+        if(!current()||reply.state!=='current')return false
+        t.spent=true
+        return true
+      }}
+  }
+  const saved=linked?.saved?savedTools(linked.saved):undefined
   function area(){
     const pair=helpers.coordinates(lat.value+','+lon.value)
     if(!pair)return
@@ -61,7 +179,7 @@ __RAIN_WINDOW__
         hourCycle:'h23',timeZoneName:'shortOffset'}).format(at)+' · '+draft.zone
       // Bind even the hidden selector so silent form restoration cannot
       // carry an earlier approval through a change of check time.
-      return {key:JSON.stringify([draft,edits,later.checked,lead.value]),slot:first.utc,at,when,minutes,
+      return {draft,key:JSON.stringify([draft,edits,later.checked,lead.value]),slot:first.utc,at,when,minutes,
         label:first.date+' at '+first.at+' · '+draft.zone}
     }catch{}
   }
@@ -76,7 +194,9 @@ __RAIN_WINDOW__
   }
   function valid(item,view=preview(),slack=0){
     if(!item||!view||view.key!==item.key||view.slot!==item.slot||view.at!==item.at||item.source!==source())return false
-    if(item.bound&&(!item.bound()||!controlsHere()))return false
+    if(item.proof){
+      if(!saved?.valid(item.proof,view,slack))return false
+    }else if(item.bound&&(!item.bound()||!controlsHere()))return false
     const now=Date.now(),elapsed=performance.now()
     if(!Rain.clockOK(item.began,item.tick,now,elapsed,item.last))return false
     const latest=Math.max(observedTime(now,elapsed,item.began,item.tick),item.began+Math.ceil(elapsed-item.tick))
@@ -101,6 +221,7 @@ __RAIN_WINDOW__
   function release(message=cancelled){
     const job=active
     active=undefined
+    saved?.retire()
     clearArea()
     if(!job)return
     clearTimeout(job.timeout)
@@ -139,23 +260,30 @@ __RAIN_WINDOW__
     lead.disabled=!!active||!later.checked
     const view=preview(),coords=area()
     if(active&&!valid(active,view))return stop()
+    const notice=rainNotice()
+    const reviewing=saved?.paint(view,notice)
+    const match=saved?.match()
+    if(reviewing&&!match)forget()
     shown=displayKey(view)
     if(!available(view)||!valid(approval,view)||!consent.checked||approval.raw!==JSON.stringify([lat.value,lon.value]))forget()
-    lat.disabled=lon.disabled=later.disabled=!!active
+    lat.disabled=lon.disabled=!!active
+    later.disabled=!!active||!!reviewing
     cancel.hidden=!active
-    consent.disabled=!!active||!coords||!available(view)
-    check.textContent=later.checked?'Schedule one check':'Check now'
+    consent.disabled=!!active||!coords||!available(view)||!!(reviewing&&!match)
+    check.hidden=!!(reviewing&&!match)
+    check.textContent=match?'Check weather for this match':later.checked?'Schedule one check':'Check now'
     check.disabled=consent.disabled||!approval
     const offer=active?!!active.bound:!!(approval?approval.canCheck?.():linked?.capture())
-    guard.hidden=hint.hidden=!offer||later.checked&&!!linked?.manual
+    guard.hidden=hint.hidden=!!reviewing||!offer||later.checked&&!!linked?.manual
     if(hint.textContent!==explanation)hint.textContent=explanation
     if(guard.textContent!==caption())guard.textContent=caption()
     if(!guard.hidden)check.textContent+=' · Draft only'
     guard.disabled=check.disabled||guard.hidden
-    const message=active?active.source.message:
+    const message=active?active.source.message:notice?notice:
       leadMinutes()===null?'Choose how many minutes before the start to check.':
       !view?'Choose Ready and idle and review a valid start within the forecast window.':
       source()?.online&&source().data?'Forecast ready. See Next three times below.':
+      reviewing&&!match?'Weather sharing is off. Finish or cancel the saved plan review.':
       !available(view)?windowMessage(view.minutes):
       !coords?'Use decimal degrees with a dot. Negative values mean south or west.':
       'Area to share · '+coords.map(n=>n.toFixed(1)).join(', ')+
@@ -206,12 +334,12 @@ __RAIN_WINDOW__
   }
   consent.onchange=event=>{
     const view=preview()
-    if(!event.isTrusted||!consent.checked||!available(view)||!area()||active||shown!==displayKey(view)){
+    if(!event.isTrusted||consent.disabled||!consent.checked||!available(view)||!area()||active||shown!==displayKey(view)){
       forget()
       return refresh()
     }
     const raw=JSON.stringify([lat.value,lon.value])
-    approval={...view,source:source(),canCheck:controlsHere()?linked?.capture():undefined,raw,began:Date.now(),tick:performance.now(),limit:60000}
+    approval={...view,proof:saved?.match(),source:source(),canCheck:controlsHere()?linked?.capture():undefined,raw,began:Date.now(),tick:performance.now(),limit:60000}
     clearTimeout(expire)
     expire=setTimeout(()=>{forget();refresh()},approval.limit)
     refresh()
@@ -222,19 +350,21 @@ __RAIN_WINDOW__
     const coords=area(),item=approval
     if(!event.isTrusted||active||!coords||!consent.checked||
         item?.raw!==JSON.stringify([lat.value,lon.value])||!valid(item))return stop()
-    const bound=guarded?item.canCheck:null
+    const proof=item.proof
+    if(saved?.busy()&&(!proof||proof!==saved.match()||guarded||check.hidden||check.disabled))return stop()
+    const bound=proof?proof.here:guarded?item.canCheck:null
     if(guarded&&(guard.disabled||!controlsHere()||!bound?.()))return stop()
     const began=Date.now(),tick=performance.now()
     if(!available(item,began))return stop()
     clearArea()
-    const message=item.when?'Scheduled for '+item.when+' · Next draft start '+item.label+'. Keep the editor open.':guarded?checking:'Checking Open-Meteo…'
+    const message=item.when?'Scheduled for '+item.when+' · Next draft start '+item.label+'. Keep the editor open.':proof?'Rechecking the saved plan…':guarded?checking:'Checking Open-Meteo…'
     const receipt={online:true,message,reason:'loading',loading:true,began,tick}
     select(receipt)
     if(source()!==receipt)return refresh()
     // A trusted click spends the short-lived approval. A delay belongs to
     // this one start only and cannot be moved to tomorrow on tab resume.
     const limit=item.when?item.at-began+60000:Math.min(guarded?60000:9000,item.limit-Math.max(began-item.began,tick-item.tick))
-    const job=active={bound,source:receipt,key:item.key,slot:item.slot,began,tick,limit,at:item.at}
+    const job=active={bound,proof,source:receipt,key:item.key,slot:item.slot,began,tick,limit,at:item.at}
     redraw()
     launch(job,coords)
   }
@@ -265,7 +395,9 @@ __RAIN_WINDOW__
       // cancellation or a later change. No provider frame exists yet.
       const current=()=>active===job&&!lat.value&&!lon.value&&valid(job,preview(),1000)
       let matched=false
-      try{if(current())matched=await linked.match(current)}catch{}
+      try{
+        if(current())matched=job.proof?await saved.recheck(job.proof,current):await linked.match(current)
+      }catch{}
       if(active!==job)return
       if(matched!==true||!current()){
         release(withheld)
@@ -313,7 +445,7 @@ __RAIN_WINDOW__
     }).observe(panel,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
   }
   document.addEventListener?.('visibilitychange',()=>{
-    if(document.hidden&&(active?.bound||approval?.canCheck))stop()
+    if(document.hidden&&(saved?.busy()||active?.bound||approval?.canCheck))stop()
   })
   refresh()
   function tick(){

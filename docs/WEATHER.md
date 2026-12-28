@@ -10,6 +10,47 @@
 
 For a separate example, open `demo/Galcon-Rain-Check.html` from the extracted source. Leave the area empty. Under **Rain by start**, select an occurrence and expand **Show all 12 hours**. The initial weather is fictional.
 
+## Local rain history
+
+This optional setup links an empty local record to one saved timer. The record can help the editor recognize the same profile on a later visit. It contains no rainfall measurements. Creating it leaves watering alone and sends no Bluetooth or forecast request. You can use rain advice without it.
+
+1. Open the installed Linux Homebridge UI X editor with a linked, enabled timer and a saved draft with **Rain advice** enabled. Use a Weekly plan with one start or a Cyclic plan in days. Close other editors. [Resolve any unfinished timer save](CONFIG.md#verify-an-interrupted-save) before continuing.
+2. Open **Rain history on Homebridge** and choose **Check saved history**. Check the timer ending, program type, time zone and access mode. If the record is already linked, stop here.
+3. If you have used this feature before, moved the server or restored a backup, recover the complete original profile before continuing. An absent record alone cannot prove first use.
+4. Only on a genuine first visit, read both choices. Select **Cancel setup** to leave without creating anything, or check both boxes and choose **Create local history**. Creation takes effect immediately. The Homebridge Save button is separate.
+5. Reopen the editor and check again. If a visit ended unexpectedly, inspect the result before taking any other action. A timeout can leave a record on disk. Preserve the profile if the check fails.
+
+These screenshots show two sample profiles in the earlier UI trial. Both use the same fictional timer address.
+
+| Weekly example before creation | Cyclic example after reopening |
+| --- | --- |
+| ![Both first-use choices for a sample Weekly timer](images/history-setup.png) | ![A linked record for a sample Cyclic timer](images/history-linked.png) |
+
+Keep the entire Homebridge profile and its backups private. Replacing the profile, changing the configuration path or moving to another account can break the link. Never delete a record to clear a warning. A linked record cannot establish who applied a pause on the physical timer.
+
+## Review the saved plan before sharing weather
+
+Use **Plugin Config → Programs & rain → Rain advice → Check weather here**. Start with [linked rain history](#local-rain-history). Keep the saved draft open, choose **Ready and idle** and leave **Check before the next start** clear. If you edit the draft, restore or reopen the saved version first.
+
+1. Select **Review saved plan**. This reads the local profile. Confirm the timer ending, plan, next start, time zone, duration and thresholds. No Bluetooth or weather request has been sent.
+2. Close Galcon BT. If the timer is idle and the review looks right, choose **Check timer once** within two minutes. The reader checks status around two program readings. This can briefly delay Stop. If a pause is possible, check **Rain off** and **Next irrigation** in Galcon BT. Disconnect and use **Read stored program** before relying on advice.
+3. After a match, stop here if you only wanted to compare. **Cancel review** drops the match. To see weather, enter a nearby area and review the rounded numbers. Choose **Share this rounded area once with Open-Meteo** and **Check weather for this match** within 40 seconds. Keep the panel visible.
+4. Homebridge rechecks the local records once before the browser asks for weather. That last check uses the recent match without a second Bluetooth session. Look at **Next three times** for the result. A match describes stored fields. It cannot establish which program will run, ownership of a pause, clock accuracy or actual water flow.
+
+If **Could not confirm idle** appears, the review has ended. Check **Rain off** and **Status → Next irrigation** in Galcon BT. Leave any intended pause in place. Disconnect the app and, when the timer is idle, choose [Read stored program](CONFIG.md#read-the-stored-program). Reopening the weather panel or seeing a zero rain indicator alone leaves the warning in place. Once the check clears it, start a new review and choose whether to share your area again.
+
+The match expires. Close the panel to abandon the review. A cancelled request cannot retract an area already sent. A failed check never selects a draft forecast for you. Normal draft checks remain separate. No history entry, pause, schedule change or watering command results from this review.
+
+**What the review looks like in Plugin Config**
+
+| Before Bluetooth | After the timer matches |
+| --- | --- |
+| ![Cyclic sample showing a separate timer check](images/saved-weather-review.png) | ![Weekly sample with a rounded area and one-time weather confirmation](images/saved-weather-match.png) |
+
+These are two examples from the installed Homebridge editor with a simulated timer. The Weekly example uses fictional coordinates and shows an earlier version of the consent label. The current checkbox says **Share this rounded area once with Open-Meteo**. Each new request needs fresh consent. The browser test intercepted the weather request. In the Cyclic example below, the forecast will expire before the first two starts. The third lacks twelve full hours of data. All three starts still need review.
+
+![Cyclic weather results with two Recheck messages and incomplete coverage](images/saved-weather-result.png)
+
 ## How the rain rule works
 
 By default, an hour counts when precipitation probability is at least 60%. Garden adds rain and showers for qualifying hours. A total of 2 mm or more meets the sample threshold. Snow is excluded. You can change the thresholds.
@@ -40,6 +81,8 @@ The two-hour limit runs from receipt. A file can be fresh now and already too ol
 The installed Linux editor also offers a [read-only Rain off check](CONFIG.md#check-rain-off). It compares two current status readings. Starting it clears any previous timer match, even if it returns zero or fails. Drafts remain available. A number alone cannot tell you how many days a pause lasts, when it ends or whether water will run.
 
 **A pause may be active** means the editor received a nonzero indicator. Garden hides forecast recommendations and possible restart times on both tabs for this visit. You can still edit your draft. Closing the warning, changing tabs or seeing zero on a later status check cannot settle it. Confirm the pause and next irrigation in Galcon BT. Disconnect the app, wait for idle, then choose **Read stored program**. Keep the check visible and leave the draft unchanged until it finishes. Resolve any other differences with your draft.
+
+If **Read stored program** cannot confirm idle and suggests checking Rain off, **Show Rain off check** takes you to **Read rain status once**. If a later reading returns zero while the warning remains, **Show stored program check** takes you back to **Read stored program**. Each shortcut only opens the section. Leave any intended pause in place. [Review the two checks](CONFIG.md#check-rain-off) before requesting a new forecast.
 
 ## Check pause coverage
 
@@ -75,24 +118,22 @@ This is optional. [Review what the service receives](#what-leaves-your-device) b
 
 1. In the installed full editor, select **Ready and idle → Rain advice → Check weather here**. Check the time zone and the next start.
 2. Enter decimal latitude and longitude for a nearby area. Confirm the rounded **Area to share**. Leave the timing box clear to check now, or select **Check before the next start** and choose a lead time.
-3. If you agree, select **Share this rounded area once with Open-Meteo**. Choose one of the actions below within one minute.
-
-| What you want | Check now | Check later |
-| --- | --- | --- |
-| Use just the draft, without Bluetooth | **Check now** | **Schedule one check** |
-| Compare with a linked timer before sharing the area | **Check timer, then weather** | **Schedule with timer check** with Status only |
-
-The first row is marked **Draft only** when both options are available. The second requires a saved, enabled link and a supported [stored program](PROGRAM.md#what-the-reader-recognizes). If the second choice is missing, stop here if you want a timer comparison.
-
-![Example of the two forecast choices with manual access enabled](images/linked-weather.png)
-
-**For a timer check**, close Galcon BT and allow up to 55 seconds. Check only when the valve is idle. A Bluetooth read can briefly delay Stop. With manual watering enabled, the editor offers only an immediate timer check. The example above uses a fictional location and program.
-
-The reader checks the stored pattern against the draft at read time. A possible pause, mismatch or failed read stops the forecast request. Garden does not switch to a draft forecast automatically. To investigate a mismatch, [read the stored program](CONFIG.md#read-the-stored-program) and compare the fields. A match cannot confirm the next physical start or detect changes made after the read.
-
-**For a delayed check**, keep the panel visible and the computer awake. A scheduled timer check uses Bluetooth at the selected time. Closing the panel, changing the draft or missing the scheduled minute cancels the pending check. A read already in progress can finish, and cancelling cannot recall an area already shared. No check rolls forward to another start.
+3. If you agree, select **Share this rounded area once with Open-Meteo**. Within one minute, choose **Check now** or **Schedule one check** for the draft alone. These buttons also say **Draft only** when both options are available. To check the timer first, use the separate option below.
+4. For a delayed request, keep the panel open and the computer awake. Closing the panel, changing the draft or missing the scheduled minute cancels the pending check. Cancel cannot recall a sent request. A scheduled check never rolls forward to another start.
 
 Read the result without saving. With a supported idle timer you can also [compare the forecast with a stored pattern](CONFIG.md#compare-a-forecast-with-the-stored-program). That comparison makes no additional forecast request.
+
+#### Check the linked timer first
+
+For a saved, enabled timer, close Galcon BT and start with watering off. Check the garden time zone yourself. Choose **Check timer, then weather** instead of **Check now** if you want Garden to verify the draft before sharing the area.
+
+- In **Status only**, you can also choose **Schedule with timer check**. Keep this editor visible and the computer awake. The Bluetooth check starts at the chosen minute. Hiding the page cancels the pending request.
+- With manual control enabled, only the immediate comparison is available. Bluetooth can briefly delay controls. If watering needs to stop, use **Stop** immediately. Check actual flow and use the local shutoff if needed.
+- Allow up to 55 seconds for the timer check. Garden needs idle readings and matching program reads. It compares Weekly days, start position, time and duration. For supported Cyclic programs it compares the interval, projected first date, time and duration. The projection assumes your selected time zone.
+
+If the connection fails, a pause may be active, the plan differs or time runs out before dispatch, Garden skips the request. The reader can reopen a lost initial Bluetooth connection once before discovery. Garden never retries the forecast or falls back to a draft forecast. Check **Rain off** and **Next irrigation** in Galcon BT, disconnect and choose **Read stored program** if a new comparison is needed.
+
+Two matching readings can still be stale. A match cannot establish the timer’s clock, an exact pause end or whether water is flowing. The forecast remains advice. This check cannot start, stop, pause or reschedule watering.
 
 ### In your browser
 

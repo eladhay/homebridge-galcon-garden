@@ -1,8 +1,29 @@
 # Changelog
 
-## Source preview
+## 0.3.0-preview.23 · Source preview
 
-This is a review build for one GL7001A on a Linux Homebridge host. The npm package remains private and `UNLICENSED`.
+The npm package remains private and `UNLICENSED`. This preview adds an experimental editor to the earlier program reader.
+
+### Changes for existing installations
+
+- [Upgrade on the same bridge](docs/INSTALL.md#upgrade-from-the-reader). Preserve the complete profile and resolve any pending save before changing versions. A previous permission can take effect again when the editor returns.
+- [Schedule edits](docs/CONFIG.md#allow-schedule-edits) require a saved **Status only** link, separate access and a fresh review. This mode removes both Start and Stop in Home. Check idle and actual shutoff before switching modes.
+- [Manual Start](docs/CONFIG.md#enable-manual-watering) requires agreement on the maximum duration between the valve, adapter and active Bluetooth worker. A mismatch withholds Start. Status and early Stop keep their own checks.
+
+### Weekly and Cyclic
+
+- [Remember a supported plan](docs/CONFIG.md#remember-a-timer-program), copy it to a draft and check individual changes to duration, weekdays, a supported start or the repeat interval. The planner supports more patterns than the editor can send.
+- [Switch a daily one-minute plan](docs/PROGRAM.md#switch-from-a-one-minute-weekly-plan) to a three-day cycle. Verify the first run in Galcon BT. Switching back leaves Weekly at one minute. A separate change may be needed to restore the original duration.
+- **Save to timer** can change future watering. A draft or a settings save leaves the timer unchanged. If a save loses its reply, use [Verify without saving](docs/CONFIG.md#verify-an-interrupted-save). Never repeat an uncertain save.
+
+### Weather and availability
+
+- [Check Rain off](docs/CONFIG.md#check-rain-off) and [compare the saved plan](docs/WEATHER.md#review-the-saved-plan-before-sharing-weather) before sharing an approximate location. A zero indicator alone cannot clear a previous program warning. Rain advice never suspends watering.
+- A timer report cannot establish physical flow. Apple Home can still show [No Response](docs/RELEASE.md#apple-home-availability) after a successful Bluetooth reading. See the [evidence and limitations](docs/RELEASE.md#what-has-been-checked).
+
+## 0.3.0-preview.5 · Earlier reader
+
+This earlier build offered read-only program estimates and draft storage on a Linux Homebridge host. It could not save a program to the timer.
 
 ### Included
 

@@ -116,7 +116,7 @@ test('only a policy candidate spends a window and returns the exact immutable re
   input.approval.targets.length=0
   assert.deepEqual(result,{decision:'reserved',from:dawn,until:dawn+6*hour,targets:[dawn+hour],count:1})
   assert.ok(Object.isFrozen(result) && Object.isFrozen(result.targets))
-  assert.deepEqual(Object.keys(history).sort(),['binding','reserve'])
+  assert.deepEqual(Object.keys(history).sort(),['binding','conflict','reserve'])
   const record=fs.readFileSync(head,'utf8')
   assert.match(record,/^\[1,\d+,\d+,\[\d+\]\]\n[a-f0-9]{64}\n$/)
   assert.ok(!record.includes(key) && !fs.readdirSync(root)[0].includes(key))

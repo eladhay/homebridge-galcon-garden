@@ -778,6 +778,64 @@ class Device(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'^stop-unconfirmed$'):timer.sample()
             self.assertIsNone(timer.last)
             self.assertEqual(p.writes(),[REQ,OPEN,REQ,CLOSE,REQ])
+    def test_worker_countdown_observation_is_never_a_control_sample(self):
+        # The control decoder and all non-worker consumers remain strict.
+        for extra in range(256):
+            for previous,action in ((IDLE,{'action':'start','seconds':60}),(MANUAL,{'action':'stop'})):
+                self.p.status=previous
+                self.t.sample()
+                self.p.status=bytes([89,0,0,3,27,extra,0])
+                with self.assertRaisesRegex(ValueError,'unknown-state'):decode(self.p.status)
+                self.assertEqual(self.t.sample(observe=True),dict(mode='countdown',seconds=207))
+                self.assertIsNotNone(self.t.received_at)
+                self.assertIsNone(self.t.last)
+                self.assertIsNone(self.t.start_field)
+                with self.assertRaisesRegex(ValueError,'no-sample'):self.t.act(action)
+        self.assertEqual(self.p.writes(),[REQ]*(2*2*256))
+
+    def test_observed_countdown_limits_and_invalid_replies(self):
+        from transport import observe_status
+        for h,m,s,n in ((0,0,1,1),(2,59,59,10799),(3,0,0,10800)):
+            self.assertEqual(observe_status(bytes([89,0,h,m,s,42,0])),dict(mode='countdown',seconds=n))
+        for fields in ([],[89,0,0,1,0,42],[89,0,0,1,0,42,0,0],[89,0,0,1,0,42,1],
+                       [89,0,0,0,0,42,0],[89,0,0,0,60,42,0],[89,0,0,60,0,42,0],
+                       [89,0,3,0,1,42,0],[89,2,0,0,10,42,0],[88,0,0,0,1,42,0]):
+            with self.subTest(size=len(fields)),self.assertRaises(ValueError):
+                observe_status(bytes(fields))
+
+    def test_possible_pause_is_a_specific_worker_refusal_only(self):
+        from transport import failure
+        for value in range(1,256):
+            self.p.status=IDLE
+            self.t.sample()
+            self.p.status=IDLE[:-1]+bytes([value])
+            with self.assertRaises(ValueError) as rejected:self.t.sample(observe=True)
+            self.assertEqual(failure(rejected.exception),'check-rain')
+            self.assertIsNone(self.t.last)
+            self.assertIsNone(self.t.received_at)
+            with self.assertRaisesRegex(ValueError,'no-sample'):
+                self.t.act({'action':'start','seconds':60})
+        self.assertEqual(self.p.writes(),[REQ]*510)
+        for mixed in (MANUAL[:-1]+b'X',bytes((88,0,0,0,1,56,8)),IDLE+b'X'):
+            self.p.status=mixed
+            with self.assertRaises(ValueError) as bad:self.t.sample(observe=True)
+            self.assertEqual(failure(bad.exception),'status-format')
+
+    def test_read_only_count_never_completes_a_dispatched_command(self):
+        for previous,action in ((IDLE,{'action':'start','seconds':60}),(MANUAL,{'action':'stop'})):
+            p=Link()
+            t=Timer(p,True)
+            p.status=previous
+            t.sample()
+            t.act(action)
+            expected=t.verifying
+            self.assertIsNotNone(expected)
+            p.status=bytes((89,0,0,0,27,10,0))
+            self.assertEqual(t.sample(observe=True),dict(mode='countdown',seconds=27))
+            self.assertIsNone(t.last)
+            self.assertEqual(t.verifying,expected)
+            with self.assertRaisesRegex(ValueError,'no-sample'):t.act(action)
+
     def test_unclassified_countdown_retires_the_previous_control_sample(self):
         # Synthetic only. The observation logs omit the sixth byte. No
         # value there may turn this pattern into an idle or manual grant.

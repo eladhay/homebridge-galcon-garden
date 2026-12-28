@@ -3034,3 +3034,107 @@ test('a clean exit near expiry does not schedule another final check',async()=>{
     })
   }
 })
+
+// Exercise the production adapter, operation lock and valve with synthetic
+// worker messages. The clock includes time to refresh each status.
+async function countdownCases(rows,run) {
+  let now=5000,index=0
+  const t=mock({time:{now:()=>now}})
+  const {io,v,calls}=t
+  try {
+    await io.warm()
+    const send=io.child.reply
+    io.child.reply=original=>{
+      if(!original.mode)return send(original)
+      const {ms=1350,age=0,before,...reply}=rows[index++] ?? {error:'unknown-state'}
+      now+=ms+age
+      before?.(t)
+      send({sampleMs:ms,...reply})
+    }
+    await run({...t,clock:()=>now,advance:ms=>{now+=ms}})
+  } finally {v.close()}
+}
+const counting=(seconds,extra)=>({mode:'countdown',seconds,...extra})
+test('two same-worker observations show the falling count without giving taps a preflight',async()=>{
+  await countdownCases([counting(45),counting(44),{mode:'idle',seconds:0},{mode:'idle',seconds:0}],
+    async({io,v,advance,calls})=>{
+      const [a,b]=await Promise.all([v.read(),v.read()])
+      assert.deepEqual(a,{active:true,mode:'countdown',seconds:44})
+      assert.deepEqual(a,b)
+      assert.deepEqual(await v.read(),a)
+      for(const value of [1,0]) await assert.rejects(v.setActive(value),/busy/)
+      for(const op of [{action:'start',seconds:60},{action:'stop'}])
+        await assert.rejects(io.request(op,io.lastSample.signal,v.maximumDuration),/Unavailable/)
+      assert.equal(calls.length,2)
+      advance(35000)
+      assert.equal(v.snapshot(),null)
+      await assert.rejects(v.read(),/unknown/)
+      await assert.rejects(v.setActive(1),/busy/)
+      advance(10000)
+      assert.equal(v.snapshot(),null)
+      await assert.rejects(v.setActive(0),/busy/)
+      assert.equal((await v.read()).mode,'idle')
+      assert.equal(v.programVeto,undefined)
+      assert.deepEqual(calls,Array(4).fill({action:'sample'}))
+    })
+})
+test('a tap during confirmation is refused independently and cannot change the display operation',async()=>{
+  let taps
+  await countdownCases([counting(73),counting(71,{before:({v})=>{
+    assert.equal(v.snapshot(),null)
+    assert.ok(v.programVeto)
+    taps=Promise.all([1,0,1].map(n=>assert.rejects(v.setActive(n),/busy/)))
+  }})],async({v,calls})=>{
+    assert.equal((await v.read()).seconds,71)
+    await taps
+    assert.deepEqual(calls,[{action:'sample'},{action:'sample'}])
+  })
+})
+test('stale, frozen, increasing, wrong-mode and inconsistent pairs never authorize control or display',async()=>{
+  for (const second of [counting(10),counting(11),counting(5),counting(9,{ms:4800}),
+      counting(9,{age:1600}),counting(8,{ms:1100}),{mode:'idle',seconds:0},
+      {mode:'manual',seconds:9},{error:'link-transient'},{error:'check-rain'}]) {
+    await countdownCases([counting(10),second],async({v,calls})=>{
+      await assert.rejects(v.read())
+      assert.ok(v.programVeto)
+      assert.equal(v.snapshot(),null)
+      for (const n of [0,1]) await assert.rejects(v.setActive(n),/busy/)
+      assert.deepEqual(calls,[{action:'sample'},{action:'sample'}])
+    })
+  }
+})
+test('a read-only countdown refuses joined and independent taps even at the end of a run',async()=>{
+  for(const join of [false,true]) for(const n of [0,1]) {
+    await countdownCases([counting(1)],async({v,calls})=>{
+      const read=join?v.read():undefined
+      const results=await Promise.allSettled([v.setActive(n),...(join?[read]:[])])
+      assert.ok(results.every(x=>x.status==='rejected'))
+      assert.equal(v.snapshot(),null)
+      assert.ok(v.programVeto)
+      assert.deepEqual(calls.map(q=>q.action),['sample'])
+    })
+  }
+})
+test('an unclassified countdown after a command keeps its result unknown',async()=>{
+  for(const n of [0,1]) {
+    await countdownCases([n?{mode:'idle',seconds:0}:{mode:'manual',seconds:48},counting(39)],
+    async({v,calls,io,advance})=>{
+      const dispatchedWorker=io.child
+      await assert.rejects(v.setActive(n),/unknown/)
+      assert.equal(v.snapshot(),null)
+      assert.ok(v.programVeto)
+      assert.equal(io.child,undefined)
+      assert.equal(io.ready,false)
+      await assert.rejects(v.setActive(0),/busy/)
+      await assert.rejects(v.setActive(1),/busy/)
+      assert.deepEqual(calls.map(x=>x.action),['sample',n?'start':'stop','sample'])
+      advance(45000)
+      await io.warm()
+      assert.notEqual(io.child,dispatchedWorker)
+      const send=io.child.reply
+      io.child.reply=row=>send(row.mode?{mode:'idle',seconds:0}:row)
+      assert.equal((await v.read()).mode,'idle')
+      assert.equal(v.programVeto,undefined)
+    })
+  }
+})

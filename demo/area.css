@@ -23,3 +23,10 @@
 #areaLinked:disabled{background:white;border-color:#bdd5cb;color:#496258;cursor:default}
 #areaCancel{color:var(--g);background:white;border:1px solid #bdd5cb;margin-left:6px}
 #areaPanel [hidden]{display:none}
+#savedWeather{background:#edf6f1;border-radius:10px;padding:12px;margin:2px 0 14px}
+#savedWeather strong{color:var(--g)}
+#savedWeather .sub{margin-top:4px}
+#savedWeatherInfo:not(:empty){white-space:pre-line;margin:8px 0 0;font-variant-numeric:tabular-nums}
+#savedWeather button{background:white;color:var(--g);border:1px solid #9cbaaf;margin:10px 6px 0 0}
+#savedWeather #savedWeatherRead{background:var(--g);color:white}
+#savedWeather button:disabled{color:#496258;background:#e2ebe8}

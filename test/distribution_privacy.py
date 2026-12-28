@@ -28,7 +28,14 @@ JSON_FILES = {
 }
 TEXT = {'.md', '.py', '.cjs', '.mjs', '.js', '.css', '.html', '.svg', '.m', '.yml',
         '.yaml', '.sh', '.txt', '.json'}
+RAIN_JOURNAL = r'rain-[0-9a-f]{64}'
 RULES = {
+    # Recognize detached or pasted receipt records even after a file is renamed.
+    'schedule receipt': r'"attempt"\s*:\s*"[0-9a-f]{48}"|"binding"\s*:\s*"[0-9a-f]{64}"',
+    # A copied journal can expose a private directory name or a list of
+    # planned starts. The binary owner marker is covered by the NUL check.
+    'rain journal': r'\b' + RAIN_JOURNAL + r'\b'
+                    r'|\[[12],[0-9]+,[0-9]+,\[(?:[0-9]+(?:,[0-9]+)*)?\]\]\r?\n[0-9a-f]{64}\b',
     'personal home path': r'(?<![\w./-])(?:file:/+|/|[a-z]:/+)(?:users|home|root)/[^\s/<>{}$]+',
     'installation file': r'(?<![\w./-])/(?:var/(?:lib|log|backups)|etc|srv|private|opt)/[\w.-]+'
                          r'|(?:\.homebridge|persist|backups|storage)/[\w.-]+'
@@ -71,17 +78,34 @@ SAMPLE_NAMES = set('XXXXXXX AAAAAAA 0000000 ABC1234 BBBBBBB 1234567 ABC1DEF ABC1
 # Pin the bytes seen in visual review. The PNG container alone cannot tell us
 # whether a screenshot shows a real installation. Never refresh these in CI.
 REVIEWED_IMAGES = {
+    'docs/images/schedule-allow.png': '699c027b5b9177371dab54d7461afecbe059ea90f027e7e8b424f73dd8c95cee',
+    'docs/images/schedule-keep.png': 'af815a283c83f74e0cd3bdc29080ef91cadb07dbd3182efebd42a96ddea78bbe',
+    'docs/images/schedule-off.png': '9be633fff3e086207ac5d2c2f5e8ddcef4c528f5c61772c9622c005f1adfa9b7',
+    'docs/images/first-plan-match.png': '2da895cccddbf9222f78efbc0dbcb8e4984036de1e1623d8f68fa1aaebdbc9dd',
+    'docs/images/first-plan-short.png': '734aae38755ee8e8306de77eb58c931668959bf22c6bb8ac5481da5d043b7151',
+    'docs/images/first-plan-first.png': '0168716e88468e32e5afa140eac97b220e6dbf504330e5f525bb26fbac871e3f',
+    'docs/images/history-setup.png': '70e1fc83fee8a30b0a3fa892a66954abc75c31631fe841a421a985d0052a6708',
+    'docs/images/saved-weather-review.png': '5de4c3ac7669f580126eca614efe60ed4010840d7360e654e11aef1461fa3a1b',
+    'docs/images/saved-weather-match.png': '168af26264d2e5c8759892d4f601cb6f9b9a8f25bc16b5d6ccd11df97b6f3e46',
+    'docs/images/saved-weather-result.png': '414ecc0851812b8ad4d9603959f3f3868644da05cf9220dfdf9b4dd6387f15cf',
+    'docs/images/history-linked.png': '3acb132a45973c1217bbf54d2becbedb906e1ffe0fd64f8a5e33a4bb026a13f1',
     'demo/scene.svg': '755b93750aa540ee616f2d5660e902053151a6ed0db3db246bec0ca49367a651',
     'docs/images/cyclic-draft.png': '6baddd2fbcf315346c04e4072ce79c000ed279336ec87a1d51458ed863f626d1',
+    'docs/images/child-switch.png': 'bdef36c8dde4353e4364ed36ae42781c24b8ef05a3d0729546f1529d19861104',
+    'docs/images/rain-status.png': '69689e96a0baf8211f873272afc4e586364bd0e2b800fb07663db9e319f6a675',
+    'docs/images/cyclic-tomorrow.png': '654b082928ef102bad8a20ebec94b7f4fd098e758468aac6a77e35cfac2d5af5',
+    'docs/images/cyclic-delay-today.png': 'b02bf91e99c130b92b56d9c8731a14fdf43a3447673743d0cb4c8634e2a36df9',
+    'docs/images/cyclic-delay-tomorrow.png': '571666eea837d6803bb7d4009ba822bf46e06df156d4e45680833f4a654eb855',
+    'docs/images/cyclic-return.png': 'dd0b5baaa198bdecdfdb73a080211080d7cadb0babcdcbb6fe7a0d493a0f6663',
+    'docs/images/cycle-pending.png': 'dd5aaf92586c5fad7f0a60329befbc41bdffe214da4cb0303272ddfaacf37fa6',
+    'docs/images/weekly-restored.png': 'e6750adca0c80cd7e3a42c911fac2ab16a070e6adc7dc1d301387e8c0e68208d',
     'docs/images/link-timer.png': '5acde59f4f3f7521c77e4f71dba917a683c1004f8461ef20057d6c9dd88a80f8',
-    'docs/images/linked-weather.png': '3af987ec029b5b2cf607dbbdc63d7d3d5647567e7130b3a509845a96832c0822',
     'docs/images/manual-control.png': '9dd7cbd49b0c8fbd50dc3c9e1ca25ee7ed18ffdf737390d34f4a4172ed00c268',
     'docs/images/pause-coverage.png': 'f083f4e968dcd8b1fb70502b6f0d6cb646a465016440faa1b7528989142012d5',
     'docs/images/pause-until.png': 'e7c3ba6fd42cae642068b047e8181ac5b361562e47729a95838c0a009dfd1f54',
-    'docs/images/program-rain.png': 'e4f3ab8472527ce4bbb23a71833cc9f2dc1830ee9f6e1b80b3decf87646116e4',
+    'docs/images/program-rain.png': 'ce3527912bd9e21e9fd1b76c00df082cd1ee1387509e03451d19db9eb1a69af1',
     'docs/images/rain-hours.png': 'e629c9ced0fb4be7063446dec4ebbf2ca75d696695dc6aff67129e4b2392d253',
     'docs/images/stored-program.png': 'dcc0d2cd3f91c10c6548f89db24ebc40473bef587755f32df54f639d9dfabf9f',
-    'docs/images/rain-status.png': '69689e96a0baf8211f873272afc4e586364bd0e2b800fb07663db9e319f6a675',
     'docs/images/time-left.png': 'bb028b6310dab86a1cf36137b0c6b67bcbbd846ceb675a7ffcc84181d34090a8',
     'docs/images/weekly-compare.png': 'e5d7ad2f87206f9411e6395717af16ebdbead626c18b8bb7de7b545a3164f731',
     'docs/images/weekly-draft.png': '35d25c78113e45dc026ae9d023bfde97ce12170bb82e80f77bd62cf14bf05d93',
@@ -205,6 +229,11 @@ def check_path(name):
             or (path.suffix not in TEXT | {'.png'} and path.name not in
                 ('.gitignore', '.gitattributes', 'LICENSE'))
             or (path.suffix == '.json' and name not in JSON_FILES)
+            # Only reviewed offline studies belong in this source namespace.
+            # Shipping none of these in npm does not protect a source checkout.
+            or (name.casefold().startswith('diagnostics/rain-') and name not in {
+                'diagnostics/rain-window.cjs', 'diagnostics/rain-history.cjs',
+                'diagnostics/rain-review.cjs'})
             or path.name.startswith(('linux-program', 'pack-program', 'packed-program'))
             or text_issue(name.encode())):
         raise Finding('unreviewed source path', name)
@@ -239,7 +268,62 @@ def read_file(root, path, limit=LIMIT):
         return data
 
 
+# Exact modules staged for the installed scheduling editor. An npm flag
+# cannot add another operator, CLI, helper or bytecode file to this list.
+# Review these hashes whenever the implementation changes.
+# The shared reader also checks saved schedule permission before each write.
+# It is shipped with both profiles, separately from the editor-only modules.
+SHARED_READER = 'homebridge-ui/weekly.js'
+SHARED_READER_SHA256 = '5b59e4a1d59137a2867eab02bcd7531042ed4bac4209a06e974a0ae879fa4e8e'
+SCHEDULER_MODULES = {
+    'homebridge-ui/program-child.js': '4552dc35f23b26b390d459c4b7954bd1e4313d41485aeb2aee2b0b7e5dee667d',
+    'homebridge-ui/program.js': 'a735eb286a0b584e48fca8f27f4b18b63052854899fdb22e876c4a673f08046d',
+    'schedule/program_change.py': '07996c819a813d1834b472529191e4b3967f5391c0730ac74a2d8e8f4a4d24af',
+    'schedule/program_dashboard.py': 'fc297a5b6b547b159e5ab1a4262bdaecb98ab7413d401bfab38f51da54d6bb82',
+    'schedule/program_editor.py': 'f3a67e4db551d39677e01cf5c99df2a0f0824724de3d49795805bea034e4ae7d',
+    'schedule/program_enrollment.py': 'f1628d4a6802d98df91eaae6ec96a587f3f0ba5b374054a9c15e4f1371418a6b',
+    'schedule/program_host.py': '37fdcad5834933a96d680584e5f1636e78efa1c53ff18ebdd474522c3cbe65e1',
+    'schedule/program_socket.py': '4c553e3499022fcefe16e26cb0cd6c92e1a884a2abff94614fbdfac9c93b90d6',
+    'schedule/weekly_change.py': 'e9472631a6bb223aa0e3270e93710e7df97ac400b68e3a565079e6acf094f278',
+    'schedule/weekly_editor.py': 'ab5d6d56c6cdbbf3cea97394be88b2587dad9f6c25176f8850f1eda274fb6f87',
+    'schedule/weekly_journal.py': '6489b1ae4c4ffcbeb501640d86326ea91c066f9f28067aefbcdf33d90a88d851',
+}
+
+
+# Only the local setup modules are installed. A source-only forecast review
+# or reservation journal writer cannot enter via a manifest change.
+RAIN_SETUP = {
+    'homebridge-ui/rain/compare.cjs': '08b5de748e56ef2517fcc205b28168a9ab261ae9489a70abce667658a9aa1349',
+    'homebridge-ui/rain/advice.cjs': '25dcd9d78aff9257278f2e931bd1421877d327de0135df32f803ebc6efe2dcd3',
+    'homebridge-ui/rain/catalog.cjs': 'ed547a970e2d459d72a7271f33e8487dd8b7a8c466b44b0525f3cbdc4bf80685',
+    'homebridge-ui/rain/config.cjs': 'c9251bbad71e434d0183ffb108c814eefb91ed73f5e971079bd388a9bdfc3e4b',
+    'homebridge-ui/rain/draft.js': '74d794a3f6062672a2a437d02dd8ec011fce14943af4fdd0a3b321efafcbef06',
+    'homebridge-ui/rain/planner.js': '5d6e1fd56c331336bedf065e56c6dac02347c9bc39b7d17f78098ee20cb70d65',
+    'homebridge-ui/rain/profile.cjs': '78d3ae98d3fe1fd32a001f40e6b9ef6411bcf9e25e976960ab1b02434116e68a',
+    'homebridge-ui/rain/rain.js': '1b2c79f8e7d2674d1eda7f1e4f5fd58c68ebe0c57ffa6af1be3f51ae4e38a07d',
+    'homebridge-ui/rain/record.cjs': 'c9b045248e17242b9f3be619e2c3d7538cb2f02c5722825f57ce02b440040624',
+    'homebridge-ui/rain/session.cjs': '0e756eca93f5f38f59977a9504e85967120ecafae25782dbc7543a93625646c1',
+    'homebridge-ui/rain/snapshot.cjs': '67a5dca1e4ee1ff347b0eacdd98ed8b11b20fa042502861a085c3c8c71dbc822',
+}
+
+
+def rain_path(name):
+    return name.casefold().startswith('homebridge-ui/rain/')
+
+
+def schedule_path(name):
+    path = name.casefold()
+    return path.startswith(('schedule/', 'homebridge-ui/program'))
+
+
 def inspect(name, data):
+    if name.casefold() == SHARED_READER and (
+            name != SHARED_READER or sha256(data).hexdigest() != SHARED_READER_SHA256):
+        raise Finding('unreviewed shared reader', name)
+    if rain_path(name) and sha256(data).hexdigest() != RAIN_SETUP.get(name):
+        raise Finding('unknown rain setup code', name)
+    if schedule_path(name) and sha256(data).hexdigest() != SCHEDULER_MODULES.get(name):
+        raise Finding('unknown scheduler code', name)
     issue = png_issue(data) if name.endswith('.png') else text_issue(data, name)
     if issue:
         raise Finding(issue, name)
@@ -288,7 +372,8 @@ def source_names(root):
                 raise Finding('unsafe directory', key)
             if key in LOCAL_INSTALLS:
                 dirs.remove(name)
-            elif (name.startswith('.') and key != '.github') or name == 'node_modules':
+            elif ((name.startswith('.') and key != '.github') or name == 'node_modules'
+                  or re.fullmatch(RAIN_JOURNAL, name, re.I)):
                 raise Finding('unreviewed directory', key)
         for name in files:
             yield (folder / name).as_posix()
@@ -309,13 +394,26 @@ def standard_files(meta):
             or not re.fullmatch(r'\d+\.\d+\.\d+(?:-preview\.\d+)?', meta['version'])
             or not isinstance(meta['files'], list) or not meta['files']):
         raise Finding('unexpected package identity')
+    marker = 'galconScheduleEditor'
+    integrated = marker in meta
+    if ('galconProgramPilot' in meta or
+            integrated and (type(meta[marker]) is not int or meta[marker] != 1)):
+        raise Finding('unexpected scheduler identity')
     expected = {'package.json'}
     for name in meta['files']:
         p = check_path(name)
         if (name in expected or p.parts[0] in ('test', 'tools', 'demo', '.github')
-                or name in ('homebridge-ui/program-child.js', 'homebridge-ui/program.js')):
+                or name.casefold().startswith('diagnostics/rain-')
+                or (rain_path(name) and name not in RAIN_SETUP)
+                or (schedule_path(name) and name not in SCHEDULER_MODULES)):
             raise Finding('unexpected package entry', name)
         expected.add(name)
+    if integrated and SHARED_READER not in expected:
+        raise Finding('missing schedule permission check')
+    if expected.intersection(SCHEDULER_MODULES) != (set(SCHEDULER_MODULES) if integrated else set()):
+        raise Finding('unexpected scheduler modules')
+    if expected.intersection(RAIN_SETUP) != (set(RAIN_SETUP) if integrated else set()):
+        raise Finding('unexpected rain setup modules')
     return expected
 
 

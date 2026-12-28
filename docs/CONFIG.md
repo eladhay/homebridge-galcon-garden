@@ -2,9 +2,9 @@
 
 Use the full Homebridge UI X editor to link one GL7001A, check its status and plan watering. The Linux Homebridge server or compatible HOOBS box needs Bluetooth LE within direct range of the timer.
 
-Opening the editor does not operate the valve. **Saving manual permission lets Home control real water after restart.** Plan and weather controls cannot rewrite a timer program.
+Opening the editor does not operate the valve. **Saving manual permission lets Home control real water after restart.** With manual permission off and [schedule editing enabled](#allow-schedule-edits), the installed editor offers a separate, experimental **Save to timer** action on [supported Linux installations](INSTALL.md#requirements-for-schedule-changes). It can change future watering. Saving a draft and checking the weather leave the timer unchanged.
 
-[Link a timer](#link-a-timer-for-status) · [Read a program](#read-the-stored-program) · [Plan a draft](#plan-a-weekly-or-cyclic-draft) · [Manual watering](#enable-manual-watering)
+[Link a timer](#link-a-timer-for-status) · [Read a program](#read-the-stored-program) · [Plan a draft](#plan-a-weekly-or-cyclic-draft) · [Change a program](#change-the-timer-program) · [Check a save](#verify-an-interrupted-save) · [Manual watering](#enable-manual-watering)
 
 ## Practice offline
 
@@ -17,6 +17,8 @@ Open `demo/Galcon-Plugin-Config.html` from the extracted source. Choose **Try fi
 3. **Apply to Homebridge** stages an edit. Review it in the host, choose **Save**, follow any restart prompt and reopen the editor to confirm. If settings changed elsewhere, cancel and reopen before editing.
 
 On a new server, Homebridge may ask you to save a child bridge after you save a draft. If Plugin Config says **UI X reported no Homebridge version**, you can still save the draft. If a child bridge prompt follows, close the tab without saving again and [check the Homebridge service](INSTALL.md#if-saving-the-child-bridge-fails). If that second Save fails, [check the saved draft and child separately](INSTALL.md#if-saving-the-child-bridge-fails).
+
+If you pressed **Save to timer**, the program may already have changed. Leave the profile and pairing in place. [Verify the interrupted save](#verify-an-interrupted-save) before considering any further changes. Never send another Save to check whether the first one worked.
 
 If the page is [blank or missing](INSTALL.md#if-plugin-config-is-missing-or-blank), keep existing settings and pairing. A basic form or embedded view may omit file controls, live checks or external links. The source demo cannot connect to a real timer.
 
@@ -62,18 +64,22 @@ Garden’s display budget is 8,750 ms. If the check reaches that limit, keep man
 
 ## Check Rain off
 
+If [Check weather here](WEATHER.md#review-the-saved-plan-before-sharing-weather) asks you to check Rain off, it has stopped the saved review. Follow the checks below before starting a new one.
+
 The installed Linux Homebridge UI X editor can check a saved GL7001A with **Status only** or manual access. The basic HOOBS form and the sample page do not offer this check.
 
 1. Wait until irrigation is off, close Galcon BT and leave the timer free. A check briefly uses Bluetooth and may delay other controls. If water starts, use Stop immediately where available. With **Status only**, Home cannot stop the run. Use the local shutoff.
-2. Open **Check Rain off** and choose **Read rain status once**. Garden requests a status refresh and compares two readings. It sends no forecast request, program change or watering command.
+2. Open **Check Rain off** and choose **Read rain status once**. If a program check could not confirm idle, **Show Rain off check** opens this section without starting a new reading. Garden requests a status refresh and compares two readings. It sends no forecast request, program change or watering command.
 3. **No pause signal in this check** means the two readings matched the ordinary idle pattern. For any other value, check **Rain off**, the **Until** date if shown and **Status → Next irrigation** in the connected app. The indicator is a number from the status report. Its meaning in days is unknown. A zero alone cannot confirm that irrigation will resume.
 4. The result clears after at most one minute or when you close the section. A new check retires previous timer comparisons and their weather advice. Read the program again for new advice. If the editor asks you to reopen settings, close without saving and reopen before applying anything.
 
-A nonzero indicator puts rain advice on hold in both Weekly and Cyclic, even if you have only a draft. The warning stays in this editor after the result clears. If the next reading is zero, **Rain advice is still on hold** explains why. A zero by itself cannot lift it. Check Galcon BT, leave any intended pause in place and disconnect. When the timer is idle, open **Program on the timer** and choose **Read stored program**. Keep the section visible until the reading finishes. Review any differences before using the forecast.
+![Two simulated readings agree on indicator 7. Check Rain off in Galcon BT before changing anything. The value does not establish the length of a pause.](images/rain-status.png)
+
+**Bluetooth connection unavailable** means the server could not confirm a connection before sending a status request. Check the server’s proximity to the timer and disconnect Galcon BT if needed. **Rain status unavailable** leaves the result unknown. Neither message confirms a pause or lifts an existing warning.
+
+A nonzero indicator puts rain advice on hold in both Weekly and Cyclic, even if you have only a draft. The warning stays in this editor after the result clears. If the next reading is zero, **Rain advice is still on hold** explains why. A zero by itself cannot lift it. Check Galcon BT, leave any intended pause in place and disconnect. When the timer is idle, select **Show stored program check** or open **Program on the timer**. This takes you to **Read stored program**. Choose that button to start the new check. Keep the section visible until the reading finishes. Review any differences before using the forecast.
 
 The [weather guide](WEATHER.md#check-pause-coverage) explains how to assess other starts during a pause. Garden leaves setting and cancelling the pause to the connected app.
-
-![An example with two matching simulated readings. Indicator 7 prompts a check in Galcon BT.](images/rain-status.png)
 
 ## Read the stored program
 
@@ -88,7 +94,7 @@ Wait for updates to finish before reading. If an update interrupts a check, clos
 3. Garden sends one status refresh. If the timer reports idle, Garden reads the program twice. When those samples match, Garden reads status again without another refresh. Both status replies must indicate idle. If the final check fails, Garden discards the samples.
 4. Compare the [recognized fields](PROGRAM.md#what-the-reader-recognizes) with Galcon BT. The stored delay cannot establish the next actual watering date. Close the section to clear the snapshot.
 
-If you see **No status request was sent**, Garden could not confirm a Bluetooth connection to the timer in time. Check that Galcon BT has disconnected and that the Homebridge server is within Bluetooth range. A working dashboard confirms the network connection to the server. The Bluetooth link from the server to the timer is separate. The failed check cannot confirm a program or clear an earlier rain warning.
+If you see **No status request was sent**, the reader could not confirm a connection in time. Disconnect Galcon BT if it is connected. Check [Bluetooth range from the server](INSTALL.md) and wait until the valve is idle before starting a fresh check. A phone that can reach the timer does not confirm that the server can reach it. This message says nothing about the valve’s current state.
 
 If you see **Could not confirm idle** with a reminder to check **Rain off**, the editor withholds rain recommendations and projected restart times for both drafts. Closing the program panel, discarding a comparison or checking just one field leaves the warning in place. You can still edit the drafts and see available hourly weather.
 
@@ -96,7 +102,7 @@ If you see **Could not confirm idle** with a reminder to check **Rain off**, the
 2. Disconnect the app. When the timer is idle, select **Read stored program** on the same link. Keep the section visible and the draft unchanged until the check finishes.
 3. Review any difference between the new reading and your draft. This warning belongs to the open editor. Reopening settings does not verify the timer.
 
-With **Allow manual watering** enabled, this panel is read-only. You can check the program and keep Stop available in Home. **Review as draft** appears only on a saved **Status only** link.
+With **Allow manual watering** enabled, this panel is read-only. You can check the program and keep Stop available in Home. Where offered, select **Original start hour** and **Find remembered plans** to compare displayed fields with private copies on this server. Lookup alone uses no Bluetooth. **Review as draft** appears only on a saved **Status only** link.
 
 ![Fictional Weekly reading with manual watering enabled. Start 4 runs at 06:37 on Monday, Wednesday and Friday for 24 minutes.](images/weekly-view.png)
 
@@ -109,6 +115,8 @@ This requires a saved **Status only** link. First choose the garden time zone in
 Replacing the preview resets both planner tabs, copies only the selected program, clears the forecast and turns rain advice off. The saved draft and the timer stay unchanged. A conflicting reading can leave a warning even after closing the panel. Resolve it before relying on advice.
 
 ### Compare a forecast with the stored program
+
+**Before sharing an area**, you can choose [Check timer, then weather](WEATHER.md#check-the-linked-timer-first) in the installed editor. This optional Bluetooth check requires a matching program and idle readings before the forecast request. For a forecast already in the editor, use the steps below.
 
 Match the draft to the timer’s active program, including the time zone and numbered start. Choose **Ready and idle**, enable **Rain advice** and [request or open a forecast](WEATHER.md#check-a-real-forecast-once). While idle, select **Read stored program**. The comparison applies to the first estimated start and uses the forecast already in this window.
 
@@ -144,6 +152,16 @@ Keep your current permissions. A saved, enabled timer supports this check in bot
 
 The snapshot stays fixed. **Unconfirmed** means Garden could read the time but could not identify the type of run. Check flow independently and keep the local shutoff accessible. The reading never starts, extends or stops a run.
 
+### When Home shows a countdown
+
+This build can show time left when the timer reports activity without identifying a manual run. Garden requests a second reading over the same Bluetooth connection. The count must fall in step with the elapsed time. An unclear or missing second reading leaves the status unavailable.
+
+- **Check the source in Galcon BT.** The tile cannot distinguish this countdown from manual activity. A countdown tells you what the timer reports. It cannot confirm flow or which program ran.
+- **Check water locally if you need to stop it.** Garden refuses Start and Stop for an unidentified countdown. Waiting for zero cannot confirm that watering has ended. A new idle reading after the estimated finish is required before manual control can resume.
+- **Review automations before testing.** Home can use a change to Active or In Use as a trigger. Keep this trial isolated from other automations.
+
+**Timer may be paused** is a different report. Open **Rain off** in Galcon BT, check the next irrigation and preserve any intended pause. [Check Rain off](#check-rain-off) in Plugin Config for a separate reading. Garden cannot infer the length of a pause from this warning.
+
 ## Plan a weekly or cyclic draft
 
 Open **Programs & rain · Preview** and select the time zone. Choose [Weekly](PROGRAM.md#weekly) for selected weekdays or [Cyclic](PROGRAM.md#cyclic) for an interval. Compare the next three starts and check for overlaps or clock changes. Keep the timer’s existing program in place while you explore.
@@ -162,9 +180,9 @@ If the cached reading is inconclusive, confirm idle independently and open **Req
 
 ### Check weather here
 
-In the full Homebridge UI X editor, [check the linked timer before a forecast](WEATHER.md#in-homebridge-ui-x) to avoid sharing an area when the stored program differs from the draft. For a forecast without Bluetooth, choose **Draft only** when both actions are shown. Neither action changes the program.
+For a saved draft with Rain advice enabled, you can [check local rain history](WEATHER.md#local-rain-history). This step is optional and independent of forecast requests. With linked history, [review the saved plan](WEATHER.md#review-the-saved-plan-before-sharing-weather) to compare the timer first and decide about sharing an approximate area afterward.
 
-For offline practice, choose **Ready and idle → Rain advice → Mixed week** under the sample forecast. Review [pause coverage](WEATHER.md#check-pause-coverage) before treating one recommendation as relevant to another start.
+The full installed dashboard can make [one approved area forecast request](WEATHER.md#in-homebridge-ui-x). For offline practice, choose **Ready and idle → Rain advice → Mixed week** under the sample forecast. Review [pause coverage](WEATHER.md#check-pause-coverage) before treating one recommendation as relevant to another start.
 
 ### Store or remove a draft
 
@@ -177,6 +195,149 @@ For offline practice, choose **Ready and idle → Rain advice → Mixed week** u
 
 Resolve unsaved edits or pending file reads first. With a linked timer, use **Apply to Homebridge**. Without one, use **Apply draft only** or **Apply draft removal**. Save in the host and reopen to check. Treat draft and comparison files as private.
 
+## Check schedule editing
+
+With a saved timer link, you can check the installation while **Allow manual watering** is still on. This check cannot send a timer command, save settings or take away Stop.
+
+1. In **Programs & rain · Preview**, check the garden time zone. Keep the real time zone even if a clock change blocks editing.
+2. Open **Check schedule editing**. Choose the hour your program actually starts. For example, select 08:00 for a supported 08:05 start.
+3. Select **Check schedule editing** once. A result applies only to the settings and time checked. The check looks at local access, software, folders and the editing window. It leaves the timer and your saved plans alone.
+
+| Result | Next step |
+| --- | --- |
+| Manual watering is on | Keep it on if you need Start or Stop. Confirm watering has stopped before you [return to status only](#return-to-status-only). Save and restart as prompted, then reopen and choose **Find remembered plans**. [Verify any interrupted save](#verify-an-interrupted-save) before editing. |
+| Status only is saved | Open **Remember a timer program** and choose **Find remembered plans**. Resolve any interrupted save first. The schedule check never reads the receipt or confirms the current program. |
+| The time window is closed | Wait for an earlier time on another day. Keep the real hour. Leave at least 33 minutes before that hour for the initial review and more for the entire change, verification and recovery. |
+| Check the server or account | Review the [Linux requirements](INSTALL.md#requirements-for-schedule-changes). Preserve the full settings and private program folder. Never weaken permissions to get past a check. |
+| Saved settings changed | Close without saving. Open a fresh settings window and verify the timer and access again. |
+
+A passed check cannot confirm Bluetooth range, idle, program compatibility or permission to write. The editor checks those separately. After finishing, verify the program and the valve before [restoring manual access](#restoring-manual-access). Check **Enable Zone** in Home as well.
+
+## Allow schedule edits
+
+**Upgrading from the reader does not grant editing.** If you used the editor before, check the saved permission. The reader can preserve it during a rollback, and reinstalling the editor can make it effective again. You can read the program, check the installation and use the preview without enabling edits. In **Status only** you can also remember a supported program or [resolve an interrupted save](#verify-an-interrupted-save) with editing off.
+
+### Turn editing on
+
+1. Check that irrigation has stopped. Keep the local shutoff accessible. Confirm the correct timer in a saved **Status only** link. Home loses both Start and Stop in this mode. Never remove Stop during a run.
+2. Open **Plugin Config** on the Linux server. Near **Check schedule editing**, select **Allow schedule edits on the timer**. This lets other people with dashboard access change future watering too.
+3. Choose **Apply to Homebridge**, then **Save** in Homebridge. Restart if asked. Close any other settings windows and reopen Plugin Config to confirm that the box is still checked.
+
+![Allow schedule edits on the timer selected in a sample Homebridge dashboard before saving permission](images/schedule-allow.png)
+
+The timer still has its original program. [Check the installation](#check-schedule-editing) and [remember the current plan](#remember-a-timer-program) before reviewing a change. Only a separate **Save to timer** can replace the program.
+
+### Keep permission when changing other settings
+
+If editing is already enabled, the second box starts unchecked. **Apply to Homebridge** stays disabled until you choose whether to keep or remove permission and meet the other requirements. Select **Keep schedule editing on when I save these settings** to keep access while saving a change such as a new valve name. To withdraw permission instead, clear the first box. Apply and save in Homebridge, then reopen Plugin Config.
+
+![Keep schedule editing on when I save these settings starts unchecked beneath an existing permission](images/schedule-keep.png)
+
+### Turn editing off
+
+Clear **Allow schedule edits on the timer**. Apply, save in Homebridge and reopen Plugin Config. Confirm that the first box is empty. If another settings window was open, close it without saving.
+
+![Allow schedule edits on the timer is unchecked after removing permission and reopening Plugin Config](images/schedule-off.png)
+
+Removing permission leaves the current program in place. If an earlier save may have gone through, [resolve the receipt](#verify-an-interrupted-save) before attempting another change. You can do that with editing off.
+
+## Check first saved plan
+
+Use this after switching from Cyclic back to Weekly, or whenever you want to check a return to an earlier program. **First** means the first plan remembered for this timer in this Homebridge profile. If you first remembered a one-minute plan, that is what a match confirms. A copy made later cannot establish what was on the timer before the first capture.
+
+1. Use the same Linux Homebridge UI X profile, with the saved link in **Status only** and the timer idle. Home cannot start or stop the valve in this mode. Close Galcon BT. Allow at least 33 minutes before the selected hour today.
+2. Set the garden time zone under **Programs & rain · Preview**. Open **Remember a timer program**, choose the original start hour and select **Find remembered plans**. This step checks the server only. If there is a receipt, [verify the interrupted save](#verify-an-interrupted-save) first.
+3. Check the entry marked **First captured**. Choose **Check first saved plan** and leave Plugin Config open. Garden reads the timer over two separate Bluetooth connections. This can take up to two minutes. It leaves drafts, stored plans, receipts and the valve unchanged.
+
+| What you see | What it means |
+| --- | --- |
+| Both readings match all 20 bytes | The complete stored program matched the first capture at the time of the check. Verify the next run and Rain off separately. A Cyclic delay cannot confirm a calendar date. |
+| Weekly at 1 minute, first plan 15 minutes | Only duration differs. If you intend to return to 15 minutes, [review duration separately](PROGRAM.md#switch-from-a-one-minute-weekly-plan) and check again after confirmation. |
+| Program differs | Both readings agree. Use **Read stored program** to see what is on the timer. |
+| No comparison or an incomplete result | Check the profile, hour, time zone, connection and any outstanding receipt. Keep the original records. This gives no confirmation of a return. |
+
+### Example of a return to Weekly
+
+The screenshots use a sample timer in the installed editor. In this example the first capture was 15 minutes. The middle result shows why the word **Weekly** alone is insufficient.
+
+| Find the reference | Duration still differs | First plan confirmed |
+| --- | --- | --- |
+| ![Find remembered plans and check the first saved plan](images/first-plan-first.png) | ![Weekly still uses one minute per run](images/first-plan-short.png) | ![The complete first plan matches on both reads](images/first-plan-match.png) |
+
+## Remember a timer program
+
+Use the [installed Linux UI X editor](INSTALL.md#requirements-for-schedule-changes) on a trusted server. Check that the saved link shows **Status only** and that the water is off. **Home cannot Start or Stop in this mode.** Never remove Stop during a run. Keep a local shutoff accessible. Check the active program, next irrigation and any pause in Galcon BT, then disconnect it and close other timer apps.
+
+1. Set the garden time zone under **Programs & rain · Preview**. Open **Remember a timer program**. Select **Start hour on the timer** and choose **Find remembered plans** to check local records. Resolve an [interrupted save](#verify-an-interrupted-save) first.
+2. Select **Remember an existing plan**. Check the **Expected program** against the [supported plans](PROGRAM.md#which-changes-can-reach-the-timer). **Use this reading**, if offered, only fills the form.
+3. Choose **Read twice and remember**. Keep the window open. Garden checks the complete program on two connections and stores a matching copy on this server. This leaves the timer unchanged. Repeat only for another supported plan that is already on the timer.
+
+4. If **Review as draft** appears, you can copy the program you just remembered without another Bluetooth connection. Check the days, duration and start, then choose **Replace preview** within five minutes of starting the first read. This replaces both preview tabs and clears the forecast. It leaves the timer and your saved draft alone.
+
+Keep the page visible and avoid editing during this step. If you used **Use this reading** or the offer disappears, choose **Read stored program** for a new copy. A remembered plan cannot clear a Rain off warning. Use a fresh **Read stored program** check for rain advice. Any change to the timer still requires a new comparison and your separate approval.
+
+**Already at one minute?** If the timer runs daily with only Start 4 or every three days with a delay of zero or one day, keep its current duration. [Check which changes are available](PROGRAM.md#start-with-a-one-minute-program). For a one-minute cycle starting tomorrow, use the matching editor to reopen the saved program. Check rollback compatibility before remembering this reference on an older installation.
+
+Allow plenty of time before **today’s selected whole hour** in the garden. Capture and save verification must finish at least 30 minutes before that hour, even for a five-past start, an excluded weekday or a cycle due tomorrow. Approve a change **at least 33 minutes before the hour**. Garden reserves 145 seconds for the save and its checks. A clock change in the coming week can block editing.
+
+### When a reference cannot be saved
+
+| What Garden reports | What to do |
+| --- | --- |
+| Bluetooth failed before the first reading | Disconnect Galcon BT. Check that the Homebridge server is close enough to the timer. |
+| The first reading worked but Garden could not reconnect | Keep the current program. A single reading cannot become a reference. Check reception at the server before starting a new read. |
+| Garden could not reserve Bluetooth | Let other timer checks finish. If this continues, check the host and adapter access. |
+| Garden could not verify the plan | Check the connection, selected plan, start hour and time zone. Keep any pending receipt. |
+
+These messages apply only to **Read twice and remember**. If you already chose **Save to timer**, [verify that attempt](#verify-an-interrupted-save) before doing anything else.
+
+## Change the timer program
+
+**Save to timer can replace the active program without a Homebridge restart.** Future watering can run with the bridge offline. Home’s manual limit and **Enable Zone** do not limit scheduled runs. Check that you can restore the starting program and have time for a second review. Leave the timer unchanged if the current plan, clock, next start or shutoff is uncertain.
+
+With the same saved **Status only** link and [schedule editing enabled](#allow-schedule-edits), confirm idle, check the time zone and select **Ready and idle**. If you just copied the plan using [Read twice and remember](#remember-a-timer-program), keep that preview open. Otherwise choose [Read stored program → Review as draft → Replace preview](#copy-a-reading-to-the-planner). Keep rain advice off. The reading expires five minutes after the check starts. Choose one path.
+
+- **[Start a one-minute cycle](PROGRAM.md#switch-from-a-one-minute-weekly-plan)** using **Find alternatives**. With a remembered daily one-minute Weekly plan, you can preview one minute every three days starting **Today** or **Tomorrow**, or go back to Weekly. The preview projects no further start today when you select **Tomorrow**. Verify **Next irrigation** in Galcon BT after saving. Returning to Weekly can bring today’s start back. Check the hour and date before choosing **Check change on timer**. The calculated option leaves the list of remembered plans unchanged.
+- **[Change the first day](PROGRAM.md#change-the-first-day-of-a-one-minute-cycle)** when a one-minute Cyclic plan already runs every three days. Choose the other calculated Cyclic day. Check both dates before saving. Moving from tomorrow to today can add watering today. Keep this editor for recovery even after confirmation.
+- **[Switch plans](PROGRAM.md#switch-between-remembered-plans)** using **Find alternatives**. Select a compatible remembered plan and choose **Preview this plan**. Open **Change the timer program → Check change on timer**. A comparison alone cannot authorize a save.
+- **[Change a one-minute Weekly start](PROGRAM.md#change-a-one-minute-weekly-start)** by editing just the minutes of Start 4. Keep the same hour every day. Choose **Check start only** to move between the hour and five past. Remember the whole-hour plan first.
+- **[Change duration only](PROGRAM.md#change-duration-only)** by editing only the minutes in the copied preview. Choose **Change the timer program → Check duration only**. Remember a matching one-minute or 15-minute plan first. A Cyclic save can reset the first run.
+- **[Change repeat only](PROGRAM.md#change-repeat-only)** by editing just the Weekly days or the Cyclic interval in the copied preview. Keep the current duration of 1–59 minutes. Choose **Change the timer program → Check repeat only**. For Cyclic, keep tomorrow as the first day. A save can restart that delay.
+
+To [change both settings](PROGRAM.md#change-both-settings-in-separate-reviews), finish the first review and save, then read the timer and replace the preview again. Check that your first change is still there before you review the second. If a save is unconfirmed, stop and verify it before continuing.
+
+In **Review future watering**, check the timer, both programs, dates, duration and time zone. Choose **Cancel** if unsure. Otherwise tick the confirmation and choose **Save to timer** once before the countdown ends. Keep this window visible and wait for the result. Closing a review before approval cancels it. Closing after submission cannot undo a save.
+
+**Program stored** means two fresh connections verified the selected program. Homebridge settings stay unchanged. Check the active program and **Next irrigation** separately in Galcon BT. Restoring a previous program takes another complete review. A reported match cannot verify the next start or physical flow.
+
+## Verify an interrupted save
+
+Leave the editor open while Save connects. If the first connection drops before discovery, Garden can try connecting once more within the original approval window. You only need to press Save once. If you lose the result, keep the bridge and timer powered while you check for a receipt.
+
+**Bluetooth could not connect for Save. No program was sent.** This message appears when Review matched and the separate connection for Save failed. Move the bridge into reliable range and disconnect other Bluetooth apps. If Homebridge says it did not forward the approval, this Save stopped in the dashboard. If the timer helper stopped for another reason, the editor may have a receipt even though no schedule was sent. Do not repeat Save. Check the receipt first, then read the stored program.
+
+**Never repeat an uncertain Save.** The timer may already hold the change. Check the water and use the local shutoff if needed. Preserve the [private records](../SECURITY.md#private-schedule-access). A pending receipt blocks new captures and changes.
+
+1. Reopen Plugin Config on the same installation and account with the original saved **Status only** link. Set the original garden time zone and start hour. Under **Remember a timer program**, choose **Find remembered plans**. Even after a stopped save, check for a receipt. **No pending receipt** tells you nothing about the current program. Read it independently.
+2. For a pending save, wait **nine minutes after the attempt ends**. Choose **Verify an interrupted save**. Check the original and proposed programs in that order. Today and tomorrow refer to the original choices. If either program is Cyclic, leave time to finish both checks before midnight in the garden’s time zone. A Cyclic result needs verification on the day of the attempt, even for a cycle due tomorrow.
+3. Choose **Verify without saving**. Garden checks the timer on two new connections. It normally closes the receipt when the complete original or proposed program matches twice. For a calculated one-minute switch, read the extra recovery conditions below before verifying. Check the next start separately. After midnight, a Cyclic result cannot establish the original first day. If the result is unclear or access is blocked, leave the receipt intact and seek [private help](../SECURITY.md#report-a-concern-privately). Never delete records or try another save to diagnose the first one.
+
+**If midnight passed during a switch**, reopen Plugin Config and use **Find remembered plans** again. The lookup date is the day of your check. A match shows the stored program. It cannot establish which action put it there or whether water ran.
+
+For a calculated one-minute switch or a change of first day, use the result to decide what to do next. For a first-day change, **Delay at review** describes each side at the time of the attempted save. After midnight it cannot tell you when the timer will next run.
+
+- **Cyclic, first day unknown.** Two connections confirmed the settings after midnight. The receipt stays open because the timer record cannot identify the first day. Check the next irrigation in Galcon BT. Do not repeat Save.
+- **Weekly, 1 minute.** Two matches to the remembered short plan can close the receipt even after midnight. Verify a longer duration separately.
+- **First captured Weekly plan, 15 minutes.** If you independently restored that exact plan, two matches close the receipt as `restored` on the same or a later garden day. This requires Weekly at 15 minutes to have been the first capture on that installation. A later capture or just a matching duration cannot qualify. This check never restores settings for you.
+
+The following examples use a simulated timer. The first result leaves the receipt open. The second closes it after an independent restoration.
+
+![Cyclic settings matched twice, but the first day is unknown. Keep the receipt and do not repeat Save.](images/cycle-pending.png)
+
+![Two matching readings confirm the first Weekly plan. The receipt closed without another timer change.](images/weekly-restored.png)
+
+**Keep this editor and its history.** Reload Plugin Config after an update. A check from a cached older page is blocked before contacting the timer. Earlier editors cannot read a `restored` entry, even after the receipt is closed. Never replace the records with an older backup to get past this check.
+
 ## Enable manual watering
 
 **This permission allows real water to flow.** Begin with a verified status-only setup and [two reliable Home visits](INSTALL.md#check-the-home-tile-after-an-update). Stay beside the idle valve with a working local shutoff. Disable competing automations.
@@ -186,7 +347,7 @@ Resolve unsaved edits or pending file reads first. With a linked timer, use **Ap
 3. Apply, save and restart as prompted. Reopen Plugin Config and verify both one-minute values. Wait for fresh status. In Home, check **Enable Zone** separately. Select a one-minute **Default Run Time**, reopen it and verify the value before tapping **On** once.
 4. Verify actual flow and automatic shutoff. If testing early Stop, use **Off** on a separate supervised manual run. If a command times out, check the water immediately. **Never repeat an uncertain Start.** Use the local shutoff if flow continues.
 
-**If the log says the Bluetooth worker could not confirm the manual limit**, Garden did not send Start. Check the valve and water flow first. When idle, verify **Maximum per run**, check that the installed plugin files belong to the same build and restart the affected bridge. Wait for fresh status before considering another run. This check applies only to Start. The usual manual access and valve status checks still apply to Stop.
+**If Start was refused because the manual limit could not be confirmed**, check the valve and the saved maximum in Plugin Config. Once the timer is idle, check that the entire plugin came from one version and restart its bridge. Reopen Home and verify the duration. A restart never retries the tap. You can still use **Off** for a confirmed manual run when manual access is enabled. If the valve state is uncertain, check it locally before taking another action.
 
 **Check early Stop separately.** On that second run, watch for decreasing time left if Home displays it. Tap **Off** while time remains. Confirm that water stops before the minute ends. An **Off** reading after the full minute cannot tell you whether Stop worked or the timer expired. See [what the timer and Homebridge reported](RELEASE.md#one-minute-test-on-a-real-timer).
 

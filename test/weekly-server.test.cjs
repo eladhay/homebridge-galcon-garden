@@ -173,6 +173,7 @@ test('the server keeps manual countdown and rain views separate from status-only
     processRequest({path,body}){return handlers.get(path)(body)}
   }
   const load=name=>{
+    if(name==='./program-child')return {enabled:()=>false,launch:()=>a.fail('unsupported host')}
     a.equal(name,'./weekly')
     return {reader:()=>({
       viewCountdown:body=>calls.push(['view',body]),countdown:body=>calls.push(['check',body]),
@@ -181,6 +182,8 @@ test('the server keeps manual countdown and rain views separate from status-only
   }
   await make({},load,{connected:true,prependOnceListener(){}},{HomebridgePluginUiServer:UI})()
   a.deepEqual(calls,[])
+  for(const key of ['/capture-program','/recover-program','/catalog-program','/view-catalog','/check-first-plan',
+    '/review-change','/save-change','/cancel-change'])a.equal(handlers.has(key),false)
   await server.processRequest({requestId:'one',path:'/view-countdown',body:viewCountdown})
   await server.processRequest({requestId:'two',path:'/countdown',body:countdownRequest})
   await server.processRequest({requestId:'three',path:'/view-rain',body:viewRain})
@@ -283,7 +286,7 @@ test('both rain routes withdraw under a changed link, revoked permission, time j
       [()=>{mono-=1},'unavailable'],[()=>{mono+=48200},'expired'],[()=>{wall+=48200},'expired'],
       [f=>f.handler[method](request)],[f=>f.handler.timeIdle(confirmed)],
       [f=>f.handler.retireProgram()],[f=>f.handler.confirmLink({})],[f=>f.handler.confirmWeekly({})],
-      [f=>f.handler.confirmProgram(copyRequest)]
+      [f=>f.handler.reviewChange({})],[f=>f.handler.cancelChange({})]
     ]){
       let finish
       const f=setup(t,()=>new Promise(done=>{finish=done}),{allowed:()=>f.allowed},{platforms:[link]})
@@ -316,6 +319,27 @@ test('rain observations withdraw pending and previous Weekly and program copy ti
     if(!overlap)a.deepEqual(await attempt(),refused?denied:{state:'rain-indicator',indicator:1})
     if(start===program)a.deepEqual(copy(),denied)
     else a.deepEqual(handler.confirmWeekly({reviewId:result.reviewId}),denied)
+  }
+})
+test('rain requests withdraw pending catalog checks without overlapping their helpers',async t=>{
+  const date='2031-05-12'
+  t.mock.method(Date,'now',()=>Date.parse(date+'T01:00:00Z'))
+  for(const [enableControl,method,request] of rainRoutes){
+    const actions=[]
+    let finish,cancelled=0
+    const launch=(_file,{action})=>{
+      actions.push(action)
+      return {done:new Promise(resolve=>{finish=resolve}),cancel(){cancelled++}}
+    }
+    const {handler,history}=setup(t,undefined,{launch},{platforms:[{...block,enableControl}]})
+    const catalog=enableControl?handler.viewCatalog:handler.catalogProgram
+    const job=catalog({...peer,date,zone:'UTC',hour:6,confirm:enableControl?'view-catalog':'catalog-program'})
+    a.deepEqual(actions,[enableControl?'view_catalog':'catalog'])
+    a.deepEqual(await handler[method](request),{state:'busy'})
+    a.equal(cancelled,1)
+    finish('catalog:1:-:-')
+    a.deepEqual(await job,{state:'blocked'})
+    a.deepEqual(history,[])
   }
 })
 test('a countdown view requires the exact saved manual link and its own explicit consent',async t=>{
@@ -1382,8 +1406,8 @@ test('the refusal cannot be forged as a value or reused for timing, countdown or
   for(reply of [77,'check-rain',{state:'check-rain'},Symbol('check-rain'),Symbol.for('check-rain')])
     for(const [,run,manual] of planReads)a.deepEqual(await run(manual?view:f),unavailable)
 })
-test('only clean, empty timing and stored-program pipes can report an opening failure',async()=>{
-  const code=76,accepted=['time-idle','program-status']
+test('only clean, empty timing, rain and stored-program pipes can report an opening failure',async()=>{
+  const code=76,accepted=['time-idle','program-status','rain-status']
   for(const other of [...Object.keys(lines),'rain-status','check-bluez'])if(!accepted.includes(other))
     a.equal((await stub([],{kind:other,code})).result,null)
   for(const kind of accepted){
@@ -1569,4 +1593,27 @@ test('the isolated local check sends EOF and accepts only one bare code on a cle
     a.equal(await inspect(binding,new AbortController().signal,()=>{launches++},mode),null)
   }
   a.equal(launches,0)
+})
+
+test('Rain Off reports a failed opening only for an unchanged, current helper response',async t=>{
+  const lost=(await stub([],{kind:'rain-status',code:76})).result
+  let mono=0,wall=0
+  t.mock.method(performance,'now',()=>mono)
+  t.mock.method(Date,'now',()=>wall)
+  for(const [manual,method,body] of rainRoutes){
+    for(const failure of ['link','changed','expired','closed','forged','clash']){
+      const f=setup(t,async()=>{
+        mono+=13100
+        wall+=failure==='expired'?55000:13100
+        if(failure==='changed')f.write({...block,enableControl:!manual})
+        if(failure==='closed')f.handler.close()
+        if(failure==='clash')await f.handler[method](body)
+        return failure==='forged'?{state:'no-link'}:lost
+      },{},{platforms:[{...block,enableControl:manual}]})
+      const answer=await f.handler[method](body)
+      const expected={link:'no-link',changed:'configuration',expired:'expired',
+        closed:'unavailable',forged:'unavailable',clash:'configuration'}[failure]
+      a.deepEqual(answer,{state:expected},method+' '+failure)
+    }
+  }
 })

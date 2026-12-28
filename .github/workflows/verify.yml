@@ -71,7 +71,7 @@ jobs:
         run: /usr/bin/python3 -IB test/bluez-bus.py
       - name: Prepare the disposable HomeKit controller
         run: npm ci --prefix tools/paired --omit=optional --ignore-scripts --no-fund --no-audit
-      - name: Preserve a configured valve across five Homebridge launches on Linux without Bluetooth
+      - name: Check main and child bridge upgrades, restart and rollback without Bluetooth
         if: matrix.node == 24
         timeout-minutes: 6
         run: python3 -ISB test/linux-linked.py --container

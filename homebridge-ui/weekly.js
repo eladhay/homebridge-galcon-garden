@@ -8,6 +8,7 @@ const {join, isAbsolute} = require('node:path')
 const {spawn} = require('node:child_process')
 const {pythonSpec}=require('../transport')
 const {initial,validName} = require('./public/editor.js')
+const {changes,scheduleWindow}=require('./program')
 const {link,linkLifetime}=require('./link')
 
 const helper = join(__dirname,'..','setup','editor_weekly.py')
@@ -17,7 +18,7 @@ const requireMatch = ok => { if (!ok) throw Error('Unavailable') }
 const unavailable = () => ({state:'unavailable'})
 const readerBusy = Symbol('readerBusy')
 const noLink = Symbol('no-link')
-const openingChecks = new Set(['time-idle','program-status'])
+const openingChecks = new Set(['time-idle','program-status','rain-status'])
 const checkRain = Symbol('check-rain')
 const programChecks = new Set(['weekly','cycle-days','weekly-status','cycle-days-status','program-status'])
 const programLifetime=5*60*1000
@@ -25,15 +26,21 @@ const programLifetime=5*60*1000
 // JSON.parse silently picks the final occurrence of a repeated field. After
 // syntax validation, walk only strings and object delimiters, including escaped
 // keys. Decline ambiguous documents even when the last block looks usable.
-function parseFile(bytes) {
+function parseFile(bytes,integerKey) {
   const text = new TextDecoder('utf-8',{fatal:true}).decode(bytes)
   const doc = JSON.parse(text)
   const stack=[]
-  for(const [token,key] of text.matchAll(/("(?:[^"\\]|\\.)*")\s*:?|[{}]/g)){
+  for(const match of text.matchAll(/("(?:[^"\\]|\\.)*")\s*:?|[{}]/g)){
+    const [token,key]=match
     if(token==='{')stack.push(new Set())
     else if(token==='}')stack.pop()
     else if(token.endsWith(':')){
       const name=JSON.parse(key)
+      // A JSON decimal or exponent can round to 1 in JavaScript. Require
+      // the scheduler's version to use the same integer as its Python reader.
+      if(integerKey!==undefined && stack.length===1 && name===integerKey){
+        requireMatch(/^\s*1\s*[,}]/.test(text.slice(match.index+token.length)))
+      }
       const fields=stack.at(-1)
       requireMatch(!fields.has(name))
       fields.add(name)
@@ -78,7 +85,7 @@ function savedGarden(file,select) {
     return {binding,revision:revision(s)}
   } finally { fs.closeSync(fd) }
 }
-function snapshot(file,request,confirmation) {
+function snapshot(file,request,confirmation,scheduler=false) {
   const rain=confirmation==='rain-status'||confirmation==='view-rain'
   requireMatch(request && !Array.isArray(request) && typeof request==='object' &&
     Object.getPrototypeOf(request)===Object.prototype &&
@@ -94,17 +101,24 @@ function snapshot(file,request,confirmation) {
   return savedGarden(file,blocks=>{
     requireMatch(blocks.length===1)
     const record=blocks[0]
-    // The Rain off check requires an unscoped UI X platform.
-    if(rain){
-      requireMatch(!Object.hasOwn(record,'plugin_map'))
+    // The installed editor requires one unscoped UI X platform. A scoped
+    // block with an alias is not proof that the host is the intended UI.
+    if(scheduler||rain)requireMatch(!Object.hasOwn(record,'plugin_map'))
+    if(rain||confirmation==='check-manual'||confirmation==='check-status'||confirmation==='edit-schedule'){
       const active=entry=>entry && Object.getPrototypeOf(entry)===Object.prototype &&
         (!Object.hasOwn(entry,'disabled') || entry.disabled===false)
       requireMatch(active(record) && (!Object.hasOwn(record,'_bridge') || active(record._bridge)))
     }
     // Only explicit display routes accept a link with manual control.
-    const control=confirmation==='view-program'||confirmation==='view-countdown'||confirmation==='view-rain'
+    // Import, enrollment and writes still require status only.
+    const control=confirmation==='view-program'||confirmation==='view-countdown'||
+      confirmation==='view-catalog'||confirmation==='view-rain'||confirmation==='check-manual'
     requireMatch(validName(record.name) && record.enabled===true && record.enableControl===control && !record.disabled &&
       !record._bridge?.disabled && !Object.hasOwn(record,'accessory'))
+    // A saved status-only link predating schedule editing grants no write
+    // access. Read consent from this exact record, never from the request.
+    if(confirmation==='edit-schedule')
+      requireMatch(Object.hasOwn(record,'enableScheduleEdits') && record.enableScheduleEdits===true)
     const {known}=initial([{...record,platform:'GalconGarden'}])
     requireMatch(known.address===request.address && known.addressType===request.addressType)
     return known
@@ -263,10 +277,22 @@ function supported(){
 
 // All actions share the same modal lock and abort controller. The program
 // helper also excludes concurrent timer readers in other settings windows.
-function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
+function reader(file,{start=spawn,allowed=supported,limit=50000,launch,makeLinkAdapter,inspectSchedule,
   probe=(binding,signal,kind)=>inspect(binding,signal,start,kind)}={}) {
   const opening=openingRevision(file)
   let active,review,pendingWeekly,program,pendingProgram,pendingRead,linked,closed=false
+  const change=changes(file,(peer,action)=>{
+    requireMatch(!closed && !active && allowed())
+    requireMatch(['open','capture','check_first','catalog','view_catalog','recover'].includes(action))
+    // The helper action comes from the selected route, never the request body.
+    // Capture and its optional copy use the same strict status-only
+    // access check, including the platform and child bridge flags.
+    const confirm=action==='open'?'edit-schedule':action==='view_catalog'?'view-catalog':
+      action==='capture'||action==='check_first'?'check-status':undefined
+    const saved=confirm?snapshot(file,{...peer,confirm},confirm,true):snapshot(file,peer,undefined,true)
+    requireMatch(saved.revision===opening)
+    return saved.binding
+  },parseFile,launch,opening)
   let selection,pendingLocal
   function freshSelection(ticket){
     if(!ticket)return false
@@ -276,18 +302,83 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   }
   // A second attempt can arrive before the first helper closes. Never
   // let the older reply restore permission to copy after that happens.
-  function retireProgram(){
-    selection=pendingLocal=undefined
-    program=pendingProgram=pendingRead=linked=undefined
+  function retireWeekly(){
+    review=pendingWeekly=undefined
+  }
+  function retireOther(){
+    selection=pendingLocal=linked=pendingRead=undefined
+    if(program?.copyId)program=undefined
   }
   function retireCopies(){
-    review=pendingWeekly=undefined
-    retireProgram()
+    retireOther()
+    retireWeekly()
+    program=pendingProgram=undefined
+  }
+  function retireProgram(){
+    retireOther()
+    program=pendingProgram=undefined
+    change.retire()
+  }
+  // No saved record, UI review or identity is forwarded to the local diagnostic.
+  // Require a fresh binding on both sides of it, even for display-only results.
+  async function checkSchedule(request){
+    const changing=change.busy()
+    retireCopies()
+    change.retire()
+    if(closed||!allowed()||typeof inspectSchedule!=='function')return {state:'unsupported'}
+    if(changing||active||change.busy())return {state:'busy'}
+    const keys=['confirm','address','addressType','zone','date','hour','manual']
+    let input,verify
+    try{
+      requireMatch(request && Object.getPrototypeOf(request)===Object.prototype &&
+        Reflect.ownKeys(request).length===keys.length && keys.every(k=>{
+          const field=Object.getOwnPropertyDescriptor(request,k)
+          return field?.enumerable && Object.hasOwn(field,'value')
+        }))
+      const {address,addressType,zone,date,hour,manual}=request
+      requireMatch(request.confirm==='check-schedule' && typeof manual==='boolean' &&
+        typeof date==='string' && /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+        Number.isInteger(hour) && hour>=1 && hour<=23 && typeof zone==='string' &&
+        zone.length<=80 && /^(?:UTC|[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){1,2})$/.test(zone))
+      const confirm=manual?'check-manual':'check-status'
+      verify=()=>requireMatch(opening!==undefined && allowed() &&
+        snapshot(file,{address,addressType,confirm},confirm,true).revision===opening)
+      verify()
+      input=Object.freeze({zone,hour,date,manual,revision:opening})
+    }catch{return {state:'configuration'}}
+    const pending=active=pendingLocal=new AbortController()
+    const began=performance.now(),wall=Date.now(),ms=Math.min(limit,7000)
+    const cancelled=new Promise(resolve=>pending.signal.addEventListener('abort',()=>resolve(null),{once:true}))
+    const timeout=setTimeout(()=>pending.abort(),ms)
+    async function run(){
+      try{return await inspectSchedule(file,input,pending.signal)}
+      catch{return null}
+      finally{if(active===pending)active=undefined}
+    }
+    try{
+      const result=await Promise.race([run(),cancelled])
+      if(closed||pendingLocal!==pending||pending.signal.aborted)return unavailable()
+      verify()
+      const elapsed=Date.now()-wall,tick=performance.now()-began
+      if(elapsed<0||tick<0||Math.max(elapsed,tick)>=ms)return unavailable()
+      if(result==='configuration')return {state:'configuration'}
+      const results=['system','account','python','timezone','layout','path','folder','busy',
+        'clock','too-close','offset',input.manual?'manual':'status']
+      if(!results.includes(result))return unavailable()
+      const issue=(result==='manual'||result==='status')&&scheduleWindow(input)
+      return {state:'schedule',result:issue||result}
+    }catch{return {state:'configuration'}}
+    finally{
+      clearTimeout(timeout)
+      if(pendingLocal===pending)pendingLocal=undefined
+    }
   }
   async function linkTimer(request){
-    retireCopies()
+    const changing=change.busy()
+    retireWeekly()
+    retireProgram()
     if(closed||!allowed())return {state:'unsupported'}
-    if(active)return {state:'busy'}
+    if(active||changing)return {state:'busy'}
     const pending=active=new AbortController()
     const ticket=linked={}
     const cancelled=new Promise(resolve=>pending.signal.addEventListener('abort',
@@ -319,11 +410,11 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     return Promise.race([run(),cancelled])
   }
   function confirmLink(request){
+    change.retire()
     const ticket=linked
-    selection=pendingLocal=undefined
-    linked=pendingRead=undefined
+    retireOther()
     try{
-      requireMatch(ticket?.linkId && !active && !closed && allowed() && request &&
+      requireMatch(ticket?.linkId && !active && !closed && !change.busy() && allowed() && request &&
         Object.getPrototypeOf(request)===Object.prototype && Reflect.ownKeys(request).length===1)
       const id=Object.getOwnPropertyDescriptor(request,'linkId')
       requireMatch(id?.enumerable && id.value===ticket.linkId)
@@ -333,14 +424,34 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       return {state:'current',config:{...ticket.config}}
     }catch{return {state:'configuration'}}
   }
+  function captureProgram(request){
+    retireCopies()
+    const began=performance.now(),wall=Date.now()
+    return change.captureProgram(request,(value,verify)=>{
+      // Each inspection waits twice for 1.4 s and once for 1.2 s.
+      // The second starts at least 1.5 s after closing the first link.
+      const result=typeof value==='string'
+        ?{state:'program',pattern:'weekly',line:validateOutput(Buffer.from(value+'\n'))}
+        :{state:'program',pattern:'cyclic',...cycleValue(value)}
+      const copyId=randomBytes(16).toString('hex')
+      const finished=performance.now(),finishedWall=Date.now()
+      requireMatch(finished-began>=9500 && finished-began<105000 &&
+        finishedWall>=wall && finishedWall-wall<105000)
+      program=Object.freeze({result:Object.freeze({...result}),copyId,verify,began,wall,finished,finishedWall})
+      return {state:'captured',copyId,program:result}
+    })
+  }
   function confirmProgram(request){
     const sample=program
     retireProgram()
     try {
       requireMatch(sample && !active && !closed && allowed())
-      const current=snapshot(file,request,'copy-draft')
-      requireMatch(current.revision===opening && current.revision===sample.revision &&
-        current.binding.address===sample.binding.address && current.binding.addressType===sample.binding.addressType)
+      if(sample.copyId)sample.verify(request,sample.copyId)
+      else {
+        const current=snapshot(file,request,'copy-draft')
+        requireMatch(current.revision===opening && current.revision===sample.revision &&
+          current.binding.address===sample.binding.address && current.binding.addressType===sample.binding.addressType)
+      }
       // Include the lookup and the final file check. Neither clock may
       // go backwards from the reading or reach the five-minute limit.
       const wall=Date.now(),mono=performance.now()
@@ -353,8 +464,8 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   // changed. Keep one successful read in this child. Only the random
   // reference goes to the editor, never the config revision or binding.
   function confirmWeekly(request){
-    selection=pendingLocal=undefined
-    linked=pendingRead=undefined
+    retireOther()
+    change.retire()
     if(pendingProgram)retireProgram()
     try {
       requireMatch(!closed && allowed() && !active && review && request &&
@@ -375,8 +486,9 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     // The optional import may be the very next action only. Consume the
     // previous host result even when this request is rejected or interrupted.
     const bindings=kind==='check-bluez',ticket=selection
-    if(bindings||viewing||rain||weekly||kind==='program-status')retireCopies()
-    else retireProgram()
+    const changing=change.busy()
+    if(bindings||viewing||rain||weekly||kind==='program-status')retireWeekly()
+    retireProgram()
     if(closed || !allowed())return {state:'unsupported'}
     const local=kind==='check-host'||bindings
     const confirmation=viewing?operation:commands.get(kind)[3]
@@ -405,7 +517,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       }
     }catch{return {state:'configuration'}}
     // A busy helper cannot vouch for another request's saved binding.
-    if(active)return {state:'busy'}
+    if(active||changing||change.busy())return {state:'busy'}
     const budget=remaining()
     const timedOut=()=>local?unavailable():{state:'expired'}
     if(budget<=0)return timedOut()
@@ -509,9 +621,33 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
     }
   }
   return {
-    close(){closed=true;retireCopies();active?.abort()},
-    linkTimer,confirmLink,
-    confirmWeekly,confirmProgram,retireProgram:retireCopies,
+    close(){closed=true;retireWeekly();retireProgram();change.cancelChange({});active?.abort()},
+    linkTimer,confirmLink,checkSchedule,
+    reviewChange(request){
+      retireCopies()
+      return change.reviewChange(request)
+    },
+    catalogProgram(request){
+      retireCopies()
+      return change.catalogProgram(request)
+    },
+    viewCatalog(request){
+      retireCopies()
+      return change.viewCatalog(request)
+    },
+    checkFirstPlan(request){
+      retireCopies()
+      return change.checkFirstPlan(request)
+    },
+    captureProgram,
+    recoverProgram(request){
+      retireCopies()
+      return change.recoverProgram(request)
+    },
+    saveChange(request){retireOther();return change.saveChange(request)},
+    cancelChange(request){retireOther();return change.cancelChange(request)},
+    confirmWeekly,confirmProgram,
+    retireProgram(){retireCopies();change.retire()},
     read:request=>read(request,'weekly'),
     cycleDays:request=>read(request,'cycle-days'),
     weeklyStatus:request=>read(request,'weekly-status'),
@@ -528,4 +664,4 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
   }
 }
 
-module.exports={reader,inspect,parseFile}
+module.exports={reader,inspect,parseFile,openingRevision}

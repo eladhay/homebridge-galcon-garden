@@ -22,6 +22,7 @@ async function report(log,level,message) {
 function statusIssue(read) {
   if (read?.kind!=='read' || read.controller.signal.aborted) return ''
   if (read.statusIssue==='unknown-state') return 'Timer state unrecognized.'
+  if (read.statusIssue==='check-rain') return 'Timer may be paused. Check Rain off in Galcon BT.'
   if (read.statusIssue==='status-format') return 'Timer status malformed.'
   return ''
 }
@@ -40,7 +41,7 @@ function diagnostics(log,valve) {
   function later(level,message) {
     setImmediate(()=>{if (!valve.closed) void report(log,level,message)})
   }
-  let active,manualDeadline,lostAt,outage=false,lossDuringRun=false
+  let active,observedOnly,manualDeadline,lostAt,outage=false,lossDuringRun=false
   function failedStartup() {
     if (active!==undefined || outage) return
     outage=true
@@ -57,9 +58,12 @@ function diagnostics(log,valve) {
           // dispatch in the same turn. Never wait for a pending command.
           const stop=valve.stopWaiting || (valve.pending?.kind==='stop' && valve.pending.result)
           if (stop) lostAtStop.add(stop)
+          const wasCountdown=observedOnly
           setImmediate(()=>{
             if ((!stop || lostAtStop.delete(stop)) && !valve.closed)
-              void report(log,'warn','Lost status while watering. Check actual flow and use the local shutoff if needed.')
+              void report(log,'warn',wasCountdown ?
+                'Lost the timer countdown. Check actual flow and use the local shutoff if needed.' :
+                'Lost status while watering. Check actual flow and use the local shutoff if needed.')
           })
         }
         lossDuringRun=true
@@ -67,6 +71,13 @@ function diagnostics(log,valve) {
       }
       if (valve.pending && valve.pending.kind!=='read') return
       const issue=statusIssue(valve.pending)
+      // A possible pause is actionable even on a warm link. Keep the
+      // existing higher-priority warnings for lost activity or commands.
+      if (issue && valve.pending.statusIssue==='check-rain') {
+        if (due('check-rain')) later('warn',issue)
+        outage=true
+        return
+      }
       const advice=issue && issue+' Check the timer in Galcon BT.'
       if (active===undefined && !outage) {
         outage=true
@@ -96,8 +107,11 @@ function diagnostics(log,valve) {
       recent.delete('check-stop')
       recent.delete('busy-stop')
     }
-    if (active!==sample.active || outage || started)
-      later('info',sample.active?'Timer reports watering.':'Timer reports idle. Bluetooth connected.')
+    const countdown=sample.mode==='countdown'
+    if (active!==sample.active || outage || started || countdown!==observedOnly)
+      later('info',countdown ? 'Timer reports a countdown. Check the timer before controlling it.' :
+        sample.active?'Timer reports watering.':'Timer reports idle. Bluetooth connected.')
+    observedOnly=countdown
     active=sample.active
     lostAt=undefined
     outage=false
@@ -175,13 +189,17 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   // delivery margin used for late subscribers. Never mute a state transition,
   // correction or command result.
   function finalTickTooLate(sample) {
-    return io.homeSession && sample?.mode==='manual' && sample.seconds===1 &&
-      published?.mode==='manual' && left.value>1 && active.value===1 && used.value===1 &&
+    return io.homeSession && ['manual','countdown'].includes(sample?.mode) && sample.seconds===1 &&
+      published?.mode===sample.mode && left.value>1 && active.value===1 && used.value===1 &&
       fault.value===C.StatusFault.NO_FAULT && !missed.size &&
       !left.statusCode && !active.statusCode && !used.statusCode && !fault.statusCode &&
       !valve.stopWaiting && (!valve.pending || valve.pending.kind==='read') && !valve.snapshot(EVENT_MARGIN_MS)
   }
   function changed(sample) {
+    // Never enqueue an initial activity event or recover an earlier fault
+    // if a new observation could expire in the HomeKit event batch.
+    if (sample?.mode==='countdown' && !valve.snapshot(EVENT_MARGIN_MS))
+      throw Error('Status unavailable')
     const quietTick=finalTickTooLate(sample)
     const evidence=sample ? valve.latest : undefined
     nextIdle(sample,evidence)
@@ -265,7 +283,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   // requesting socket for a short time. Never repeat the broadcast.
   const listening=new Set(),waiting=new Map()
   const requests=new WeakMap()
-  const canReoffer=sample=>sample?.mode==='idle' || sample?.mode==='manual'
+  const canReoffer=sample=>['idle','manual','countdown'].includes(sample?.mode)
   // A deferred activity event needs a live source and time for HAP
   // batching within the observed lifetime of both the sample and the run.
   const listenerSample=()=>io.homeSession && (!io.ready || io.sampledWorker===false)
@@ -916,7 +934,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
       // the reply deadline if the host stalls while publishing the result.
       // Only the Home reply expires. Another tap still joins a pending Stop.
       const sample=await byDeadline(operation,until)
-      if (sample && performance.now()<until) return
+      if (sample?.mode==='idle' && !sample.active && performance.now()<until) return
       if (!valve.closed) {
         missed.add(active)
         if (valve.stopWaiting===operation || valve.pending?.result===operation) {

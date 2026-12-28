@@ -1,6 +1,6 @@
 # Contributing to Galcon Garden
 
-Start with the [setup and recovery guide](docs/INSTALL.md). For a suspected vulnerability, unintended control or exposed data, follow [private reporting](SECURITY.md#report-a-concern-privately) before opening any issue or pull request.
+Start with the [setup and recovery guide](docs/INSTALL.md). For a suspected vulnerability, unintended control, unexpected schedule changes or exposed data, follow [private reporting](SECURITY.md#report-a-concern-privately) before opening any issue or pull request.
 
 ## Report a problem
 
@@ -11,7 +11,7 @@ Start with the [setup and recovery guide](docs/INSTALL.md). For a suspected vuln
 3. For Bluetooth access, share only the host check’s short `result` category. For editor problems, describe what appeared.
 4. Separate what Home displayed, what the timer reported and what happened to actual flow. Use only observations you already have. Never repeat a watering command to collect evidence.
 
-Leave out raw logs, configuration, setup or status JSON, identifiers, pairing and account information, screenshots of real systems, precise times, schedules, locations, drafts, forecasts, backups and captures. A few individually harmless details can reveal a household routine when combined.
+Leave out raw logs, configuration, setup or status JSON, identifiers, pairing and account information, screenshots of real systems, precise times, schedules, remembered plans, receipts, journals, locations, drafts, forecasts, backups and captures. A few individually harmless details can reveal a household routine when combined.
 
 ## Submit a change
 

@@ -23,8 +23,8 @@ function normalize(config) {
 // could select a different release during an update. Recheck the bytes in
 // the unprivileged child before running them, including on ordinary accounts.
 const workerPath=join(__dirname,'transport.py')
-const workerSize=18830
-const workerHash='8743280f6a65205768f2c83bb6275eba892e62a4a3532f66ae1ad8ca6e2db038'
+const workerSize=19871
+const workerHash='97fa42ba6e5f6be6d5fbd9b7c838c5146a946bed68180bc4715d8223b048cec8'
 const loader=`import os, hashlib
 if os.geteuid()==0: raise SystemExit(1)
 with open(3,'rb') as worker:
@@ -177,6 +177,11 @@ class Adapter {
       profile?.child===this.child && Number.isSafeInteger(limit) &&
       profile.limit===this.maximumDuration && profile.limit===limit
   }
+  retireCommand(signal) {
+    const op=this.operations.get(signal)
+    if (op?.sent && this.lastSample?.mode==='countdown' && this.ownsSample(signal))
+      this.detach(new Error('Not confirmed'),op.child)
+  }
   detach(error = new Error('Link unavailable'), child = this.child) {
     if (!child || child !== this.child) return
     this.child = undefined
@@ -279,7 +284,7 @@ class Adapter {
       if (!result || result.error) {
         const reason=['connect-timeout','link-transient','att-denied','service-mismatch',
           'characteristic-mismatch','unknown-state','account','capabilities','stale',
-          'status-format','busy','ack','start-unconfirmed','stop-unconfirmed'].includes(result?.error)
+          'status-format','check-rain','busy','ack','start-unconfirmed','stop-unconfirmed'].includes(result?.error)
           ? result.error : 'transport'
         return this.detach(new Error(reason),c)
       }
@@ -428,15 +433,16 @@ class Adapter {
     const work=x.sampleMs===undefined ? 0 : x.sampleMs
     const deliveryAgeMs=Number.isSafeInteger(work) && work>=0 ? at-sent-work : NaN
     if (!(at<until && deliveryAgeMs>=0 && deliveryAgeMs<3000) ||
-       !['manual','idle'].includes(x.mode) || !Number.isInteger(x.seconds) ||
+       !['manual','idle','countdown'].includes(x.mode) || !Number.isInteger(x.seconds) ||
        (x.mode==='idle') !== (x.seconds===0) || x.seconds<0 || x.seconds>MAX_MANUAL_SECONDS ||
-       (x.mode==='manual' && deliveryAgeMs>=1000*x.seconds)) {
+       (x.mode!=='idle' && deliveryAgeMs>=1000*x.seconds) ||
+       (x.mode==='countdown' && (x.sampleMs===undefined || work<1200))) {
       this.detach(undefined,child)
       throw new Error('Unverified')
     }
     this.idleSample=x.mode==='idle'
     this.lastSample={child,signal,mode:x.mode,startCheck:startCheck===true}
-    return {verified:true,at,deliveryAgeMs,active:x.mode==='manual',seconds:x.seconds,mode:x.mode,sequence:++this.sequence}
+    return {verified:true,at,deliveryAgeMs,active:x.mode!=='idle',seconds:x.seconds,mode:x.mode,sequence:++this.sequence}
   }
   async request(op,signal,valveLimit) {
     const child=this.child

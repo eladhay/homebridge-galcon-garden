@@ -2,11 +2,11 @@
 
 ## Report a concern privately
 
-Use GitHub’s private vulnerability reporting for suspected vulnerabilities, unintended valve control or exposure of private data. **Check that the private form is available before sharing anything.** Open the [repository security page](https://github.com/eladhay/homebridge-galcon-garden/security) and look for **Report a vulnerability**. If offered, use the [private report form](https://github.com/eladhay/homebridge-galcon-garden/security/advisories/new). Availability depends on repository settings. See [GitHub’s reporting instructions](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately).
+Use GitHub’s private vulnerability reporting for suspected vulnerabilities, unintended valve control, unexpected schedule changes or exposure of private data. **Check that the private form is available before sharing anything.** Open the [repository security page](https://github.com/eladhay/homebridge-galcon-garden/security) and look for **Report a vulnerability**. If offered, use the [private report form](https://github.com/eladhay/homebridge-galcon-garden/security/advisories/new). Availability depends on repository settings. See [GitHub’s reporting instructions](https://docs.github.com/en/code-security/how-tos/report-and-fix-vulnerabilities/report-privately).
 
 If the form is unavailable, keep the details private. Use an existing trusted maintainer contact if you have one. Otherwise, if you are comfortable making a public request, choose **Request a private contact** in Issues and submit the generic request unchanged. Your username and that request will be public. If neither option is available, wait for a private channel. Never disclose the concern in a public issue, pull request, comment or CI run.
 
-In the private report give the affected revision, impact, safe reproduction using synthetic data if available and any recovery steps. Never start real water to reproduce a fault.
+In the private report give the affected revision, impact, safe reproduction using synthetic data if available and any recovery steps. Never start real water or change a program to reproduce a fault. Keep local builds, remembered plans and save receipts out of reports.
 
 The discovery and status JSON both contain the timer’s Bluetooth address. An expired selection still reveals it. For [Bluetooth access problems](CONTRIBUTING.md#report-a-problem), share only the host check’s `result` value. Keep both JSON objects, pairing codes, QR codes, timer names, locations and account details private. Leave out logs, screenshots of real settings, device captures, configuration, backups, drafts and forecast files.
 
@@ -15,6 +15,11 @@ The discovery and status JSON both contain the timer’s Bluetooth address. An e
 1. Check the actual valve immediately. Use the local shutoff if needed. Never repeat an uncertain Start. Closing an app or disconnecting the bridge cannot stop water.
 2. With water confirmed off, disable affected automations and manual watering. Review who has access to Apple Home and bridge settings. **Enable Zone** alone cannot stop a run or pause a native program.
 3. Follow the [recovery guide](docs/INSTALL.md#troubleshooting-and-rollback). Recheck the intended timer in status-only mode before restoring control.
+4. If a schedule may have changed, check the active program and **Next irrigation** in Galcon BT. Preserve the private records and [verify an interrupted save](docs/CONFIG.md#verify-an-interrupted-save). Never repeat an uncertain Save.
+
+## Local rain records
+
+Keep the complete profile under the same Homebridge account. Protect its backups like the live settings. Never share the local marker or journal, even in a support request. If the profile changes unexpectedly, preserve it and [check the record](docs/WEATHER.md#local-rain-history). Creating a replacement can lose the link with earlier history.
 
 ## Old settings windows
 
@@ -28,7 +33,11 @@ This safeguard depends on the bridge seeing the change and retaining its accesso
 
 Anyone with Plugin Config access can [read a stored program](docs/CONFIG.md#read-the-stored-program) on a linked, enabled timer, including while manual control is enabled. This can reveal household routines. The manual-access view allows one session refresh and checks for idle before and after two matching program reads. It issues no copy or change authorization. It can occupy Bluetooth briefly. Use it between runs.
 
-This package does not include a timer program writer. Status-only access can still reveal schedules. Restrict access to Plugin Config, local accounts and backups. Keep actual watering times, exact event dates and locations out of reports.
+**Treat Plugin Config access as permission to change future watering.** On a [compatible Linux UI X installation](docs/INSTALL.md#requirements-for-schedule-changes), a settings user with a saved **Status only** link can remember supported programs. Reviewing and saving changes require the additional [schedule permission](docs/CONFIG.md#allow-schedule-edits) in the saved configuration. This is a safeguard against accidental edits. Anyone who can change the dashboard settings can grant it. Home cannot Start or Stop in that mode. A saved schedule can run with the bridge offline. The dashboard confirmation is part of the workflow. It cannot authenticate the person using the dashboard or protect against malicious code on the host.
+
+With manual access on, the editor can list remembered plans and compare displayed fields. A pending save can trigger a warning. Capturing a plan, editing the timer and settling a receipt require a saved status-only link. You can settle a pending receipt with schedule editing off. Never assume that turning off editing undoes an earlier save. Never revoke Stop during a run.
+
+The installed helper keeps complete program records and a save journal in `.galcon-program` beside `config.json`. The journal can reveal dates and changes. Keep the directory, backups, dashboard logs and local accounts private. Restrict the directory to its owner. The checksums detect some damage. They cannot detect replacement of the entire history with an older copy. **Never delete, copy between installations or roll back these records to clear a block.** If an expected record is missing, stop editing and [check the timer independently](docs/CONFIG.md#verify-an-interrupted-save).
 
 ### How Garden detects a busy bridge
 

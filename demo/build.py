@@ -11,7 +11,7 @@ target=here/'Galcon-Setup-Preview.html'
 editor=core/'homebridge-ui/public/index.html'
 preview=here/'Galcon-Plugin-Config.html'
 weather=here/'Galcon-Rain-Check.html'
-shared={'COMMON':'common.js','PLANNER':'planner.js','RAIN':'rain.js','DRAFT':'draft.js',
+shared={'COMMON':'common.js','PLANNER':'../homebridge-ui/rain/planner.js','RAIN':'../homebridge-ui/rain/rain.js','DRAFT':'../homebridge-ui/rain/draft.js',
         'DRAFT_UI':'draft-ui.js','PAUSE_UI':'pause-ui.js','WEEKLY_UI':'weekly-ui.js'}
 
 def bundle(base,mapping):
@@ -97,7 +97,11 @@ def host_editor(*,full=True,installed=True):
     shell=shell.replace('__GARDEN_PROJECT__',project_links(full))
     # Only the installed UI X page can offer local discovery. Other hosts
     # may log requests and the offline practice page accepts samples only.
+    marker=' data-schedule-editor="1"'
+    assert shell.count(marker)==1
     if not enabled:
+        shell=shell.replace(marker,'')
+        shell=shell[:shell.index('    <details id="gg-history"')]+shell[shell.index('    <details id="gg-learn"'):]
         shell=shell[:shell.index('      <div id="gg-bluez-check"')]+'''    </section>
 '''+shell[shell.index('    <label id="gg-paste"'):]
     assert shell.count('__DRAFT_PANEL__')==1
@@ -145,7 +149,7 @@ def rain_page(initial=None):
           plan=dict(days=[0,1,2,3,4,5,6],starts=['07:30',None,None,None]),
           rain=dict(enabled=False,chance=60,minimum=2))}
     script=''
-    for var,path in [('Plan','planner.js'),('Draft','draft.js'),('Rain','rain.js'),
+    for var,path in [('Plan','../homebridge-ui/rain/planner.js'),('Draft','../homebridge-ui/rain/draft.js'),('Rain','../homebridge-ui/rain/rain.js'),
                      ('Provider','../tools/forecast-client.js'),('factory','rain-window.js')]:
         body=(here/path).read_text()
         script+='const '+var+'=(()=>{const module={exports:{}}\n'+body+'\nreturn module.exports})()\n'

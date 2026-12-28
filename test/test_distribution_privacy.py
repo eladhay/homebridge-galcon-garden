@@ -93,6 +93,71 @@ class DistributionPrivacy(unittest.TestCase):
         count = audit.check_tree()
         print(f'Checked {count} source files.')
 
+    def test_scheduler_boundary(self):
+        meta = json.loads((audit.ROOT / 'package.json').read_bytes())
+        paths = set(audit.SCHEDULER_MODULES)
+        self.assertEqual(len(paths), 11)
+        self.assertTrue(paths <= audit.standard_files(meta))
+        legacy = dict(meta, files=sorted(set(meta['files']) - paths - set(audit.RAIN_SETUP)))
+        legacy.pop('galconScheduleEditor')
+        self.assertFalse(paths & audit.standard_files(legacy))
+        reader = 'homebridge-ui/weekly.js'
+        self.assertIn(reader, audit.standard_files(legacy))
+        original = (audit.ROOT / reader).read_bytes()
+        audit.inspect(reader, original)
+        with self.assertRaises(audit.Finding):
+            audit.inspect(reader, original + b' ')
+        with self.assertRaises(audit.Finding):
+            audit.inspect(reader.upper(), original)
+        with self.assertRaises(audit.Finding):
+            audit.standard_files(dict(meta, files=[p for p in meta['files'] if p != reader]))
+        for path in paths:
+            with self.assertRaises(audit.Finding):
+                audit.inspect(path, (audit.ROOT / path).read_bytes() + b' ')
+            for changed in (dict(meta, files=[p for p in meta['files'] if p != path]),
+                            dict(legacy, files=legacy['files'] + [path])):
+                with self.assertRaises(audit.Finding):
+                    audit.standard_files(changed)
+        for changed in (dict(meta, galconProgramPilot=1), dict(meta, private=False),
+                        dict(meta, galconScheduleEditor=True), dict(meta, galconScheduleEditor=1.0),
+                        dict(meta, galconScheduleEditor=None), dict(meta, galconScheduleEditor=2),
+                        dict(meta, files=meta['files'] + ['schedule/more.py'])):
+            with self.assertRaises(audit.Finding):
+                audit.standard_files(changed)
+
+    def test_source_only_rain_studies(self):
+        for label in ('window', 'history', 'review'):
+            path = 'diagnostics/rain-' + label + '.cjs'
+            self.assertEqual(audit.check_path(path).as_posix(), path)
+        for path in ('diagnostics/rain-host.cjs', 'diagnostics/rain-owner.cjs', 'diagnostics/rain-other.js',
+                     'Diagnostics/RAIN-profile.cjs', 'diagnostics/rain-folder/test.cjs',
+                     'diagnostics/rain-review.cjs/extra.js'):
+            with self.assertRaises(audit.Finding):
+                audit.check_path(path)
+
+    def test_local_history_boundary(self):
+        meta = json.loads((audit.ROOT / 'package.json').read_bytes())
+        files = meta['files']
+        paths = set(audit.RAIN_SETUP)
+        self.assertEqual(len(paths), 11)
+        self.assertTrue({'homebridge-ui/rain/advice.cjs', 'homebridge-ui/rain/compare.cjs'} <= paths)
+        self.assertTrue(paths <= audit.standard_files(meta))
+        for path in paths:
+            with self.assertRaises(audit.Finding):
+                audit.inspect(path, (audit.ROOT / path).read_bytes() + b' ')
+            with self.assertRaises(audit.Finding):
+                audit.standard_files(dict(meta, files=[p for p in files if p != path]))
+        for path in ('diagnostics/rain-window.cjs', 'diagnostics/rain-host.cjs',
+                     'diagnostics/rain-history.cjs', 'diagnostics/rain-review.cjs',
+                     'homebridge-ui/rain/extra.cjs', 'homebridge-ui/Rain/forecast.js',
+                     'tools/forecast-client.js'):
+            with self.assertRaises(audit.Finding):
+                audit.standard_files(dict(meta, files=files + [path]))
+        legacy = dict(meta, files=sorted(set(files) - set(audit.SCHEDULER_MODULES)))
+        legacy.pop('galconScheduleEditor')
+        with self.assertRaises(audit.Finding):
+            audit.standard_files(legacy)
+
     def test_checkout_modes(self):
         row = b'100644 ' + b'0'*40 + b' 0\t'
         self.assertEqual(list(audit.index_names(row + b'new/file.py\0')), ['new/file.py'])
@@ -130,8 +195,25 @@ class DistributionPrivacy(unittest.TestCase):
         names = ('Garden-weekly-comparison.json', 'Garden-weekly-comparison (1).json',
                  'Garden-cyclic-comparison.json', 'Garden-cyclic-comparison 2.json',
                  'controller.json', 'AccessoryInfo.020102030405.json')
+        names += ('.galcon-program/receipt/history', '.galcon-program/one.sock',
+                  '.galcon-program/saved-plan')
+        names += ('history', 'checksums', 'settling', 'one.sock', 'receipt/history',
+                  'receipt/checksums', 'receipt/settling', 'weekly', 'weekly-14', 'weekly-05',
+                  'weekly-sun-mon-tue', 'weekly-sun-wed-thu', 'weekly-mon-wed-fri',
+                  'weekly-mon-sat', 'today-3', 'tomorrow-3', 'tomorrow-4', 'tomorrow-6',
+                  'weekly-1', 'today-3-short', 'tomorrow-3-short')
+        journal = 'rain-' + '01af' * 16
+        names += ('rain-owner', 'head', 'pending', '.galcon-rain/rain-owner',
+                  '.galcon-rain/notes.md', '.galcon-rain/' + journal + '/head',
+                  '.galcon-rain/' + journal + '/pending', journal + '/head',
+                  journal + '/pending', journal + '/copy.txt')
         protected = [prefix + name for prefix in ('', 'downloads/') for name in names]
         controls = ['package.json', 'config.schema.json', 'tools/paired/package.json']
+        controls += ['docs/history/details.md', 'docs/weekly/guide.md', 'docs/weekly-1/guide.md',
+                     'docs/checksums/index.md', 'docs/weekly-1.md', 'test/weekly-plan.test.cjs']
+        controls += ['test/rain-owner.cjs', 'diagnostics/rain-history.cjs', 'test/rain-history.test.cjs',
+                     'docs/rain-owner.md', 'docs/head/title.md', 'docs/pending/index.md',
+                     journal[:-1] + '/example.txt', journal[:-1] + 'z/example.txt']
         with TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
 
@@ -158,6 +240,66 @@ class DistributionPrivacy(unittest.TestCase):
                     audit.check_path(name)
             with self.assertRaises(audit.Finding):
                 audit.check_tree(root)
+
+    def test_schedule_receipt_copies(self):
+        meta = dict(name='homebridge-galcon-garden', version='1.0.0', private=True,
+                    files=['README.md'])
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            manifest = json.dumps(meta).encode()
+            (root / 'package.json').write_bytes(manifest)
+            row = dict(attempt='a' * 48, binding='b' * 64, before=8, after=9, created=1)
+            packed = json.dumps(row, sort_keys=True, separators=(',', ':')).encode()
+            for data in (b'weekly-1\n' + packed + b'\noriginal\n', packed,
+                         json.dumps({'binding': row['binding']}, indent=2).encode(),
+                         json.dumps({'attempt': row['attempt']}).replace('"', '&quot;').encode()):
+                (root / 'README.md').write_bytes(data)
+                self.assertEqual(audit.text_issue(data, 'README.md'), 'schedule receipt')
+                with self.assertRaises(audit.Finding):
+                    audit.check_tree(root)
+                with self.assertRaises(audit.Finding):
+                    audit.check_archive(package([('package.json', manifest), ('README.md', data)]), root)
+            example = b'Preserve the receipt history. Example: {"attempt":"pending","binding":null}.'
+            (root / 'README.md').write_bytes(example)
+            self.assertEqual(audit.check_tree(root), 2)
+            self.assertEqual(audit.check_archive(
+                package([('package.json', manifest), ('README.md', example)]), root), 2)
+
+    def test_rain_profile_copies_and_exported_history(self):
+        journal = 'rain-' + 'da01' * 16
+        meta = dict(name='homebridge-galcon-garden', version='1.0.0', private=True,
+                    files=['README.md'])
+        for name in ('.galcon-rain/rain-owner', 'downloads/rain-owner',
+                     journal + '/head', 'copy/' + journal + '/pending',
+                     'copy/' + journal + '/notes.md'):
+            with self.assertRaises(audit.Finding):
+                audit.standard_files(dict(meta, files=[name]))
+        with TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            manifest = json.dumps(meta).encode()
+            (root / 'package.json').write_bytes(manifest)
+            (root / journal).mkdir()
+            with self.assertRaises(audit.Finding):
+                audit.check_tree(root)
+            (root / journal).rmdir()
+            # Detached records can lose their original names. Test both journal
+            # formats, including the initial empty record and a copied path.
+            tag = b'a' * 64
+            for data in (b'GGR1\0' + bytes(range(32)),
+                         b'[1,0,0,[]]\n' + tag + b'\n',
+                         b'[1,0,21600000,[60000]]\n' + tag + b'\n',
+                         b'[2,0,180000,[60000,120000]]\r\n' + tag + b'\r\n',
+                         ('copy/' + journal + '/head').encode()):
+                (root / 'README.md').write_bytes(data)
+                with self.assertRaises(audit.Finding):
+                    audit.check_tree(root)
+                with self.assertRaises(audit.Finding):
+                    audit.check_archive(package([('package.json', manifest), ('README.md', data)]), root)
+            example = b'Use rain-owner and rain-history.cjs. GGR1\\0\n[1,0,0,[]]\nExample only.'
+            (root / 'README.md').write_bytes(example)
+            self.assertEqual(audit.check_tree(root), 2)
+            self.assertEqual(audit.check_archive(
+                package([('package.json', manifest), ('README.md', example)]), root), 2)
 
     def test_new_export_paths_and_links(self):
         with TemporaryDirectory() as tmp:

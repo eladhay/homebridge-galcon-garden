@@ -80,7 +80,7 @@ class Valve {
   }
   checkProgress(x) {
     const program = this.programVeto
-    if (x.mode === 'program') {
+    if (x.mode === 'program' || x.mode === 'countdown') {
       const current = programWindow(program?.current,x)
       if (!current) {
         // Another run can begin without an idle sample between runs. Two
@@ -162,7 +162,7 @@ class Valve {
       throw new ValveError('unknown')
     }
   }
-  async observe(signal,startCheck=false) {
+  async observe(signal,startCheck=false,firstCountdown) {
     this.#checkTime(signal)
     const started = this.clock()
     // A replacement display link shares the operation clock with the
@@ -187,7 +187,7 @@ class Valve {
       // original rejection for recovery, control and Home's error mapping.
       if (op.kind==='read') {
         const reason=error?.message
-        if (reason==='unknown-state' || reason==='status-format') op.statusIssue=reason
+        if (reason==='unknown-state' || reason==='status-format' || reason==='check-rain') op.statusIssue=reason
       }
       throw error
     }
@@ -200,11 +200,41 @@ class Valve {
         !Number.isFinite(deliveryAgeMs) || deliveryAgeMs<0 || deliveryAgeMs>x.at-started ||
         !Number.isInteger(x.seconds) || x.seconds < 0 || x.seconds > MAX_MANUAL_SECONDS ||
         typeof x.active !== 'boolean' || x.active !== (x.seconds > 0) ||
-        (x.active ? !['manual','program'].includes(x.mode) : x.mode !== 'idle')) {
+        (x.active ? !['manual','program','countdown'].includes(x.mode) : x.mode !== 'idle')) {
       throw new ValveError('unknown')
     }
     this.sequence = x.sequence
-    this.checkProgress(x)
+    if (x.mode==='countdown') {
+      // Protect this observation before yielding. No preflight, command
+      // confirmation or queued tap may adopt the second refresh.
+      op.canJoin=false
+      this.latest=undefined
+      try { this.checkProgress(x) }
+      finally {
+        // Python has deliberately left its original confirmation pending.
+        // A future independent read must not use that command worker.
+        if (op.dispatched) this.io.retireCommand?.(signal)
+      }
+      if (op.dispatched) throw new ValveError('unknown')
+      if (op.kind!=='read' || this.stopWaiting) throw new ValveError('busy')
+      if (!this.io.child || this.io.ownsSample?.(signal)!==true ||
+          this.io.pinWorker?.(signal)!==true) throw new ValveError('unknown')
+      if (!firstCountdown) {
+        if (x.seconds<2) throw new ValveError('unknown')
+        return this.observe(signal,false,{at:x.at,age:deliveryAgeMs,seconds:x.seconds,worker:this.io.child})
+      }
+      // Require two distinct refreshes on one worker. Include the full
+      // possible delivery delay of either reading in the comparison.
+      const gap=x.at-firstCountdown.at
+      const drop=(firstCountdown.seconds-x.seconds)*1000
+      const shortest=gap-deliveryAgeMs, longest=gap+firstCountdown.age
+      if (firstCountdown.worker!==this.io.child || drop<=0 || shortest<1000 ||
+          longest>5000 || longest-drop>1500 || drop-shortest>1500)
+        throw new ValveError('unknown')
+    } else {
+      if (firstCountdown) throw new ValveError('unknown')
+      this.checkProgress(x)
+    }
     // Only age the display. Keep the later local receipt for the duplicate
     // Start guard, so delivery delay cannot shorten its protection.
     this.latest = { active: x.active, seconds: x.seconds, mode: x.mode, at: x.at, deliveryAgeMs }
@@ -635,7 +665,7 @@ class Valve {
     this.#checkTime(signal)
     if (value && this.duration>this.maximumDuration) throw new ValveError('invalid')
     if (value && (this.pending.cancelStart || this.pending.intent?.veto)) throw new ValveError('busy')
-    if (before.mode === 'program') throw new ValveError('busy')
+    if (!['idle','manual'].includes(before.mode)) throw new ValveError('busy')
     if (before.active === Boolean(value)) return before
     this.#checkTime(signal)
     if (this.snapshot()?.mode!==before.mode || this.io.ownsSample?.(signal)===false ||

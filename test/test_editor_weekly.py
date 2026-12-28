@@ -518,7 +518,7 @@ class EditorWeekly(unittest.TestCase):
                 self.assertFalse(self.device.sent)
                 self.sleep.assert_not_called()
 
-    def test_only_idle_or_exhausted_stored_connections_report_loss(self):
+    def test_only_idle_or_exhausted_stored_or_rain_connections_report_loss(self):
         class OtherLoss(weekly.transport.ConnectLost):
             pass
 
@@ -531,10 +531,10 @@ class EditorWeekly(unittest.TestCase):
             ):
                 with self.subTest(args=args, failure=failure):
                     self.sleep.reset_mock()
-                    if args == PROGRAM_STATUS and lost:
+                    if args in (PROGRAM_STATUS, RAIN) and lost:
                         def fail(*_):
                             raise failure(number, 'connect')
-                        devices = self.program_attempt(fail, outcome=76)
+                        devices = self.program_attempt(fail, outcome=76, rain=args == RAIN)
                         self.assertEqual(len(devices), 2)
                         self.assertTrue(all(not d.sent for d in devices))
                     else:
@@ -543,7 +543,7 @@ class EditorWeekly(unittest.TestCase):
                         self.assertFalse(self.device.sent)
                         self.sleep.assert_not_called()
 
-    def program_attempt(self, connect, *, outcome=1, frame=None, closing=None):
+    def program_attempt(self, connect, *, outcome=1, frame=None, closing=None, rain=False):
         """Distinct, exhaustible socket lifetimes and real reader locks."""
         self.now = 0
         self.pipe.poll.return_value = [(1, select.POLLOUT)]
@@ -560,7 +560,7 @@ class EditorWeekly(unittest.TestCase):
             self.assertTrue(all(d.fileno() < 0 for d in devices))
             index = len(devices)
             raw = frame or week()
-            device = RequestDevice(first=raw, second=raw)
+            device = Gapped() if rain else RequestDevice(first=raw, second=raw)
             device.fileno = Mock(return_value=10 + index)
             device.setblocking = Mock()
             devices.append(device)
@@ -584,22 +584,77 @@ class EditorWeekly(unittest.TestCase):
         with patch.object(weekly.socket, 'socket', side_effect=opening), \
                 patch.object(weekly, 'connect_once', side_effect=attempt), \
                 redirect_stdout(StringIO()) as out, redirect_stderr(StringIO()) as err:
-            code = editor.main(PROGRAM_STATUS)
+            code = editor.main(RAIN if rain else PROGRAM_STATUS)
         self.assertEqual((out.getvalue(), err.getvalue()), ('', ''))
         self.assertEqual(code, outcome)
         if code:
             self.write.assert_not_called()
         else:
-            self.write.assert_called_once_with(1, ((CYCLIC_LINE if frame else LINE) + '\n').encode())
+            line = 'Garden rain indicator | 7' if rain else (CYCLIC_LINE if frame else LINE)
+            self.write.assert_called_once_with(1, (line + '\n').encode())
         self.assertEqual(events, ['open', 'connect', 'close'] * len(devices))
         self.assertLessEqual(self.refresh.call_count, 1)
         self.assertTrue(all(not d.sent for d in devices[:-1]))
         return devices
 
+    def test_rain_open_can_recover_before_discovery_and_refreshes_only_once(self):
+        self.status_clock()
+        with open(weekly.__file__, 'rb') as other:
+            def held():
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            def attempt(index, device, peer, guard):
+                held()
+                guard()
+                if not index:
+                    self.advance(10800)
+                    raise weekly.transport.PendingConnectLost(errno.EIO, 'lost')
+                device.status = bytes((88, 0, 0, 0, 0, 179, 7))
+            first, second = self.program_attempt(attempt, rain=True, outcome=0, closing=lambda *_: held())
+            self.assertFalse(first.sent)
+            self.assertEqual([p for p in second.sent if p[0] not in (8, 16)], [REFRESH, STATUS, STATUS])
+            fcntl.flock(other, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def test_rain_open_stops_on_expiry_client_loss_worker_or_any_communication(self):
+        self.status_clock()
+        for stage in ('deadline', 'cancelled', 'busy', 'after-open', 'discovery', 'refresh', 'status'):
+            with self.subTest(stage=stage), open(weekly.transport.__file__, 'rb') as worker:
+                def fail():
+                    raise weekly.transport.ConnectLost(errno.ETIMEDOUT, 'lost')
+                def attempt(index, device, peer, guard):
+                    guard()
+                    if stage == 'deadline':
+                        self.advance(13000)
+                        fail()
+                    if stage == 'cancelled':
+                        self.pipe.poll.return_value = []
+                        fail()
+                    if stage == 'busy':
+                        self.assertTrue(weekly.transport.mark_worker(worker))
+                        fail()
+                    if stage == 'after-open':
+                        self.pipe.poll.return_value = []
+                        return
+                    reply = device.recv
+                    def receive(size):
+                        last = device.sent[-1]
+                        if stage == 'discovery' or last == (REFRESH if stage == 'refresh' else STATUS):
+                            fail()
+                        return reply(size)
+                    device.recv = receive
+                # Only the opening deadline qualifies. Discovery and later failures stay unknown.
+                outcome = {'deadline': 76, 'busy': 75}.get(stage, 1)
+                devices = self.program_attempt(attempt, rain=True, outcome=outcome)
+                self.assertEqual(len(devices), 1)
+                sent = devices[0].sent
+                self.assertEqual(sent.count(REFRESH), int(stage in ('refresh', 'status')))
+                self.assertEqual(sent.count(STATUS), int(stage == 'status'))
+                self.assertEqual(bool(sent), stage in ('discovery', 'refresh', 'status'))
+
     def test_stored_reopens_once_before_discovery_with_original_reader_lock(self):
         self.status_clock()
-        for failure, ms, frame in ((weekly.transport.ConnectLost, 4000, None),
-                                   (weekly.transport.PendingConnectLost, 11000, cycle())):
+        for failure, ms, frame in ((weekly.transport.ConnectLost, 5738, None),
+                                   (weekly.transport.PendingConnectLost, 9694, cycle())):
             with self.subTest(failure=failure), open(weekly.__file__, 'rb') as other:
                 def locked():
                     with self.assertRaises(BlockingIOError):
@@ -611,7 +666,7 @@ class EditorWeekly(unittest.TestCase):
                         self.advance(ms)
                         raise failure(errno.EIO if frame else errno.EHOSTUNREACH, 'connect')
                     self.assertGreater(self.now, ms)
-                    self.advance(1500)
+                    self.advance(2400)
                 def sleep(seconds):
                     locked()
                     self.advance(round(seconds*1000))
@@ -810,7 +865,7 @@ class EditorWeekly(unittest.TestCase):
                         self.now = 13000
                 def attempt(index, device, peer, guard):
                     if not index:
-                        self.now = {'first':13000, 'delay':12999}.get(stage, 11000)
+                        self.now = {'first':13000, 'delay':12999}.get(stage, 9694)
                         raise weekly.transport.ConnectLost(errno.ENOTCONN, 'connect')
                     if stage == 'post-connect':
                         def late(_):
@@ -915,7 +970,7 @@ class EditorWeekly(unittest.TestCase):
 
                 def attempt(index, device, peer, guard):
                     if not index:
-                        self.advance(11000)
+                        self.advance(9694)
                         raise weekly.transport.PendingConnectLost(errno.EIO, 'connect')
                     lib.return_value.bind.return_value = 0
                     lib.return_value.connect.return_value = -1

@@ -4,9 +4,9 @@ about: Ask a public question using a short description and software versions.
 title: "[Setup] "
 ---
 
-**This issue and its title are public.** If you suspect a vulnerability, unexpected watering or exposed data, stop here and follow [private reporting](https://github.com/eladhay/homebridge-galcon-garden/security/policy). Never repeat a command to collect evidence.
+**This issue and its title are public.** If you suspect a vulnerability, unexpected watering, unintended program changes or exposed data, stop here and follow [private reporting](https://github.com/eladhay/homebridge-galcon-garden/security/policy). Never repeat a command to collect evidence.
 
-Describe the issue in your own words. Leave out attachments, screenshots, logs, identifiers, pairing details, setup or status JSON, settings, locations, schedules, drafts, forecasts, captures and exact event times.
+Describe the issue in your own words. Leave out attachments, screenshots, logs, identifiers, pairing details, setup or status JSON, settings, locations, schedules, remembered plans, receipts, journals, drafts, forecasts, captures and exact event times.
 
 ## Environment
 

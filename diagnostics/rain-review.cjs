@@ -13,22 +13,9 @@ const Provider = require('../tools/forecast-client')
 const {openRainHistory} = require('./rain-history.cjs')
 const freeze=Object.freeze
 const blocked=reason=>freeze({decision:'blocked',reason})
-const limit=8000
+const limit=8000, indicatorLimit=50000
 
-// Track both extremes from the first sample. Restarting at the end of
-// storage can put an observation on the wrong side of a start or expiry.
-function advance(previous,origin,at,tick) {
-  if (!Number.isSafeInteger(at)||at<0||!Number.isFinite(tick)||tick<0||
-      (previous&&!Rain.clockOK(previous.at,previous.tick,at,tick))||
-      (origin&&!Rain.clockOK(origin.at,origin.tick,at,tick))) throw Error('Clock unavailable')
-  if (!previous) return {at,tick,earliest:at,latest:at}
-  const elapsed=tick-previous.tick
-  const earliest=Math.min(at,previous.earliest+Math.floor(elapsed))
-  const latest=Math.max(at,previous.latest+Math.ceil(elapsed))
-  // Reject accumulated uncertainty even if each individual step passed.
-  if (latest-earliest>2000) throw Error('Clock uncertainty')
-  return {at,tick,earliest,latest}
-}
+const {advance}=require('../homebridge-ui/rain/compare.cjs')
 
 // A future trusted reader must supply the actual request start on both
 // clocks and independent controller data. A planner cannot supply these.
@@ -89,7 +76,24 @@ function observePeriod(binding,{mode,zone,minutes,plan},summary,anchor,onRelease
   }
 }
 
-function prepareRainReview({root,key,clock,get,draft,latitude,longitude,from,hours,localUntil}) {
+// Bind a trusted UI X reader to the saved link before review. Use a
+// dedicated reader. Its normal timeout, identity and permission checks apply.
+// Closing a review discards late answers. It never closes a shared editor.
+function bindRainIndicator(reader,{address,addressType,enableControl}) {
+  if (typeof enableControl!=='boolean') throw Error('Missing access mode')
+  const confirm=enableControl?'view-rain':'rain-status'
+  const body=freeze({address,addressType,confirm})
+  const read=enableControl?reader.viewRain:reader.rainStatus
+  if (typeof read!=='function') throw Error('Missing rain reader')
+  return signal=>{
+    signal.throwIfAborted()
+    return read(body)
+  }
+}
+
+function prepareRainReview({root,key,clock,get,readIndicator,draft,latitude,longitude,from,hours,localUntil,...extra}) {
+  // Never reinterpret a stored-program request as an indicator study.
+  if (Object.keys(extra).length) throw Error('Review unavailable')
   let state='ready',initial,last,stop,report,forecast,first
   let compare,release,observing=false
   function sample() {
@@ -127,35 +131,77 @@ function prepareRainReview({root,key,clock,get,draft,latitude,longitude,from,hou
     release=undefined
     stop?.()
   }
-  async function request(seen,currentDraft,shareArea) {
+  // A local check and sharing an area each require an explicit decision.
+  // The trusted host cancels on a new link, change of draft or revocation.
+  // Neither the last byte nor the history establishes who paused a timer.
+  async function request(seen,currentDraft,consent) {
     if (state!=='ready') return blocked('closed')
     state='reading'
-    let timer
+    let timer,stage='indicator'
+    const approved=()=>same(snapshotEvidence(consent),{checkTimer:true,shareArea:true})
+    // Disk checks can block. Recheck consent and time after reading history.
+    function veto(){
+      const reason=history.conflict(from)
+      return reason || (state!=='reading' || !approved() ? 'consent' : null)
+    }
     try {
-      if (seen!==summary||currentDraft!==draft||shareArea!==true) return blocked('consent')
-      const began=sample()
-      if (last.latest>from) return blocked('window')
-      const request=Provider.forecastUrl({latitude,longitude,consent:shareArea},true)
+      if (seen!==summary||currentDraft!==draft||!approved()) return blocked('consent')
+      const prior=veto()
+      if (prior) return blocked(prior)
+      const opening=sample()
+      if (opening.latest>from) return blocked('window')
+      if (typeof readIndicator!=='function') return blocked('indicator')
       const control=new AbortController()
-      const interrupted=new Promise((_,reject)=>{
+      const interrupted=new Promise(resolve=>{
         stop=()=>{
-          reject(Error('Cancelled'))
+          resolve(null)
           control.abort()
         }
-        timer=setTimeout(stop,limit)
+        timer=setTimeout(stop,indicatorLimit)
       })
+      if (!approved()) return blocked('consent')
+      const operation=readIndicator(control.signal)
+      const answer=await Promise.race([operation,interrupted])
+      clearTimeout(timer)
+      if (state!=='reading'||control.signal.aborted) return blocked('closed')
+      const reading=snapshotEvidence(answer)
+      if (!Number.isInteger(reading?.indicator)||Object.is(reading.indicator,-0)||
+          reading.indicator<0||reading.indicator>255||
+          !same(reading,{state:'rain-indicator',indicator:reading.indicator}))
+        return blocked('indicator')
+      if (reading.indicator!==0) return blocked('possible-pause')
+
+      // A zero permits only the forecast to proceed. Check
+      // again for a reservation by another process during Bluetooth I/O.
+      // The independent controller proof at reserve() is still mandatory.
+      const request=Provider.forecastUrl({latitude,longitude,consent:true},true)
+      const changed=veto()
+      if (changed) return blocked(changed)
+      const began=sample()
+      if (began.latest>from||Math.max(began.at-opening.at,began.tick-opening.tick)>=indicatorLimit)
+        return blocked('late')
+      stage='forecast'
+      timer=setTimeout(stop,limit)
       const payload=await Promise.race([Provider.download(request,get,control.signal),interrupted])
       const {at:received,tick}=sample()
       if (last.latest>from||Math.max(received-began.at,tick-began.tick)>=limit||
           control.signal.aborted) return blocked('late')
+      if (!approved()) return blocked('consent')
       const text=Rain.encodeForecast({received,payload})
       forecast=freeze({binding,source:'provider',text,tick})
       const results=summary.targets.map(at=>freeze({at,...Rain.assess({
         ...program.rain,kind:'garden',at,asOf:received,received,payload})}))
+      // Storage and assessment take time. Keep the earlier receipt as the
+      // forecast's age origin and check completion separately on both clocks.
+      const after=veto()
+      if (after) return blocked(after)
+      const ready=sample()
+      if (ready.latest>from||Math.max(ready.at-began.at,ready.tick-began.tick)>=limit||
+          control.signal.aborted) return blocked('late')
       report=freeze({summary,received,results:freeze(results),credit:Provider.credit})
       state='reviewed'
       return report
-    } catch { return blocked(state==='closed'?'closed':'forecast') }
+    } catch { return blocked(state==='closed'?'closed':stage) }
     finally {
       clearTimeout(timer)
       stop=undefined
@@ -241,4 +287,4 @@ function prepareRainReview({root,key,clock,get,draft,latitude,longitude,from,hou
   const nearExpiry=(seen,source)=>takeFollowing(seen,source,true)
   return freeze({binding,summary,request,reserve,observe,following,nearExpiry,cancel})
 }
-module.exports={prepareRainReview}
+module.exports={prepareRainReview,bindRainIndicator}

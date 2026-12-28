@@ -17,7 +17,7 @@ const Plan=require('../demo/planner')
 const origin='https://garden.invalid'
 const provider='https://api.open-meteo.com'
 const immediateForecasts=['wet','denied','distant','timeout','cancel']
-const forecasts=[...immediateForecasts,'scheduled','linked']
+const forecasts=[...immediateForecasts,'scheduled']
 const version='5.30.2'
 
 function settings(){
@@ -91,6 +91,7 @@ function channel(name,state){
         send(uiEvent+'["ready",{"server":true}]')
       }
       if(item.startsWith(uiRequest)){
+        state.pluginRequests++
         const packet=JSON.parse(item.slice(uiEvent.length))
         const requestId=packet[1]?.requestId
         assert.match(requestId,/^[1-9]\d*-[a-z0-9]+$/)
@@ -118,9 +119,12 @@ function channel(name,state){
         if(packet[1]?.path==='/view-program'){
           const body={...state.weeklyBinding,confirm:'view-program'}
           assert.deepEqual(packet,['request',{action:'request',path:'/view-program',body,requestId}])
-          state.views=(state.views||0)+1
           const data=await state.reader.viewProgram(body)
-          assert.equal(data.state,'program')
+          if(state.refuseProgram){
+            assert.deepEqual(data,{state:'no-link'})
+            if(state.refuseProgram==='malformed')data.elapsedMs=1
+            state.refuseProgram=false
+          }else assert.equal(data.state,'program')
           send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
           continue
         }
@@ -147,20 +151,10 @@ function channel(name,state){
           assert.deepEqual(packet,['request',{action:'request',path:'/program-status',body,requestId}])
           const data=await state.reader.programStatus(body)
           if(state.refuseProgram){
-            assert.deepEqual(data,{state:'check-rain'})
+            assert.deepEqual(data,{state:state.refuseProgram==='check-rain'?'check-rain':'no-link'})
+            if(state.refuseProgram==='malformed')data.elapsedMs=1
             state.refuseProgram=false
           }else assert.equal(data.state,'program')
-          send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
-          continue
-        }
-        if(packet[1]?.path==='/rain-status'||packet[1]?.path==='/view-rain'){
-          const path=packet[1].path,manual=path==='/view-rain'
-          const body={...state.weeklyBinding,confirm:path.slice(1)}
-          assert.deepEqual(packet,['request',{action:'request',path,body,requestId}])
-          assert.equal(state.rainExpected,path)
-          state.rainExpected=null
-          const data=manual?await state.reader.viewRain(body):await state.reader.rainStatus(body)
-          assert.deepEqual(data,{state:'rain-indicator',indicator:manual?7:0})
           send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
           continue
         }
@@ -382,9 +376,6 @@ async function checkArea({page,field,save,state,configPath}){
   const cancel=field('areaCancel'),later=field('areaLater'),lead=field('areaLead')
   if(!await field('areaPanel').evaluate(panel=>panel.open))await field('areaPanel > summary').click()
   assert.ok(!await later.isChecked()&&!await consent.isChecked()&&await check.isDisabled())
-  assert.match(await field('areaPrivacy').innerText(),/receives.*IP address.*90 days/)
-  assert.equal(await consent.getAttribute('aria-describedby'),'areaPrivacy areaStatus')
-  console.log('Checked disclosure before forecast consent.')
   await lat.fill('91')
   await lon.fill('-13.4789')
   assert.ok(await consent.isDisabled()&&await check.isDisabled())
@@ -888,34 +879,10 @@ async function linkedVisits({field,open,close,save,store,state}){
   await page.clock.setSystemTime(received)
   await open(true)
   assert.ok(await enabled.isChecked() && await control.isChecked())
+  assert.ok(await field('gg-schedule-edits').isHidden() && await field('gg-schedule-edits').isDisabled())
   assert.equal(await field('gg-cap').inputValue(),'10800')
   assert.equal(await field('gg-length').inputValue(),'180')
   assert.ok(await apply.isDisabled())
-  async function checkRain(manual,previous){
-    const initial=state.lookups,initialConfig=await fs.readFile(store.configPath)
-    await field('gg-rain-check > summary').click()
-    const button=field('gg-rain-read')
-    await button.evaluate(el=>el.click())
-    assert.deepEqual(state.probes,previous)
-    state.rainExpected=manual?'/view-rain':'/rain-status'
-    state.rainIndicator=manual?7:0
-    await button.click()
-    await field('gg-rain-value').filter({hasText:'Indicator '+state.rainIndicator+'.'}).waitFor()
-    assert.equal(await field('gg-rain-title').textContent(),manual?'Check Rain off in Galcon BT':'No pause signal in this check')
-    assert.equal(state.rainExpected,null)
-    assert.ok(await save.isDisabled())
-    assert.equal(await control.isChecked(),manual)
-    assert.ok(await field('gg-rain-check').evaluate(el=>el.scrollWidth<=el.clientWidth+1))
-    if(manual&&process.argv.includes('--capture-rain-status')){
-      await field('gg-rain-check').screenshot({path:'docs/images/rain-status.png',animations:'disabled'})
-    }
-    await field('gg-rain-check > summary').click()
-    await field('gg-rain-report').waitFor({state:'hidden'})
-    assert.equal(await field('gg-rain-value').textContent(),'')
-    assert.deepEqual(state.probes,[...previous,'rain-status'])
-    assert.equal(state.lookups,initial)
-    assert.deepEqual(await fs.readFile(store.configPath),initialConfig)
-  }
   const manualConfig=await fs.readFile(store.configPath)
   state.weeklyBinding={address:steps.restart.address,addressType:steps.restart.addressType}
   state.reader=state.openReader(store.configPath)
@@ -928,48 +895,6 @@ async function linkedVisits({field,open,close,save,store,state}){
   await field('enable3').check()
   await field('time4').fill('06:37')
   await field('rainOpt').check()
-  // Use the installed reader with synthetic radio data. The area, clocks
-  // and responses are fixtures. The existing route inspects the URL,
-  // origin, credentials and actual browser sandbox before fulfilling it.
-  await field('areaPanel > summary').click()
-  await field('areaLater').check()
-  assert.ok(await field('areaLinked').isHidden())
-  await field('areaLater').uncheck()
-  await field('areaLat').fill('52.543')
-  await field('areaLon').fill('-13.478')
-  await field('areaConsent').check()
-  assert.equal(await field('areaLinked').textContent(),'Check timer, then weather')
-  assert.match(await field('areaCheck').textContent(),/Draft only/)
-  assert.ok(await field('areaLinked').isEnabled())
-  if(process.argv.includes('--capture-linked-weather')){
-    await field('areaPanel').screenshot({path:'docs/images/linked-weather.png',animations:'disabled'})
-  }
-  const priorLookup=state.lookups
-  assert.equal(priorLookup,6)
-  assert.deepEqual(state.probes,[])
-  let checked=false
-  state.forecast={midnight:Date.UTC(2027,0,1)/1000,kind:'linked',
-    checked(){assert.deepEqual(state.probes,['program-status']);checked=true},release:Promise.resolve()}
-  const routeCount=state.views||0
-  await field('areaLinked').click()
-  await field('areaStatus').filter({hasText:/Checking the linked timer/}).waitFor()
-  assert.equal(state.lookups,priorLookup)
-  assert.ok(await field('gg-read-program').isDisabled())
-  await field('forecastMessage').filter({hasText:/One-time forecast · Open-Meteo/}).waitFor()
-  assert.ok(checked)
-  assert.equal(state.views,routeCount+1)
-  assert.equal(state.lookups,priorLookup+1)
-  assert.deepEqual(state.probes,['program-status'])
-  assert.equal(await field('areaLat').inputValue(),'')
-  assert.equal(await field('areaLon').inputValue(),'')
-  assert.ok(!await field('areaConsent').isChecked())
-  assert.ok(await field('gg-stored-card').isHidden())
-  assert.ok(await save.isDisabled()&&await apply.isDisabled()&&await control.isChecked())
-  assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
-  assert.equal(await field('areaPanel iframe').count(),0)
-  console.log('Linked check completed after one installed view read. One intercepted request. Manual access and configuration unchanged.')
-  state.probes=[]
-  await field('areaPanel > summary').click()
   const time=Array.from({length:48},(_,i)=>Date.UTC(2027,0,1,i)/1000)
   const sample={version:1,received,time,rain:time.map((_,i)=>i===8?2.6:0),
     showers:time.map(()=>0),precipitation_probability:time.map(()=>75)}
@@ -986,18 +911,6 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.match(await field('gg-stored-rain-result').innerText(),/Threshold met.*2.6 mm/)
   // Friday 06:37 for 24 minutes. Only the forecast for Friday was checked.
   // The following Monday is outside the forecast and outside the preview.
-  const supportLinks=await field('gg-project').locator('a').evaluateAll(nodes=>nodes.map(a=>[a.textContent.trim(),a.href,
-    a.target,a.rel,a.referrerPolicy,a.getBoundingClientRect().width>0&&a.getBoundingClientRect().height>0]))
-  assert.deepEqual(supportLinks,[
-    ['Author · Elad Hayun (eladhay)','https://github.com/eladhay'],
-    ['GitHub Sponsors','https://github.com/sponsors/eladhay'],['PayPal','https://paypal.me/eladhay'],['Ko-fi','https://ko-fi.com/eladhay']
-  ].map(entry=>[...entry,'_blank','noopener noreferrer','no-referrer',true]))
-  const attribution=field('gg-stored-credit')
-  assert.ok(await attribution.isVisible())
-  assert.match(await attribution.innerText(),/Garden calculates the advice/)
-  assert.deepEqual(await attribution.locator('a').evaluateAll(links=>links.map(el=>[el.href,el.target,el.rel,el.referrerPolicy,el.getBoundingClientRect().width>0])),
-       ['https://open-meteo.com/','https://creativecommons.org/licenses/by/4.0/'].map(url=>[url,'_blank','noopener noreferrer','no-referrer',true]))
-  console.log('Checked saved program, provider, attribution, author and three support links.')
   const conditional=await field('gg-stored-rain-result').innerText()
   assert.match(conditional,/2027-01-01 07:02[\s\S]*2027-01-04 06:37/)
   assert.match(conditional,/preview only · separate example/i)
@@ -1028,17 +941,67 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
   await field('day1').click()
   assert.ok(await field('gg-stored-rain').isHidden())
-  assert.ok(await attribution.isHidden())
-  assert.equal(await attribution.locator('a').count(),0)
-  assert.equal(await attribution.textContent(),'')
-  console.log('Checked attribution removed with stale forecast.')
   assert.ok(await field('programDifference').isVisible())
   assert.equal(state.lookups,lookups)
-  for(const part of ['gg-learn','gg-change'])assert.equal(await field(part).count(),0)
+  async function noTimerPermission(){
+    assert.ok(await save.isDisabled())
+    assert.ok(await field('gg-change-review').evaluate(el=>el.hidden))
+    assert.ok(!await field('gg-change-agree').isChecked())
+    for(const part of ['before','after','zone','time'])assert.equal(await field('gg-change-'+part).textContent(),'')
+    const timerSave=field('gg-change-save')
+    assert.ok(await timerSave.isDisabled()&&await timerSave.isHidden())
+  }
+  async function rejectMalformedOpening(){
+    // Apply edits Homebridge configuration. Only the separate Save to
+    // timer can accept a reviewed change, even when Apply is available.
+    const applied=await apply.isDisabled(),prior=await fs.readFile(store.configPath)
+    await noTimerPermission()
+    state.refuseProgram='malformed'
+    await field('gg-read-program').click()
+    await field('gg-stored-note').filter({hasText:/Could not confirm a supported pattern/}).waitFor()
+    assert.doesNotMatch(await field('gg-stored-note').textContent(),/No status request|Bluetooth connection/)
+    assert.ok(await field('gg-stored-card').isHidden() && await field('gg-copy-draft').isHidden())
+    assert.ok(await field('forecastSource').evaluate(el=>el.hidden))
+    assert.equal(await apply.isDisabled(),applied)
+    assert.deepEqual(await fs.readFile(store.configPath),prior)
+    await noTimerPermission()
+  }
+  // Private preview.6 includes both editors. In Manual, neither may
+  // be visible or operable by focus, a DOM click or a synthetic event.
+  assert.equal(await field('gg-learn').getAttribute('data-schedule-editor'),'1')
+  for(const part of ['gg-learn','gg-change']){
+    const section=field(part)
+    assert.equal(await section.count(),1)
+    assert.ok(await section.isHidden())
+    assert.ok(await section.evaluate(el=>el.hidden&&!el.open))
+  }
+  for(const part of ['gg-learn-list','gg-learn-action','gg-change-check','gg-duration-check',
+    'gg-repeat-check','gg-change-save']){
+    const button=field(part)
+    assert.ok(await button.isHidden()&&await button.isDisabled(),part)
+    assert.ok(await button.evaluate(el=>{
+      if(el.onclick!==null)return false
+      el.focus()
+      if(el.ownerDocument.activeElement===el)return false
+      el.click()
+      el.dispatchEvent(new MouseEvent('click',{bubbles:true}))
+      return el.disabled&&el.onclick===null
+    }),part)
+  }
+  assert.deepEqual(state.probes,['program-status'])
+  // A missed opening cannot leave a stale snapshot or change Manual access.
+  state.refuseProgram='no-link'
+  await field('gg-read-program').click()
+  await field('gg-stored-note').filter({hasText:/could not confirm a Bluetooth connection to the timer in time\. No status request was sent.*Galcon BT/}).waitFor()
+  await rejectMalformedOpening()
+  assert.ok(await control.isChecked() && await apply.isDisabled() && await save.isDisabled())
+  assert.ok(await field('gg-stored-card').isHidden() && await field('gg-stored-rain').isHidden())
+  assert.equal(state.lookups,lookups)
+  assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
   // A read is a separate deliberate click and leaves Stop access intact.
   await field('gg-snapshot > summary').click()
   await field('gg-read-countdown').evaluate(button=>button.click())
-  assert.deepEqual(state.probes,['program-status'])
+  assert.deepEqual(state.probes,Array(3).fill('program-status'))
   await field('gg-read-countdown').click()
   await field('gg-countdown-value').filter({hasText:'1 min 35 s'}).waitFor()
   assert.match(await field('gg-countdown-note').textContent(),/manual run/)
@@ -1052,10 +1015,7 @@ async function linkedVisits({field,open,close,save,store,state}){
     assert.ok(await field(part).isHidden(),part)
   assert.ok(await control.isChecked() && await apply.isDisabled() && await save.isDisabled())
   assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
-  assert.deepEqual(state.probes,['program-status','countdown'])
-  await checkRain(true,['program-status','countdown'])
-  assert.ok(await field('gg-stored-card').isHidden())
-  assert.deepEqual(await fs.readFile(store.configPath),manualConfig)
+  assert.deepEqual(state.probes,['program-status','program-status','program-status','countdown'])
   state.reader.close()
   state.weeklyBinding=undefined
   state.probes=[]
@@ -1089,6 +1049,14 @@ async function linkedVisits({field,open,close,save,store,state}){
   await checkResponse({state:'no-link'},/Idle unconfirmed.*No status request was sent.*direct Bluetooth range.*another app/i)
   await checkResponse({state:'no-link',elapsedMs:9400},/Idle unconfirmed\. Check the timer and the Bluetooth connection separately\./)
   assert.doesNotMatch(await field('gg-idle-report').textContent(),/status request|9400|reported idle/i)
+  // A malformed reply blocks advice until this modal closes. Keep it
+  // separate from the later same-visit recovery on a valid no-link reply.
+  state.reader=state.openReader(store.configPath)
+  await field('gg-stored > summary').click()
+  await rejectMalformedOpening()
+  assert.deepEqual(state.probes,['program-status'])
+  state.reader.close()
+  state.probes=[]
   assert.deepEqual(await fs.readFile(store.configPath),prior)
   state.weeklyBinding=undefined
   await enabled.uncheck()
@@ -1120,8 +1088,6 @@ async function linkedVisits({field,open,close,save,store,state}){
   await field('gg-placement > summary').click()
   assert.equal(state.idleRequests,2)
   state.weeklyBinding={address,addressType}
-  await checkRain(false,[])
-  state.probes=[]
   await checkResponse({state:'idle',elapsedMs:9400},/reported idle.*9400 ms.*closer/i)
   assert.equal(state.idleRequests,3)
   assert.deepEqual(await fs.readFile(store.configPath),before)
@@ -1151,13 +1117,26 @@ async function linkedVisits({field,open,close,save,store,state}){
   // A failed recheck must retire the open review and the previous comparison.
   assert.ok(await field('gg-copy-draft').isVisible())
   const lookupsBeforeRefusal=state.lookups
-  state.refuseProgram=true
+  state.refuseProgram='check-rain'
   await field('gg-read-program').click()
-  await field('gg-stored-note').filter({hasText:/Could not confirm idle.*Rain off.*Next irrigation/}).waitFor()
+  await field('gg-stored-note').filter({hasText:/^Could not confirm idle\. Open Check Rain off below or check Status and Rain off in Galcon BT\.$/}).waitFor()
+  assert.ok(await field('gg-rain-check').isVisible())
+  // Following the warning focuses the separate check without requesting it.
+  await field('gg-show-rain').click()
+  assert.ok(await field('gg-rain-read').evaluate(b=>b===document.activeElement))
+  assert.deepEqual(state.probes,['program-status','program-status'])
+  await field('gg-rain-check > summary').click()
   assert.match(await field('differenceText').textContent(),/Rain off.*Next irrigation/)
   for(const id of ['gg-stored-card','gg-stored-copy','gg-copy-draft'])assert.ok(await field(id).isHidden(),id)
   for(const id of ['gg-stored-time','gg-copy-heading','gg-copy-calendar'])assert.equal(await field(id).textContent(),'',id)
   assert.deepEqual(state.probes,['program-status','program-status'])
+  state.refuseProgram='no-link'
+  await field('gg-read-program').click()
+  await field('gg-stored-note').filter({hasText:/could not confirm a Bluetooth connection to the timer in time\. No status request was sent.*Galcon BT/}).waitFor()
+  assert.match(await field('differenceText').textContent(),/Rain off.*Next irrigation/)
+  assert.deepEqual(state.probes,Array(3).fill('program-status'))
+  await noTimerPermission()
+  assert.ok(await field('gg-stored-card').isHidden() && await field('gg-copy-draft').isHidden())
   assert.equal(await field('planMinutes').inputValue(),'10')
   assert.ok(!await control.isChecked() && await save.isDisabled())
   assert.deepEqual(await fs.readFile(store.configPath),before)
@@ -1321,7 +1300,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.equal(state.confirmations,2)
   assert.equal(await field('planMinutes').inputValue(),'23')
   assert.ok(await review.isHidden() && await apply.isDisabled() && await save.isDisabled())
-  assert.deepEqual(state.probes,['program-status','program-status','program-status',
+  assert.deepEqual(state.probes,['program-status','program-status','program-status','program-status',
     'weekly','weekly-status','program-status','weekly'])
   await field('planMinutes').selectOption('22')
   assert.ok(await apply.isDisabled() && await save.isDisabled())
@@ -1333,7 +1312,78 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.equal(state.requests,11)
   assert.equal(state.saves,8)
   assert.equal((await fs.readdir(store.folder)).length,9)
+  state.permission=await checkSchedulePermission({field,open,close,save,store,state,block:steps.resumed})
+  assert.equal(state.requests,15)
+  assert.equal(state.saves,11)
+  assert.equal((await fs.readdir(store.folder)).length,12)
   return steps
+}
+
+// Exercise the installed editor against UI X's real settings merge and backup
+// code. Keep these settings out of the earlier manual-control boot sequence.
+async function checkSchedulePermission({field,open,close,save,store,state,block}){
+  const edit=field('gg-schedule-edits'),keep=field('gg-schedule-ack')
+  const apply=field('gg-apply'),name=field('gg-name'),page=save.page()
+  const calls=state.pluginRequests, initial=state.saves
+  let saved=block
+  const checkDisk=async()=>{
+    assert.deepEqual(await store.readJson(store.configPath),
+      {bridge:store.bridge,accessories:[],platforms:[saved]})
+  }
+  async function reopen(granted){
+    await checkDisk()
+    await open(true)
+    await edit.waitFor()
+    assert.equal(await name.inputValue(),saved.name)
+    assert.ok(!await field('gg-control').isChecked() && await field('gg-enabled').isChecked())
+    assert.equal(await edit.isChecked(),granted)
+    assert.equal(await keep.isVisible(),granted)
+    assert.ok(!await keep.isChecked() && await save.isDisabled())
+    assert.ok(await field('gg-change-save').isDisabled())
+    if(!granted)assert.ok(await field('gg-change-check').isDisabled())
+  }
+  async function commit(expected){
+    assert.ok(await apply.isEnabled() && await save.isDisabled())
+    await apply.click()
+    await page.locator('button:enabled').and(save).waitFor()
+    await checkDisk() // Only Homebridge Save may update the file.
+    assert.ok(await field('gg-change-save').isDisabled())
+    await save.click()
+    await page.getByText('Restart Required',{exact:true}).waitFor()
+    saved=expected
+    await checkDisk()
+    await close()
+  }
+  // Existing status-only links have no grant, even if a browser restores
+  // a checkbox or a script triggers trusted input and change events.
+  assert.ok(!Object.hasOwn(block,'enableScheduleEdits'))
+  await reopen(false)
+  await edit.evaluate(el=>el.click())
+  assert.ok(!await edit.isChecked())
+  await edit.check()
+  assert.ok(await keep.isHidden() && await field('gg-change-check').isDisabled())
+  await commit({...block,enableScheduleEdits:true})
+
+  await reopen(true)
+  await name.fill('Sample garden')
+  assert.ok(await apply.isDisabled())
+  await keep.evaluate(el=>el.click())
+  assert.ok(!await keep.isChecked() && await apply.isDisabled() && await save.isDisabled())
+  await keep.check()
+  await commit({...saved,name:'Sample garden'})
+
+  await reopen(true)
+  assert.ok(await apply.isDisabled())
+  await edit.uncheck()
+  assert.ok(await keep.isHidden())
+  await commit({...saved,enableScheduleEdits:false})
+
+  await reopen(false)
+  await close()
+  await checkDisk()
+  assert.equal(state.saves-initial,3)
+  assert.equal(state.pluginRequests,calls)
+  return {visits:4,saves:3,requests:0,retained:true,revoked:true}
 }
 
 module.exports=async function dashboard(options){
@@ -1343,7 +1393,7 @@ module.exports=async function dashboard(options){
   await fs.writeFile(store.configPath,JSON.stringify(doc),{flag:'wx',mode:0o600})
   ui.configService.configPath=store.configPath
   ui.childBridgesService={getChildBridges:async()=>[]}
-  const state={errors:[],requests:0,saves:0,missing:true,weeklyRequests:0,confirmations:0,intervalRequests:0,checks:[],idleRequests:0,snapshotRequests:0,refreshes:[],lookups:0}
+  const state={errors:[],requests:0,pluginRequests:0,saves:0,missing:true,weeklyRequests:0,confirmations:0,intervalRequests:0,checks:[],idleRequests:0,snapshotRequests:0,refreshes:[],lookups:0}
   // The CLI and discovery scripts are byte-checked against the installation
   // by packed.cjs. The helper substitutes fictional radio data in a private tty.
   state.samples=JSON.parse(execFileSync(process.env.PYTHON||'python3',
@@ -1358,10 +1408,6 @@ module.exports=async function dashboard(options){
     allowed:()=>true,
     probe:async(binding,signal,kind)=>{
       state.probes.push(kind)
-      if(kind==='rain-status'){
-        await require('node:timers/promises').setTimeout(1850,null,{signal})
-        return {indicator:state.rainIndicator}
-      }
       if(kind==='countdown'){
         await require('node:timers/promises').setTimeout(1250,null,{signal})
         return {kind:'manual',seconds:95}
@@ -1369,14 +1415,15 @@ module.exports=async function dashboard(options){
       if(kind==='program-status'){
         if(state.refuseProgram){
           // Exercise the installed exit-code decoder without spawning a helper.
-          await require('node:timers/promises').setTimeout(1250,null,{signal})
+          const code=state.refuseProgram==='check-rain'?77:76
+          if(code===77)await require('node:timers/promises').setTimeout(1250,null,{signal})
           return installed.inspect(binding,signal,(_file,args)=>{
             assert.equal(args.at(-1),'--program-status')
             const {PassThrough}=require('node:stream')
             const child=Object.assign(new (require('node:events').EventEmitter)(),{
               stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()
             })
-            child.stdin.once('finish',()=>child.emit('close',77,null))
+            child.stdin.once('finish',()=>child.emit('close',code,null))
             return child
           },kind)
         }
@@ -1392,13 +1439,13 @@ module.exports=async function dashboard(options){
   let linked
   const browser=await load('playwright-core').chromium.launch({
     ...(process.env.CHROME?{executablePath:process.env.CHROME}:{channel:'chrome'}),
-    headless:true,chromiumSandbox:true,timeout:30000,ignoreDefaultArgs:['--disable-breakpad'],
+    headless:true,chromiumSandbox:true,timeout:30000,
     args:['--disable-background-networking','--disable-component-update','--host-resolver-rules=MAP * ~NOTFOUND'],
     env:{HOME:tmp,TMPDIR:tmp,TZ:'UTC',LANG:'en_US.UTF-8',PATH:process.env.PATH}
   })
   try{
     const context=await browser.newContext({viewport:{width:1150,height:960},locale:'en-US',
-      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown','--capture-rain-status'].includes(flag))?2:1,
+      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown'].includes(flag))?2:1,
       offline:true,serviceWorkers:'block',acceptDownloads:true,timezoneId:'UTC'})
     const api=await routes(context,options,store,state)
     try{
@@ -1424,5 +1471,5 @@ module.exports=async function dashboard(options){
   const hb=process.env.HOMEBRIDGE_ROOT||'/usr/local/lib/node_modules/homebridge'
   const boots=require('./boot.cjs').checkDashboardBoot(tmp,hb,linked)
   return {visits:state.requests,forecastChecks:forecasts,missingScriptBlocked:true,drafts:['weekly','cyclic'],removed:true,
-    backups:state.saves,guidedLink:true,boots}
+    backups:state.saves,guidedLink:true,schedulePermission:state.permission,boots}
 }

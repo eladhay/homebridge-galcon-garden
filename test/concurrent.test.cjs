@@ -4295,3 +4295,155 @@ test('a late decoder refusal stays on its own timing line and cannot change the 
     assert.deepEqual(x.writes,[])
   }finally{hold.release();x.release();x.close()}
 })
+
+test('the same two timer replies cover both Home readers while keeping their own deadlines',async()=>{
+  for (const elapsed of [8749,8750,9400]) {
+    const info=[]
+    await withClients(true,async({x,gate,get,listen,flush,clients,keys,failure})=>{
+      const sample=x.io.sample.bind(x.io),worker={},signals=[]
+      Object.assign(x.io,{child:worker,sampledWorker:true,
+        ownsSample:signal=>worker===x.io.child&&signal===signals.at(-1),
+        pinWorker:signal=>worker===x.io.child&&signal===signals[0]})
+      const fields=keys.slice(0,3)
+      x.io.sample=async signal=>{
+        signals.push(signal)
+        x.advance(1400)
+        return {...await sample(signal),active:true,mode:'countdown',seconds:signals.length===1?37:35}
+      }
+      await listen(2,fields)
+      const first=get(0,fields)
+      await tick()
+      x.advance(elapsed-2800)
+      const second=get(1,fields)
+      await tick()
+      gate.release()
+      const [a,b]=await Promise.all([first,second])
+      assert.deepEqual(a.map(r=>r.value??r.status),elapsed<8750?[1,1,35]:[failure,failure,failure])
+      assert.deepEqual(b.map(r=>r.value),[1,1,35])
+      flush()
+      await tick()
+      flush()
+      const delivered=clients[2].slice().sort()
+      assert.deepEqual(delivered,[['Active',1],['InUse',1],['RemainingDuration',35]])
+      assert.deepEqual((await get(2)).map(r=>r.value),[1,1,35,0])
+      assert.equal(signals.length,2)
+      assert.equal(signals[0],signals[1])
+      assert.ok(info.some(m=>m.includes('reports a countdown')))
+      assert.ok(!info.some(m=>m.includes('reports watering')))
+      for (const v of [0,1]) await assert.rejects(x.set(v))
+      assert.equal(signals.length,2)
+      assert.equal(x.valve.snapshot().mode,'countdown')
+    },{coldDisplayLimit:8750,matchedClock:true,info})
+  }
+})
+
+test('an unclassified response needs the original worker and a second fresh result',async()=>{
+  for(const situation of ['disconnected','wrong-worker','repeated','final-second','rain','manual','idle','late']) {
+    await withClients(true,async({x,gate,get,listen,flush,clients,keys,failure})=>{
+      const sample=x.io.sample.bind(x.io)
+      const fields=keys.slice(0,3)
+      Object.assign(x.io,{child:{},sampledWorker:true,ownsSample:()=>true,pinWorker:()=>true})
+      let reads=0
+      x.io.sample=async signal=>{
+        reads++
+        x.advance(1300)
+        const raw=await sample(signal)
+        const active={...raw,active:true,mode:'countdown',seconds:10}
+        if (reads===1) return {...active,seconds:situation==='final-second'?1:10}
+        if (situation==='wrong-worker') x.io.child={}
+        if (situation==='disconnected') throw Error('link-transient')
+        if (situation==='rain') throw Error('check-rain')
+        if (situation==='idle') return raw
+        if (situation==='manual') return {...active,mode:'manual'}
+        if (situation==='late') x.advance(3100)
+        return {...active,seconds:situation==='repeated'?10:9}
+      }
+      await listen(2,fields)
+      const result=get(0,fields)
+      await tick()
+      gate.release()
+      assert.deepEqual((await result).map(r=>r.status),[failure,failure,failure],situation)
+      flush()
+      await tick()
+      flush()
+      assert.deepEqual(clients[2],[])
+      assert.equal(x.valve.snapshot(),null)
+      assert.ok(x.valve.programVeto)
+      for(const n of [1,0])await assert.rejects(x.set(n))
+      assert.equal(reads,situation==='final-second'?1:2)
+    },{coldDisplayLimit:8750,matchedClock:true})
+  }
+})
+
+test('an idle-shaped nonzero tail gives one possible rain warning and no Off or control',async()=>{
+  const x=await fixture({homeSession:true,async warm(){}})
+  try {
+    const sample=x.io.sample.bind(x.io)
+    x.io.sample=async()=>{throw Error('check-rain')}
+    for (const k of ['Active','InUse','RemainingDuration']) await assert.rejects(x.get(k))
+    await tick()
+    assert.deepEqual(x.warnings,['Timer may be paused. Check Rain off in Galcon BT.'])
+    assert.equal(x.valve.snapshot(),null)
+    assert.equal(x.ch('StatusFault').value,1)
+    x.io.sample=sample
+    x.release()
+    assert.equal(await x.get('Active'),0)
+    assert.equal(x.ch('StatusFault').value,0)
+    assert.deepEqual(x.writes,[])
+  } finally {x.close()}
+})
+
+test('a new countdown must survive the HAP batching margin even when a correction is due',async()=>{
+  for (const priorFault of [false,true]) for(const age of [249,250,350]) {
+    const x=await fixture({homeSession:true,async warm(){}},undefined,true)
+    try {
+      x.release()
+      assert.equal(await x.get('Active'),0)
+      x.advance(16000)
+      if (priorFault) {
+        x.io.sample=async()=>{throw Error('link-transient')}
+        await assert.rejects(x.get('Active'))
+      }
+      const events=x.notifications()
+      let reads=0
+      Object.assign(x.io,{child:{},sampledWorker:true,ownsSample:()=>true,pinWorker:()=>true})
+      x.io.sample=async()=>{
+        reads++
+        const deliveryAgeMs=reads===1 ? 0 : age
+        x.advance(1350+deliveryAgeMs)
+        return {active:true,mode:'countdown',at:x.valve.clock(),sequence:1+reads,
+          seconds:3-reads,deliveryAgeMs,verified:true}
+      }
+      if(age<250)assert.equal(await x.get('Active'),1)
+      else {
+        await assert.rejects(x.get('Active'))
+        await tick()
+        assert.equal(x.valve.snapshot(),null)
+        assert.ok(x.valve.programVeto)
+        assert.ok(events.every(([key])=>key==='StatusFault'),JSON.stringify(events))
+        assert.equal(x.ch('InUse').value,0)
+        assert.equal(x.ch('StatusFault').value,1)
+      }
+      assert.equal(reads,2)
+      assert.deepEqual(x.writes,[])
+    } finally {x.close()}
+  }
+})
+
+test('a warm possible-pause refusal gets a specific warning once, even after idle recovers',async()=>{
+  const x=await fixture({homeSession:true,async warm(){}},undefined,true)
+  try{
+    x.release()
+    const idle=x.io.sample.bind(x.io)
+    for (let i=0;i<3;i++) {
+      x.io.sample=idle
+      assert.equal(await x.get('Active'),0)
+      x.advance(16000)
+      x.io.sample=async()=>{throw Error('check-rain')}
+      await assert.rejects(x.get('Active'))
+      await tick()
+    }
+    assert.deepEqual(x.warnings,['Timer may be paused. Check Rain off in Galcon BT.'])
+    assert.deepEqual(x.writes,[])
+  }finally{x.close()}
+})

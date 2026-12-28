@@ -74,13 +74,28 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
         1344,
         1658
     ],
+    "docs/images/child-switch.png": [766, 41],
+    "docs/images/schedule-allow.png": [616, 92],
+    "docs/images/schedule-keep.png": [616, 128],
+    "docs/images/schedule-off.png": [616, 92],
+    "docs/images/rain-status.png": [1232, 622],
+    "docs/images/history-setup.png": [616, 380],
+    "docs/images/first-plan-first.png": [408, 922],
+    "docs/images/first-plan-short.png": [408, 809],
+    "docs/images/first-plan-match.png": [408, 790],
+    "docs/images/saved-weather-review.png": [270, 412],
+    "docs/images/saved-weather-match.png": [556, 727],
+    "docs/images/saved-weather-result.png": [308, 226],
+    "docs/images/history-linked.png": [338, 254],
+    "docs/images/cyclic-tomorrow.png": [374, 649],
+    "docs/images/cyclic-delay-today.png": [374, 688],
+    "docs/images/cyclic-delay-tomorrow.png": [374, 688],
+    "docs/images/cyclic-return.png": [374, 649],
+    "docs/images/cycle-pending.png": [276, 80],
+    "docs/images/weekly-restored.png": [276, 99],
     "docs/images/link-timer.png": [
         1344,
         2392
-    ],
-    "docs/images/linked-weather.png": [
-        556,
-        525
     ],
     "docs/images/manual-control.png": [
         1344,
@@ -96,15 +111,11 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
     ],
     "docs/images/program-rain.png": [
         1242,
-        1282
+        1794
     ],
     "docs/images/rain-hours.png": [
         1344,
         1184
-    ],
-    "docs/images/rain-status.png": [
-        1232,
-        622
     ],
     "docs/images/stored-program.png": [
         1344,
@@ -136,4 +147,60 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
     assert.equal(png.subarray(-8,-4).toString(),'IEND')
     assert.deepEqual([png.readUInt32BE(16),png.readUInt32BE(20)],dimensions)
   }
+})
+
+test('schedule permission pictures and instructions follow the installed controls',()=>{
+  const guide=text('docs/CONFIG.md').split('## Allow schedule edits\n')[1].split('\n## ')[0]
+  const ui=text('demo/editor.html')
+  const control=(id,tag)=>{
+    const label=ui.match(new RegExp('<'+tag+' [^>]*?\\bid="'+id+'"[^>]*>([^<]+)<'))?.[1]
+    assert.ok(label,id)
+    assert.ok(guide.includes('**'+label+'**'),id)
+    return label
+  }
+  const allow=control('gg-schedule-edits','input')
+  const keep=control('gg-schedule-ack','input')
+  control('gg-apply','button')
+  control('gg-change-save','button')
+  const steps=Array.from(guide.matchAll(/!\[([^\]]+)\]\(images\/schedule-([a-z]+)\.png\)/g))
+  assert.deepEqual(steps.map(m=>m[2]),['allow','keep','off'])
+  assert.ok(steps[0][1].includes(allow))
+  assert.ok(steps[1][1].includes(keep))
+  assert.ok(steps[2][1].includes(allow))
+  assert.match(steps[2][1],/unchecked/)
+  assert.match(guide,/Home loses both Start and Stop/)
+  assert.match(guide,/verify-an-interrupted-save/)
+  const readme=text('README.md')
+  assert.match(readme,/docs\/CONFIG\.md#allow-schedule-edits/)
+  assert.ok(readme.includes('**Save to timer**'))
+})
+
+test('the source preview distinguishes the installed editor from the earlier reader',()=>{
+  assert.equal(pkg.galconScheduleEditor,1)
+  for(const file of ['README.md','CHANGELOG.md','DEVELOPMENT.md','docs/INSTALL.md','docs/RELEASE.md']){
+    const doc=text(file)
+    assert.ok(doc.includes(pkg.version),file+' must describe the checked-in version')
+    assert.doesNotMatch(doc,/the public source preview|the private editor|install the private package/i)
+  }
+  const guide=text('README.md')
+  assert.match(guide,/Source preview/)
+  assert.match(guide,/npm package (?:is|remains) private/)
+  assert.match(guide,/0\.3\.0-preview\.5/)
+  const names=text('DEVELOPMENT.md').match(/\b(\d+)-file archive\b/g)||[]
+  for(const mention of names)assert.equal(parseInt(mention,10),shipped.size)
+  for(const module of ['schedule/program_dashboard.py','homebridge-ui/program.js','homebridge-ui/program-child.js']){
+    assert.ok(shipped.has(module),module)
+  }
+})
+
+test('the draft guide includes both linked and unlinked Apply actions',()=>{
+  const ui=text('homebridge-ui/public/editor.js')
+  const row=text('README.md').split('\n').find(s=>s.startsWith('| Plan a week or a cycle |'))
+  assert.ok(row)
+  for(const label of ['Apply draft only','Apply to Homebridge']){
+    assert.ok(ui.includes("'"+label+"'"),label)
+    assert.ok(row.includes('**'+label+'**'),label)
+    assert.ok(text('docs/CONFIG.md').includes('**'+label+'**'),label)
+  }
+  assert.doesNotMatch(row,/Save to timer/)
 })

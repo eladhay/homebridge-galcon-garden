@@ -3,7 +3,7 @@ const {readFileSync}=require('node:fs')
 const {runInNewContext}=require('node:vm')
 const Plan=require('../demo/planner'), Rain=require('../demo/rain')
 const js=file=>readFileSync(require.resolve(file),'utf8')
-const planner=['common','draft','draft-ui','pause-ui','weekly-ui'].map(n=>js('../demo/'+n)).join('\n')
+const planner=['common','../homebridge-ui/rain/draft','draft-ui','pause-ui','weekly-ui'].map(n=>js('../demo/'+n)).join('\n')
 const editor=js('../homebridge-ui/public/editor')
 const saved={platform:'GalconGarden',name:'Garden',enabled:true,enableControl:false,
   address:Array(6).fill('c2').join(':'),addressType:'public'}
@@ -17,7 +17,7 @@ function deferred(){
 }
 
 // Drive the two real scripts together, with only local DOM, clock and host doubles.
-async function open({blocks=[saved],integrated=false,practice=false,request=true,weather=false,restricted=false,missing,saveGuard=true,pageEvents}={}){
+async function open({integrated=false,blocks=[integrated?{...saved,enableScheduleEdits:true}:saved],scheduleMarker,practice=false,request=true,weather=false,restricted=false,missing,saveGuard=true,pageEvents}={}){
   class Field{
     value=''; checked=false; disabled=false; style={}; options=[]; children=[]; classList={toggle(){}}
     after(child){nodes.set(child.id,child)}
@@ -46,14 +46,18 @@ async function open({blocks=[saved],integrated=false,practice=false,request=true
   field('draftAction').value='keep'
   field('draftAction').options=['keep','store','clear'].map(value=>({value}))
   field('paste').dataset={practice:String(practice)}
-  if(integrated)field('learn').dataset={programPilot:'1'}
+  if(scheduleMarker!==undefined||integrated)field('learn').dataset={scheduleEditor:scheduleMarker===undefined?'1':scheduleMarker}
   const root={querySelector:key=>key.slice(4)===missing?null:field(key.slice(4))}
   const document={getElementById:()=>root,createElement:()=>new Field()}
   let at=Date.UTC(2027,0,1),tick=0
   const alarms=new Map()
   const globals={document,performance:{timeOrigin:at,now:()=>tick},Date:class extends Date{static now(){return at}},
     setTimeout(fn,ms){alarms.set(fn,tick+ms);return fn},clearTimeout(fn){alarms.delete(fn)},
-    Option:class{constructor(text,value){this.text=text;this.value=value}}}
+    Option:class{
+      constructor(text,value){this.text=text;this.value=value}
+      get label(){return this.explicitLabel??this.text}
+      set label(value){this.explicitLabel=value}
+    }}
   if(pageEvents){
     document.addEventListener=(name,fn)=>{
       const earlier=pageEvents[name]
@@ -78,9 +82,17 @@ async function open({blocks=[saved],integrated=false,practice=false,request=true
     clearInterval(){},showStep(){},clearTimer(){}})
   const state={blocks:structuredClone(blocks),reads:0,calls:[],writes:0,canSave:true,answer:()=>estimate}
   const host={
-    async getPluginConfig(){state.reads++;return structuredClone(state.blocks)},
+    async getPluginConfig(){
+      state.reads++
+      if(state.pauseConfig)await state.pauseConfig
+      return structuredClone(state.blocks)
+    },
     async updatePluginConfig(value){
       state.writes++
+      if(state.mergeUpdates){
+        Object.assign(state.blocks[0],structuredClone(value[0]))
+        return structuredClone(state.blocks)
+      }
       if(state.echoUpdates)return state.blocks=structuredClone(value)
     },async savePluginConfig(){state.writes++},
     disableSaveButton(){state.canSave=false},enableSaveButton(){state.canSave=true}

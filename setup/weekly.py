@@ -81,7 +81,7 @@ class ConnectionAttemptLost(Exception):
 
 
 class StoredConnectionLost(Exception):
-    """The program reader could not establish a link before discovery."""
+    """The stored-program opener exhausted its attempts before discovery."""
 
 
 PROBE_SECONDS = .1
@@ -312,10 +312,12 @@ class ProgramLink:
 
 
 @contextmanager
-def channel(peer, *, report_connect_loss=False, stored_client=None):
+def channel(peer, *, report_connect_loss=False, stored_client=None, program_started=None):
     # One reader per installation across both editor and terminal processes.
     # Releasing the descriptor on exit also handles cancellation or a crash.
     stored = stored_client is not None
+    if program_started is not None:
+        require(stored and type(program_started) in (int, float))
     if stored:
         require(callable(stored_client) and not report_connect_loss)
     with open(__file__, 'rb') as reader, open(transport.__file__, 'rb') as worker:
@@ -323,7 +325,12 @@ def channel(peer, *, report_connect_loss=False, stored_client=None):
         if stored:
             last = time.monotonic()
             until = last + OPEN_SECONDS
-            retry_until = last + PROGRAM_OPEN_SECONDS
+            if program_started is not None:
+                # Include the outer review guards. Rain and plan enrollment
+                # keep their original shared limit, even after a lost link.
+                require(program_started <= last)
+                until = program_started + OPEN_SECONDS
+                retry_until = program_started + PROGRAM_OPEN_SECONDS
 
         def clock():
             nonlocal last
@@ -372,8 +379,9 @@ def channel(peer, *, report_connect_loss=False, stored_client=None):
             if attempt:
                 if not can_reopen():
                     break
-                # Only a confirmed loss before discovery can use the reserve.
-                until = min(retry_until, last + OPEN_SECONDS)
+                if program_started is not None:
+                    # Only a confirmed loss before discovery can use the reserve.
+                    until = min(retry_until, last + OPEN_SECONDS)
             started = failed = expired = False
             with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET, 0) as link:
                 if stored:

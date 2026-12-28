@@ -726,8 +726,7 @@ test('an invalid or expired lead cannot silently turn into a different check',as
   $('areaLater').checked=false
   $('areaLater').onchange()
   a.ok($('areaLeadField').hidden&&$('areaLead').disabled&&!$('areaConsent').checked)
-  a.equal($('areaCheck').textContent,'Check now · Draft only')
-  a.equal($('areaLinked').textContent,'Check timer, then weather')
+  a.equal($('areaCheck').textContent,'Check now')
   a.equal($('areaPanel').children.length+ui.sent.length,0)
 })
 
@@ -1556,7 +1555,7 @@ for(const manual of [false,true])for(const cyclic of [false,true]){
   test('a refused program check protects both tabs until a fresh stored read · '+
        (cyclic?'Cyclic':'Weekly')+(manual?' · Manual':' · Status only'),async()=>{
     for(const prior of [false,true]){
-      const ui=await withWeather({manual,cyclic}),{$,field,state,panel}=ui
+      const ui=await withWeather({manual,cyclic,integrated:true}),{$,field,state,panel}=ui
       const draft=panel.encode(),program=cyclic?storedCycle:storedWeek
       $('pauseHours').value='12'
       $('pauseCheck').open=true
@@ -1641,7 +1640,7 @@ test('a zero explains a rain hold until a visible program check clears it',async
 
 test('a refused read keeps only current hourly weather and never downgrades a previous nonzero indicator',async()=>{
   for(const indicator of [false,true]){
-    const ui=await withWeather(),{$,state,field}=ui
+    const ui=await withWeather({integrated:true}),{$,state,field}=ui
     if(indicator){
       field('rain-check').open=true
       state.answer=()=>({state:'rain-indicator',indicator:7})
@@ -1666,7 +1665,7 @@ test('a refused read keeps only current hourly weather and never downgrades a pr
 test('an obsolete stored read never clears a prior Rain off refusal',async()=>{
   for(const why of ['dismissed','hidden','changed-link','changed-draft','expired','busy','wrong-shape']){
     const gate=deferred(),pageEvents={}
-    const ui=await withWeather({pageEvents}),{document,field,state,$}=ui
+    const ui=await withWeather({integrated:true,pageEvents}),{document,field,state,$}=ui
     $('pauseHours').value='12'
     $('pauseCheck').open=true
     $('pauseCheck').ontoggle()
@@ -1699,7 +1698,7 @@ test('an obsolete stored read never clears a prior Rain off refusal',async()=>{
 })
 
 test('a delayed first Rain off refusal outlives closing the linked program card',async()=>{
-  const ui=await withWeather(),{$,field}=ui
+  const ui=await withWeather({integrated:true}),{$,field}=ui
   $('pauseHours').value='12'
   $('pauseCheck').open=true
   $('pauseCheck').ontoggle()
@@ -1723,7 +1722,7 @@ test('draft weather remains independent without a timer and on ordinary first fa
   a.match(offline.$('occurrences').innerHTML,/Threshold met/)
   a.equal(offline.state.writes,0)
   for(const state of ['busy','unavailable']){
-    const ui=await withWeather()
+    const ui=await withWeather({integrated:true})
     await readSchedule(ui,{state})
     a.ok(ui.$('programDifference').hidden)
     a.match(ui.$('occurrences').innerHTML,/Threshold met/)
@@ -1862,7 +1861,7 @@ test('only a current full program check releases a nonzero Rain off warning',asy
 // Bluetooth or Open-Meteo. Load the frame by hand to cover late dispatch.
 test('linked forecast checks the complete program once and sends only the rounded area and clocks',async()=>{
   for(const cyclic of [false,true])for(const manual of [false,true]){
-    const ui=await editor({blocks:[{...saved,enableControl:manual}]})
+    const ui=await editor({integrated:true,blocks:[{...saved,enableControl:manual}]})
     const {$,state,field,panel}=ui,gate=deferred()
     if(cyclic)$('cyclicMode').onclick()
     const before=panel.encode()
@@ -1895,7 +1894,7 @@ test('linked forecast checks the complete program once and sends only the rounde
 })
 test('scheduled linked forecast waits until its chosen time and requires the original visible editor',async()=>{
   for(const why of ['match','cancel','host','replaced','hidden','late']){
-    const pageEvents={},ui=await editor({pageEvents})
+    const pageEvents={},ui=await editor({integrated:true,pageEvents})
     const {$,state,document,host}=ui
     $('cyclicMode').onclick()
     state.answer=()=>storedCycle
@@ -1931,7 +1930,7 @@ test('linked forecast refuses every program difference, uncertain reading or pau
       [storedCycle, ...[['Mon Wed Fri','Mon Fri'],['07:00','07:01'],['Start 1','Start 4'],['1 min','2 min']]
         .map(([x,y])=>weekly(storedWeek.line.replace(x,y))),weekly('no estimate'),{...storedWeek,extra:true}]
     for(const reply of [...bad,...['check-rain','expired','unavailable','busy','no-link','configuration'].map(state=>({state})),undefined]){
-      const ui=await editor()
+      const ui=await editor({integrated:true})
       const {$,state}=ui
       if(cyclic)$('cyclicMode').onclick()
       state.answer=()=>reply
@@ -1950,7 +1949,7 @@ test('linked forecast refuses every program difference, uncertain reading or pau
 })
 test('a revoked or overdue Bluetooth result cannot initiate a forecast or restart a check',async()=>{
   for(const why of ['cancel','changed','clock','timeout','closed','settings','after-read','replacement','hidden']){
-    const ui=await editor(),gate=deferred()
+    const ui=await editor({integrated:true}),gate=deferred()
     const {$,state,field}=ui
     state.answer=()=>gate.promise
     ui.approve()
@@ -1978,7 +1977,7 @@ test('a revoked or overdue Bluetooth result cannot initiate a forecast or restar
 })
 test('draft-only consent, stale editors and manual access cannot arm a delayed Bluetooth read',async()=>{
   for(const why of ['draft','untrusted','manual','unbound','legacy','changed']){
-    const ui=await editor({missing:why==='legacy'?'rain-read':undefined,blocks:why==='unbound'?[]:[{...saved,enableControl:why==='manual'}]})
+    const ui=await editor({integrated:why!=='legacy',blocks:why==='unbound'?[]:[{...saved,enableControl:why==='manual'}]})
     const {$,state}=ui
     if(why==='manual')ui.delay()
     ui.approve()
@@ -2000,7 +1999,7 @@ test('draft-only consent, stale editors and manual access cannot arm a delayed B
 
 test('closing or hiding either panel revokes a linked check even if the panel reopens before toggle',async()=>{
   for(const why of ['areaPanel','programs','hidden','inert','caption','help','deadline']){
-    const pageEvents={},ui=await editor({pageEvents}),{$,state}=ui
+    const pageEvents={},ui=await editor({integrated:true,pageEvents}),{$,state}=ui
     state.answer=()=>storedWeek
     ui.delay()
     ui.approve()
@@ -2021,7 +2020,7 @@ test('closing or hiding either panel revokes a linked check even if the panel re
   }
 })
 test('changing a linked action label before click spends consent without sharing',async()=>{
-  const ui=await editor(),{$,state}=ui
+  const ui=await editor({integrated:true}),{$,state}=ui
   ui.approve()
   $('areaLinked').textContent='Check weather for this draft'
   $('areaLinked').onclick(trusted)
@@ -2031,45 +2030,210 @@ test('changing a linked action label before click spends consent without sharing
   a.equal($('areaPanel').children.length,0)
 })
 
-// A scoped response can lose its platform and still normalize to the
-// original block. A forecast comparison requires the explicit active link.
-test('linked weather checks the actual platform on both sides of a Bluetooth read',async()=>{
-  for(const changed of ['before','after'])for(const manual of [false,true]){
-    const {platform,...details}=saved
-    const ui=await editor({blocks:[{...details,enableControl:manual,platform}]})
-    const {$,state}=ui
-    state.answer=()=>{
-      if(changed==='after')delete state.blocks[0].platform
-      return storedWeek
-    }
+// Saved reviews and browser-only forecasts have independent lifetimes.
+async function savedWeather({manual=false,cyclic=false}={}){
+  const plan=cyclic?{first:'2027-01-01',at:'07:00',every:3,unit:'days'}:
+    {days:[1,3,5],starts:['07:00',null,null,null]}
+  const mode=cyclic?'cyclic':'weekly'
+  const draft={version:1,mode,minutes:1,zone:'UTC',plan,rain:{enabled:true,minimum:2,chance:60}}
+  const pageEvents={}
+  const ui=await editor({integrated:true,pageEvents,blocks:[{...saved,enableControl:manual,programDraft:JSON.stringify(draft)}]})
+  const {$,state}=ui
+  const ready={state:'ready',visit:'3'.repeat(32),slot:Date.UTC(2027,0,1,7),mode,zone:'UTC',manual,ending:'C2:C2',
+    plan,chance:60,minimum:2,minutes:1}
+  const match='4'.repeat(32)
+  const responses={
+    review:ready,compare:{state:'matched',match},recheck:{state:'current'},cancel:{state:'cancelled'}
+  }
+  state.answer=()=>{
+    const [name,body]=state.calls.at(-1)
+    a.equal(name,'/rain-advice')
+    return responses[body.action]
+  }
+  const review=async()=>{
+    a.equal($('savedWeather').hidden,false)
+    await $('savedWeatherReview').onclick(trusted)
+  }
+  const compare=async()=>{
+    a.equal($('savedWeatherRead').hidden,false,$('savedWeatherInfo').textContent)
+    await $('savedWeatherRead').onclick(trusted)
+  }
+  return {...ui,review,compare,responses,pageEvents}
+}
+
+test('the saved review separates local checks, Bluetooth and one anonymous weather request',async()=>{
+  for(const cyclic of [false,true])for(const manual of [false,true]){
+    const ui=await savedWeather({cyclic,manual})
+    const {$,state,panel}=ui
+    const before=panel.encode()
+    await $('savedWeatherReview').onclick({isTrusted:false})
+    a.equal(state.calls.length,0)
+    await ui.review()
+    a.match($('savedWeatherInfo').textContent,/Rain threshold 2 mm at 60%/)
+    a($('areaConsent').disabled)
+    await $('savedWeatherRead').onclick({isTrusted:false})
+    a.equal(state.calls.length,1)
+    await ui.compare()
+    a.match($('savedWeatherInfo').textContent,/program matched/)
+    a($('areaLinked').hidden)
+    a.equal($('areaPanel').children.length,0)
     ui.approve()
-    if(changed==='before')delete state.blocks[0].platform
-    $('areaLinked').onclick(trusted)
+    a.equal(state.calls.length,2)
+    $('areaCheck').onclick(trusted)
     await settle()
-    a.equal(state.calls.length,Number(changed==='after'),changed)
-    a.equal($('areaPanel').children.length,0,changed)
-    a.equal(ui.sent.length+state.writes,0)
-    a.equal(ui.panel.pending(),false)
+    const {send}=ui.wired()
+    send();send()
+    a.equal(ui.sent.length,1)
+    a.deepEqual(state.calls,[
+      ['/rain-advice',{action:'review'}],
+      ['/rain-advice',{action:'compare',visit:'3'.repeat(32),checkTimer:true}],
+      ['/rain-advice',{action:'recheck',match:'4'.repeat(32)}]
+    ])
+    a.deepEqual(Object.keys(ui.sent[0].args).sort(),['coords','mono','wall'])
+    a.deepEqual(ui.sent[0].args.coords,[52.5,-13.5])
+    ui.sent[0].port.onmessage({data:hourly()})
+    a.match($('areaStatus').textContent,/Forecast ready/)
+    a.equal(state.writes,0)
+    a.equal(panel.encode(),before)
     a.equal($('areaConsent').checked,false)
   }
 })
+for(const reason of ['wrong slot','wrong program','late review','pause','hidden','cancel','expired','changed settings','journal','stale click'])
+test('saved plan withholds weather after '+reason,async()=>{
+  const ui=await savedWeather()
+  const {$,state,responses,pageEvents}=ui
+  const gate=deferred()
+  if(reason==='wrong slot')responses.review.slot+=60000
+  if(reason==='wrong program')responses.review.plan.days=[1,2,3]
+  if(reason==='pause')responses.compare={state:'possible-pause'}
+  if(reason==='hidden'||reason==='cancel')responses.compare=gate.promise
+  if(reason==='journal')responses.recheck={state:'blocked'}
+  await ui.review()
+  if(reason==='late review')await ui.advance(120000,true)
+  if(!$('savedWeatherRead').hidden){
+    const pending=ui.compare()
+    await settle()
+    if(reason==='hidden'){
+      ui.document.hidden=true
+      pageEvents.visibilitychange()
+      ui.document.hidden=false
+    }
+    if(reason==='cancel')$('savedWeatherEnd').onclick(trusted)
+    gate.resolve({state:'matched',match:'4'.repeat(32)})
+    await pending
+  }
+  ui.place()
+  if(reason==='expired')await ui.advance(41000,true)
+  if(reason==='changed settings')state.blocks[0].name='Different'
+  $('areaConsent').checked=true
+  $('areaConsent').onchange(trusted)
+  if(reason==='stale click')$('savedWeatherInfo').textContent='Other plan'
+  // No program refusal may send the browser down a fallback path.
+  if(reason!=='hidden'&&reason!=='cancel')$('areaCheck').onclick(trusted)
+  await settle()
+  a.equal(ui.sent.length,0)
+  a.equal($('areaPanel').children.length,0)
+  a.equal(state.writes,0)
+})
 
-test('a possible pause arriving after weather cancellation still protects both drafts',async()=>{
-  for(const manual of [false,true]){
-    const ui=await editor({blocks:[{...saved,enableControl:manual}]})
-    const {$,state,panel}=ui,gate=deferred()
-    state.answer=()=>gate.promise
+for(const cyclic of [true,false])for(const late of [true,false])
+  test('a saved plan withholds advice across drafts on a '+(late?'late':'visible')+' idle refusal '+cyclic,async()=>{
+    const ui=await savedWeather({cyclic})
+    const {$,panel,responses}=ui
+    await ui.advance(due)
+    $('pauseHours').value='12'
+    $('pauseCheck').open=true
+    $('pauseCheck').ontoggle()
+    const gate=deferred()
+    responses.compare=gate.promise
+    await ui.review()
+    const awaiting=ui.compare()
+    await settle()
+    if(late)$('savedWeatherEnd').onclick(trusted)
+    gate.resolve({state:'possible-pause'})
+    await awaiting
+    a(panel.hasRainHold())
+    a.equal($('savedWeatherInfo').textContent,'')
+    a.match($('areaStatus').textContent,/Could not confirm idle.*Rain off/)
+    a.equal(ui.sent.length,0)
+    expectRainRefusal(ui)
+    $(cyclic?'weeklyMode':'cyclicMode').onclick()
+    a(panel.hasRainHold())
+    a.match($('differenceText').textContent,/Read stored program/)
+  })
+
+for(const stage of ['review','compare','recheck','plan','days'])test('saved plan withholds weather on extra '+stage+' data',async()=>{
+  const ui=await savedWeather()
+  const {$,responses}=ui
+  const target=stage==='days'?responses.review.plan.days:stage==='plan'?responses.review.plan:responses[stage]
+  target.paused=true
+  await ui.review()
+  if(!$('savedWeatherRead').hidden)await ui.compare()
+  if($('savedWeatherInfo').textContent.includes('program matched')){
     ui.approve()
-    $('areaLinked').onclick(trusted)
+    $('areaCheck').onclick(trusted)
     await settle()
-    $('areaCancel').onclick()
-    gate.resolve({state:'check-rain'})
-    await settle()
-    a.equal(panel.hasRainHold(),true)
-    $('cyclicMode').onclick()
-    a.equal(panel.hasRainHold(),true)
-    a.equal($('areaPanel').children.length,0)
-    a.equal(ui.sent.length+state.writes,0)
-    a.equal(state.calls.length,1)
+  }
+  a.equal($('areaPanel').children.length,0)
+  a(!ui.state.calls.some(([,body])=>body.action==='recheck')||stage==='recheck')
+})
+
+for(const manual of [false,true])for(const cyclic of [false,true])
+  test('saved weather explains the idle refusal until a full read · '+
+       (cyclic?'Cyclic':'Weekly')+(manual?' · Manual':' · Status only'),async()=>{
+    const ui=await savedWeather({cyclic,manual})
+    const {$,field,responses,state,panel}=ui
+    const draft=panel.encode()
+    const held=()=>{
+      a(panel.hasRainHold())
+      a.match($('areaStatus').textContent,/Could not confirm idle.*Rain off.*Next irrigation.*Read stored program/)
+      a.doesNotMatch($('areaStatus').textContent,/expired|pause may be active|Choose Ready and idle/i)
+      a.equal($('savedWeatherInfo').textContent,'')
+      a($('savedWeather').hidden)
+      a($('areaConsent').disabled&&!$('areaConsent').checked)
+      a($('areaCheck').disabled&&$('areaLinked').disabled)
+      a.equal($('areaPanel').children.length,0)
+    }
+    responses.compare={state:'possible-pause'}
+    await ui.review()
+    ui.place()
+    await ui.compare()
+    held()
+    a.deepEqual(state.calls.map(([,body])=>body.action),['review','compare','cancel'])
+    const area=$('areaPanel')
+    area.open=false
+    area.ontoggle()
+    area.open=true
+    area.ontoggle()
+    held()
+    field('rain-check').open=true
+    state.answer=()=>({state:'rain-indicator',indicator:0})
+    await field('rain-read').onclick(trusted)
+    held()
+    await readSchedule(ui,cyclic?storedCycle:storedWeek)
+    a(!panel.hasRainHold())
+    a.doesNotMatch($('areaStatus').textContent,/Rain off|Read stored program|expired/)
+    a(!$('savedWeather').hidden&&!$('savedWeatherReview').disabled)
+    a($('savedWeatherRead').hidden)
+    a(!$('areaConsent').checked&&$('areaCheck').disabled)
+    a.equal(ui.sent.length,0)
+    a.equal(state.writes,0)
+    a.equal(panel.encode(),draft)
+  })
+
+test('saved weather keeps expiry and malformed replies distinct from a timer warning',async()=>{
+  for(const expired of [true,false]){
+    const ui=await savedWeather(),{$,responses,panel}=ui
+    await ui.review()
+    if(expired)await ui.advance(116000)
+    else{
+      responses.compare={state:'possible-pause',extra:true}
+      await ui.compare()
+    }
+    a(!panel.hasRainHold())
+    a.match($('savedWeatherInfo').textContent,expired?/expired/:/No fresh match/)
+    a.doesNotMatch($('areaStatus').textContent,/Rain off|Read stored program/)
+    a.equal(ui.sent.length,0)
+    a.equal(ui.state.writes,0)
   }
 })

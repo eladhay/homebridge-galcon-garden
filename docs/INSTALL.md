@@ -4,7 +4,7 @@ For a real GL7001A, the Linux Homebridge server or compatible HOOBS box needs it
 
 Start with the [offline editor](../README.md#try-the-editor-offline) if you want to explore the controls. The steps below can contact a real GL7001A. **Keep the water off during setup.**
 
-Already linked? Keep the existing bridge, configuration and pairing. Skip discovery and go to [Plugin Config](CONFIG.md#open-the-editor). Never run two bridge instances against one timer.
+Already linked? If you are [upgrading from the reader](#upgrade-from-the-reader), follow the upgrade checks first. Keep the existing bridge, configuration and pairing. Skip discovery and go to [Plugin Config](CONFIG.md#open-the-editor). Never run two bridge instances against one timer.
 
 ## Prepare the bridge
 
@@ -21,9 +21,9 @@ For an existing managed service that runs as root, the worker drops privileges t
 
 Place the Linux host in a sheltered spot with stable power, a network connection and a direct Bluetooth path to the timer. Metal cabinets and walls can interfere. A phone, Wi-Fi and an Apple home hub cannot relay this link. A successful adapter check alone says nothing about range. Verify idle from the intended spot.
 
-### Install the private package for UI X
+### Install from source for UI X
 
-The package is a private preview. There is no public registry installation. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
+These steps build `0.3.0-preview.23` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
 
 From the root of a reviewed source copy, the following commands build and install a local archive under your home directory. Use the account that runs the test processes. If a command fails, stop and inspect the error.
 
@@ -44,17 +44,41 @@ cd "$GARDEN_PLUGINS/homebridge-galcon-garden"
 
 For a source-only test without the dashboard, use [configuration file setup](#homebridge-configuration-file). Avoid installing a second copy into a managed host.
 
+### Upgrade from the reader
+
+Use this path if the earlier reader is already installed. Keep its service, account, storage directory and pairing. Do not create another bridge, rediscover the timer or copy a second instance alongside the first.
+
+1. **Before changing files**, confirm the valve is idle and the water is off. Work away from scheduled starts with a local shutoff available. If a previous editor may have sent a program change, [verify that attempt](CONFIG.md#verify-an-interrupted-save) with the matching editor and profile first. A reader alone cannot settle a pending save. Leave the installation intact if the result is uncertain.
+2. **Back up the whole profile** and the current plugin. Include settings, pairing, accessory cache, `.galcon-program` and `.galcon-rain` when present. Preserve the current journals across both upgrade and rollback. Close other settings windows.
+3. **Stage the reviewed package** away from the active plugin directory. For a test service you manage, stop the affected service and replace the complete plugin directory at its original path with the matched package. Keep the service account and ownership. For a host-managed installation, use its supported update process. If it cannot install this preview, keep the current version. Never mix files from two builds.
+4. **Restart and reopen Plugin Config.** Confirm one Garden bridge, the existing valve, the expected timer ending and the saved manual setting. Check [schedule editing permission](CONFIG.md#allow-schedule-edits) even when you only want to read. Upgrading a reader alone grants no access, but a setting retained from a previous editor can take effect again.
+5. **Check status and read the stored program** before considering a change. Confirm the existing schedule and next run independently. If settings, records or the paired valve do not match, stop and follow the [rollback checks](#restore-an-earlier-version). A rollback cannot reverse a timer save.
+
 ### If saving the child bridge fails
 
 If you see **UI X reported no Homebridge version** after **Apply draft only**, you can save the draft. If the next screen offers a child bridge, close the tab without saving again. The first setup prompt may have only a **Save** button. Check that the Homebridge service is running and managing this dashboard. Reopen Plugin Config and verify the draft before setting up a child. Leave any existing child or pairing in place.
 
 Homebridge saves the draft and the child bridge in two separate steps. If the second **Save** fails, check what Homebridge kept before doing anything else. Use the steps below only if you started the dashboard separately on a new, unpaired test profile with a saved draft, no linked timer and no Garden child. If Homebridge already manages the dashboard or you have an existing link, pairing or child, preserve the current setup and use [troubleshooting](#troubleshooting-and-rollback). Do not start a second service.
 
+![The Use Child Bridge switch in Homebridge UI X before enabling the child on a new test profile](images/child-switch.png)
+
 1. Stop the standalone dashboard and any separate Homebridge process using this test profile. Back up the profile. Start the normal Homebridge service with the same storage directory and plugins. Sign in with the same account. If the setup wizard returns, stop and check the storage path.
 2. Check that the draft is still there and that a child is still missing. Close Plugin Config without saving. On the Garden plugin card, choose **Set Up Child Bridge**. Turn on **Use Child Bridge** and choose **Save** once.
 3. Restart as prompted. Check that one Garden child starts and the original draft reopens. If either check fails, stop and review the profile. Leave pairing and valve controls alone.
 
 We reproduced HTTP 500 on the original child Save in an offline standalone dashboard using Homebridge UI X 5.31.0. The dashboard reported no Homebridge version. The same profile under the Homebridge service reported 2.6.0 and saved the child. Two restarts preserved its identity. This test used no Bluetooth adapter, pairing or timer.
+
+### Requirements for schedule changes
+
+Only the installed editor on a compatible Linux Homebridge UI X host offers [timer edits](CONFIG.md#change-the-timer-program). The package includes its own helpers. The offline demo and HOOBS basic form cannot save a program. Treat a full editor loaded by UI X from the installation layout below as capable of changing watering, even if someone copied the files there by hand.
+
+- Use an ordinary UI X account outside the root group. It needs Bluetooth access and must own the private storage directory and `config.json`. Use `/usr/bin/python3` version 3.9 or later with `zoneinfo` and local time zone data for schedule editing.
+- Keep the complete package under `node_modules/homebridge-galcon-garden`. Use local paths without symlinks. The installation and storage paths, including their parents, must be owned by root or the UI X account and protected against group and other writes. Shared temporary directories are unsuitable. Keep the path short enough for the local socket.
+- Give dashboard access only to trusted operators. Use one enabled, saved **Status only** link with manual watering explicitly off. Restart when prompted and reopen to confirm. This blocks Home’s Start and Stop. To change future watering, [enable schedule editing separately](CONFIG.md#allow-schedule-edits). The earlier reader (`0.3.0-preview.5`) cannot grant editing or resolve an interrupted save. If a previous editor saved permission, check it again after rollback or reinstall. Check the [safety window and recovery procedure](CONFIG.md#remember-a-timer-program) first.
+
+After linking, use [Check schedule editing](CONFIG.md#check-schedule-editing) before changing access. It checks local requirements with manual watering either on or off. The private socket path ending in `.galcon-program/one.sock` must fit in 107 bytes on Linux, including the storage path. Back up the entire profile and resolve outstanding changes before any migration.
+
+If an action is missing or blocked, check the installed version, host, account, storage path and time zone. Keep the original installation and [private schedule records](../SECURITY.md#private-schedule-access) intact. Never elevate the dashboard or relax permissions to force a save.
 
 ## Check local access
 
@@ -222,7 +246,7 @@ The terminal helper measures startup, connection, profile checks and idle respon
 
 ### Basic settings form
 
-If your host exposes only the schema, use these fields for a new status-only link after **Idle verified**. Keep the verified address and address type together. Cancel if a required field is missing.
+If your host exposes only the schema, use these fields for a new status-only link after **Idle verified**. For HOOBS, the scope is limited to these seven fields. Live setup and saving on HOOBS remain unverified. Keep the verified address and address type together. Cancel if a required field is missing.
 
 | Setting | Field | Initial value |
 | --- | --- | --- |
@@ -275,6 +299,8 @@ Check actual flow first. A warning can persist even after the bridge receives a 
 
 | What Garden reports | What to check |
 | --- | --- |
+| **Timer reports a countdown** | [Check which run is active](CONFIG.md#when-home-shows-a-countdown). Home may show activity while manual commands are blocked. |
+| **Timer may be paused** | Check Rain off and the next irrigation in Galcon BT. Leave an existing pause in place. A single report cannot tell you when it ends. |
 | **Timer state unrecognized** | The reader got a reply but could not confirm idle or manual watering. Check the current program and Rain off in Galcon BT. A countdown alone cannot identify the kind of run. |
 | **Timer status malformed** | The reply failed a format check. Verify the model and current state in Galcon BT. If this recurs, report the message and software versions privately. |
 | **Check Bluetooth range** | Garden lacks a verified reading. Close Galcon BT, then check reception from the Linux bridge itself. A nearby phone can have a different signal. |
@@ -283,6 +309,8 @@ Disconnect Galcon BT after checking. In Homebridge debug mode, a **Garden displa
 
 ### Restore an earlier version
 
-Before updating or rolling back, verify idle and actual shutoff. Stop only the test process. Restore the complete matched package, configuration, pairing and cache from the same backup. Mixing worker versions can prevent commands, including Stop. Recheck status before granting manual access.
+Before updating or rolling back, verify idle and actual shutoff. Resolve any [interrupted save](CONFIG.md#verify-an-interrupted-save) on the original installation first. Preserve the current `.galcon-program` directory and journal. Older helpers may reject newer receipts. In particular, earlier editors cannot read the history once verification records a separate `restored` outcome. Keep a compatible editor for that installation. Rolling back software cannot restore a timer program.
+
+Stop only the test process. Restore the complete matched package, configuration, pairing and cache from the same backup without overwriting the current schedule records. Mixing worker versions can prevent commands, including Stop. Recheck status and the active program before granting manual access.
 
 For [routine help](../CONTRIBUTING.md#report-a-problem), share the step, sanitized result label and software versions. Keep identifiers, schedule, location, raw logs, backups and Home codes private. Follow [private security reporting](../SECURITY.md#report-a-concern-privately) for sensitive concerns.

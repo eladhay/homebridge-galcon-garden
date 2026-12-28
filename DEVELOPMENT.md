@@ -1,6 +1,6 @@
 # Developing Galcon Garden
 
-This source preview contains the Homebridge valve, the settings editor, read-only program comparisons and offline examples. The timer controls physical watering. The plugin can request a timed manual start or an early stop only after the operator has linked a timer and separately enabled control. A schedule draft or a rain decision cannot make either request.
+This source preview contains the Homebridge valve, the installed Linux UI X schedule editor, program comparisons and offline examples. Start and Stop require a linked timer and explicit manual permission. The experimental [timer save](docs/CONFIG.md#change-the-timer-program) requires a saved status-only link and separate confirmation. Draft storage and rain advice cannot change the timer.
 
 ## Start with a disposable environment
 
@@ -23,6 +23,22 @@ Keep guide images in the repository and link them with relative Markdown paths. 
 
 The verification suite uses simulated radios and disposable files. It runs the JavaScript and Python tests, checks how a cached valve reopens, installs the packed plugin offline and compares the generated pages with their sources. The boot check starts isolated Homebridge instances. A successful run does not establish real reception, controller delivery or water flow.
 
+## Installed schedule editor
+
+The package includes nine Python modules in `schedule/`, plus `homebridge-ui/program.js` and `homebridge-ui/program-child.js`. The manifest declares `galconScheduleEditor` as the integer `1`. The Linux UI X child starts the local helper for each operation. There is no external service to install. Protect the [installation and storage paths](docs/INSTALL.md#requirements-for-schedule-changes). Use Python 3.9 or later with system time zone data.
+
+For focused checks, run these from the source checkout with simulated inputs and disposable storage.
+
+```sh
+node --test test/schedule-*.test.cjs test/program-*.test.cjs
+for suite in test/test_schedule_*.py
+do
+  python3 -ISB "$suite" || exit 1
+done
+```
+
+Check both permission modes, expired reviews, cancellation and settings changes. Exercise a remembered pair and a single-reference duration edit separately. After a lost reply require a blocked second save and read-only verification of the original receipt. Include a Cyclic attempt across local midnight. Preserve all 20 program bytes during a round trip. Verify the installed package through UI X separately. A successful simulation cannot establish the next actual run.
+
 ## Paired upgrade and rollback
 
 ```sh
@@ -33,6 +49,8 @@ node tools/paired/check.cjs
 ```
 
 The upgrade and Linux checks use a reduced, checksummed preview.4 fixture. They work in a single-commit checkout. The fixture contains five unchanged runtime sources and a minimal manifest. It deliberately omits the previous UI and documentation. The paired check keeps one disposable HomeKit pairing through eight boots. It checks each intentional simulated Start with a fresh preflight and an independent readback. Any command at startup fails the test.
+
+The Linux check also starts a separate child bridge twice and upgrades a simulated legacy child. It verifies cached identity and revoked manual access across rollback. These tests use disposable pairings. They cannot verify Bluetooth range or what Apple Home displays.
 
 The upgrade saves a three-hour duration. The next boot lowers **Maximum per run** to one minute. Using the same pairing, a fresh test client reads the new limit and sends the old duration together with Start in both field orders. The test checks that neither request reaches the simulated valve. It then starts a one-minute run and stops it early. A further boot restores the three-hour limit and checks the same accessory and characteristic IDs. Apple Home display and Bluetooth timing need separate checks.
 
@@ -83,13 +101,13 @@ node tools/check-config-preview.cjs "$UI_ROOT/public/assets/plugin-ui-utils/ui.j
 node test/upgrade.cjs --registry "$UI_ROOT"
 ```
 
-To refresh the [Rain off screenshot](docs/CONFIG.md#check-rain-off), add `--capture-rain-status` to the dashboard command. Use the matching Homebridge 2.5.1 test host and the simulated Bluetooth replies. Inspect the result and verify its dimensions and privacy before updating the image checks.
-
 Keep the vendor notice with the UI library. Review any upstream library update separately and compare it to the corresponding browser helper. Use synthetic plans and forecast input across multiple time zones. Test missing data, an offset change, stale forecasts, changes to the selected period and loss of consent. The [weather guide](docs/WEATHER.md) describes what leaves the browser when a person explicitly asks for live data.
 
 ### Compare simulated readings around a proposed rain hold
 
 Run `node --test test/rain-following.test.cjs` and `python3 -ISB diagnostics/test_rain_following.py` from the source checkout. Both use fictional inputs. The plugin has no rain hold command.
+
+Keep the three offline rain studies in `diagnostics/` separate from the installed code in `homebridge-ui/rain/`. The privacy check limits the `diagnostics/rain-` prefix to the reviewed window, history and review modules. Tests of the dashboard should load the installed modules directly. Changes to the approved source paths and changes to the npm file list need separate review.
 
 For a single affected 15-minute Weekly run, the study requires a held reading before and during the run. `review.nearExpiry(unheld, binding)` also requires a separate held request entirely within the last minute before the proposed end and an unheld request entirely within the first minute after it. The latter may begin at the proposed end. Both requests must take less than 1,500 ms including clock uncertainty. A later clock shift may invalidate an earlier reading. This check shares one handoff with the less restrictive `review.following`, even on refusal.
 
@@ -115,7 +133,7 @@ The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` co
 
 ```sh
 npm pack --offline --ignore-scripts --pack-destination "$scratch"
-archive="$scratch/homebridge-galcon-garden-0.3.0-preview.5.tgz"
+archive="$scratch/homebridge-galcon-garden-0.3.0-preview.23.tgz"
 python3 -ISB tools/stage_package.py --check "$archive"
 ```
 
@@ -131,4 +149,4 @@ For an independent review, use the reviewed SHA-256 digest to retain a verified 
 python3 -ISB tools/stage_package.py --stage "$archive" "$reviewed_sha256"
 ```
 
-Only the printed staging path has been checked. Moving or renaming the file changes the metadata. Remove the staged copy after the review. Both commands are offline and require the private preview manifest. Neither publishes a package. A future npm release requires separate authorization and another check of the final archive, CLI and anonymous registry metadata.
+Only the printed staging path has been checked. Moving or renaming the file changes the metadata. Remove the staged copy after the review. Both commands are offline and require the package manifest to stay private. Neither publishes a package. A future npm release requires separate authorization and another check of the final archive, CLI and anonymous registry metadata.

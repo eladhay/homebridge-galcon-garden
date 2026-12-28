@@ -112,7 +112,7 @@ function preview(withTimers=true){
       removeEventListener(name,fn){if(name==='pageshow')pages.delete(fn)}
     }
   }
-  const source=['common','draft','draft-ui','pause-ui','weekly-ui'].map(name=>
+  const source=['common','../homebridge-ui/rain/draft','draft-ui','pause-ui','weekly-ui'].map(name=>
     require('node:fs').readFileSync(require.resolve('./'+name),'utf8')).join('\n')
   const panel=require('node:vm').runInNewContext(source+'\nweekly({source:"editor"})',{
     Plan,Rain,duration:60,renderTimer:0,performance:{now:()=>elapsed},

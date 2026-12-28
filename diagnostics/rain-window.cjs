@@ -2,38 +2,14 @@
 
 // Source-only policy. No current reader establishes the native evidence below.
 // A candidate means the inputs agreed. It cannot authorize or confirm an action.
-const {isDeepStrictEqual: same,types:{isProxy}} = require('node:util')
+const {isDeepStrictEqual: same} = require('node:util')
+const {snapshotEvidence} = require('../homebridge-ui/rain/snapshot.cjs')
 const Draft = require('../demo/draft')
 const Plan = require('../demo/planner')
 const Rain = require('../demo/rain')
 const blocked = reason => ({decision:'blocked', reason})
 const timestamp = x => Number.isSafeInteger(x) && x >= 0
 const elapsed = x => Number.isFinite(x) && x >= 0
-
-// Copy only plain records and dense arrays, without invoking caller code.
-// Symbols are preserved by identity. Forecast and draft are already strings,
-// so even the planner's longest possible list of starts fits this bound.
-function snapshotEvidence(input) {
-  function requireOK(ok) { if (!ok) throw Error('Invalid evidence') }
-  let remaining=256
-  function copy(value) {
-    requireOK(typeof value!=='function' && !isProxy(value))
-    if (value===null || typeof value!=='object') return value
-    const array=Array.isArray(value), keys=Reflect.ownKeys(value)
-    remaining-=keys.length
-    requireOK(remaining>=0 && Object.getPrototypeOf(value)===(array ? Array.prototype : Object.prototype))
-    if (array) requireOK(keys.pop()==='length' && keys.length===value.length)
-    const result=array ? [] : {}
-    for (let i=0;i<keys.length;i++) {
-      const key=keys[i], field=Object.getOwnPropertyDescriptor(value,key)
-      requireOK(typeof key==='string' && key!=='__proto__' && (!array || key===String(i)) &&
-        field.enumerable && Object.hasOwn(field,'value'))
-      result[key]=copy(field.value)
-    }
-    return Object.freeze(result)
-  }
-  try { return copy(input) } catch { return null }
-}
 
 function evidenceChange(fixed,input) {
   const live=snapshotEvidence(input)

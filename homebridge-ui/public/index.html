@@ -13,6 +13,13 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg p,#gg small{display:block;font-size:14px;margin:5px 0}
 #gg fieldset{border:0;min-width:0;padding:0;margin:0}
 #gg label{display:block;font-weight:600;margin:14px 0 3px;font-size:15px}
+#gg #gg-history-note:not(:empty){background:#ebf6f1;color:#153f33;border-left:3px solid #14785e;padding:10px 12px;margin:12px 0;overflow-wrap:anywhere;border-radius:4px 10px 10px 4px}
+#gg #gg-history-warning{color:#674216;background:#fff4df;padding:10px 12px;border-radius:9px}
+#gg #gg-history-new small{margin:10px 0 6px}
+#gg #gg-history-cancel{display:inline-block;background:transparent;color:inherit;box-shadow:inset 0 0 0 1px #8ba59b}
+#gg #gg-history-new:not([hidden]){display:contents}
+#gg #gg-history-create{margin-right:6px}
+#gg #gg-history [hidden]{display:none!important}
 #gg .gg-tick{display:flex;align-items:baseline;gap:10px}
 #gg small{opacity:.85}
 #gg textarea,#gg input[type=text],#gg select{display:block;border-radius:9px;border:1px solid #8ea399;font:inherit;max-width:100%;width:100%;padding:9px 12px;margin-top:6px;height:auto}
@@ -33,7 +40,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-host-check,#gg .gg-check{border:1px solid #98a89e88;border-radius:13px;padding:14px 16px;margin-bottom:14px}
 #gg-host-check p,#gg .gg-check p{margin:4px 0;line-height:1.4}
 #gg-host-check button,#gg .gg-check button{margin:7px 0 0;padding:9px 15px}
-#gg-host-report:not(:empty),#gg-idle-report:not(:empty){border-top:1px solid #98a89e88;padding-top:10px;margin-top:12px}
+#gg-host-report:not(:empty),#gg-schedule-report:not(:empty),#gg-idle-report:not(:empty){border-top:1px solid #98a89e88;padding-top:10px;margin-top:12px}
 #gg .gg-check{margin:13px 0 0}
 #gg .gg-check summary{font-weight:650;cursor:pointer;font-size:15px}
 #gg .gg-check[open] summary{margin-bottom:8px}
@@ -49,6 +56,11 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-stored-rain{margin:4px 12px 10px;padding:10px 12px;background:white;color:#173f34;border-radius:9px;line-height:1.45}
 #gg-stored-rain b,#gg-stored-rain span{display:block}
 #gg-stored-rain-result{white-space:pre-line}
+#gg #gg-first-report{margin:12px 0 8px;border-left:3px solid #607777;border-radius:6px;padding:10px 12px;background:#eff4f4;color:#203735;white-space:pre-line;overflow-wrap:anywhere}
+#gg #gg-first-report.gg-compare-match{border-color:#137357;background:#e4f5ee;color:#104e3c}
+#gg #gg-first-report.gg-compare-review{border-color:#aa5a16;background:#fff2db;color:#683b12}
+#gg #gg-first-report::first-line{font-weight:650}
+#gg #gg-first-help{overflow-wrap:anywhere}
 #gg-stored-credit{font-size:13px;line-height:1.5;margin-top:8px;overflow-wrap:anywhere}
 #gg-stored-credit a{color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px}
 #gg-stored-rain b{font-size:13px;font-weight:650;margin-bottom:3px}
@@ -59,6 +71,30 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg #gg-rain-report p{margin:4px 0 0}
 #gg #gg-rain-value{border-top:1px solid currentColor;margin:10px 0 0;padding-top:8px;font-size:13px;line-height:1.4}
 #gg-stored-copy{margin-top:6px}
+#gg-remembered,#gg-alternatives{margin-top:16px;padding-top:12px;border-top:1px solid #98a89e88;overflow-wrap:anywhere}
+#gg #gg-remembered label,#gg #gg-alternatives label{margin:10px 0 0;font-size:14px}
+#gg #gg-alternative-choice{width:100%;max-width:100%;font-size:14px}
+#gg #gg-alternative-limit{border-left:3px solid #5f967a;padding:3px 11px;margin:9px 0}
+#gg #gg-alternative-note:not(:empty){margin:10px 0 0;padding:10px 12px;border-left:3px solid #5f967a;border-radius:4px;background:#edf5ef;color:#153e33;line-height:1.5}
+#gg #gg-remembered select{width:auto;min-width:9em}
+#gg #gg-saved-list:not(:empty){white-space:pre-line;margin-top:10px;line-height:1.7}
+#gg #gg-saved-match:not(:empty){border-left:3px solid #5f967a;padding:3px 11px;margin-top:9px}
+#gg-change{overflow-wrap:anywhere;margin-top:17px}
+#gg-change summary{display:list-item}
+#gg-change .gg-eyebrow{display:block;font-size:11px;letter-spacing:1.2px;font-weight:700;text-transform:uppercase}
+#gg-change dl{border-radius:12px;background:#edf5ef;color:#1c4336;margin:13px 0;padding:0 14px}
+#gg-change dl div{padding:10px 0}
+#gg-change dl div+div{border-top:1px solid #c4d7ca}
+#gg-change dd{margin:3px 0 0;font-size:15px;font-weight:600;font-variant-numeric:tabular-nums}
+#gg-change dt{color:#3e6a53}
+#gg-change .gg-commit{display:flex;flex-wrap:wrap;gap:8px}
+#gg #gg-change-save{background:#913c1c}
+#gg #gg-change-cancel{background:#edf5ef;color:#204739}
+#gg-change-note:not(:empty){padding:10px 0 4px;font-weight:550}
+#gg-change-alert{color:#733410;background:#fff1db;padding:10px 12px;border-radius:9px}
+#gg-change-time{font-size:13px}
+#gg-duration-only,#gg-repeat-only,#gg-start-only{border-block-start:1px solid #cedfd7;padding-top:14px;margin-top:16px}
+#gg #gg-duration-check,#gg #gg-repeat-check{background:#edf5ef;color:#204739}
 #gg-copy-review{overflow-wrap:anywhere;border-left:3px solid #7ea693;margin-top:12px;padding:2px 0 3px 12px}
 #gg-copy-review strong{font-size:15px}
 #gg #gg-copy-cancel{background:transparent;color:inherit;text-decoration:underline;text-underline-offset:3px}
@@ -164,6 +200,18 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
           <small>Two readings agreed. The timer can return old settings. Check the active program and next irrigation in Galcon BT.</small>
         </div>
       </div>
+      <button id="gg-show-rain" type="button" aria-controls="gg-rain-check" aria-describedby="gg-stored-note" hidden>Show Rain off check</button>
+      <section id="gg-remembered" aria-labelledby="gg-saved-title" hidden>
+        <strong id="gg-saved-title">Remembered plans</strong>
+        <small id="gg-saved-help">Look up plans on this server without Bluetooth. To compare them, also read the stored program above.</small>
+        <label>Original start hour<select id="gg-saved-hour" class="form-select" aria-describedby="gg-saved-zone"></select></label>
+        <small id="gg-saved-zone"></small>
+        <button id="gg-saved-find" type="button" aria-describedby="gg-saved-help" disabled>Find remembered plans</button>
+        <div role="status" aria-atomic="true">
+          <p id="gg-saved-list"></p>
+          <p id="gg-saved-match"></p>
+        </div>
+      </section>
       <div id="gg-stored-copy" hidden>
         <button type="button" id="gg-review-copy" aria-controls="gg-copy-review" aria-expanded="false">Review as draft</button>
         <div id="gg-copy-review" hidden>
@@ -175,6 +223,18 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
         </div>
       </div>
       <p id="gg-copy-result" role="status" tabindex="-1"></p>
+      <section id="gg-alternatives" aria-labelledby="gg-alternative-title" hidden>
+        <strong id="gg-alternative-title">Try a different plan</strong>
+        <small id="gg-alternative-help">Find plans that match this timer and start hour. A preview replaces both tabs. Your saved draft and timer stay unchanged.</small>
+        <p id="gg-alternative-limit" role="status" hidden></p>
+        <button type="button" id="gg-alternative-find" aria-describedby="gg-alternative-help gg-alternative-limit" disabled>Find alternatives</button>
+        <div id="gg-alternative-fields" hidden>
+          <label>Alternative plan<select class="form-select" id="gg-alternative-choice" autocomplete="off" disabled></select></label>
+        </div>
+        <p id="gg-alternative-note" role="status" aria-atomic="true"></p>
+        <button type="button" id="gg-alternative-fill" aria-describedby="gg-alternative-note" aria-controls="gg-learn" hidden disabled>Use this reading</button>
+        <button type="button" id="gg-alternative-preview" aria-describedby="gg-alternative-note" hidden disabled>Preview this plan</button>
+      </section>
     </details>
     <details id="gg-rain-check" class="gg-check" hidden>
       <summary>Check Rain off</summary>
@@ -185,6 +245,58 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
         <p id="gg-rain-note"></p>
         <small id="gg-rain-value" hidden></small>
       </div>
+      <button id="gg-show-program" type="button" aria-controls="gg-stored" aria-describedby="gg-rain-note" hidden>Show stored program check</button>
+    </details>
+    <details id="gg-history" class="gg-check" hidden>
+      <summary>Rain history on Homebridge</summary>
+      <p>Check the record for the saved timer. This stays on Homebridge and uses no Bluetooth or weather service.</p>
+      <button type="button" id="gg-history-inspect" aria-controls="gg-history-note">Check saved history</button>
+      <p role="status" id="gg-history-note" aria-atomic="true"></p>
+      <div id="gg-history-new" hidden>
+        <p id="gg-history-warning">Used rain history before or moved Homebridge? Stop here and recover the original profile.</p>
+        <label class="gg-tick"><input type="checkbox" id="gg-history-first" autocomplete="off">This is the first rain history for this timer.</label>
+        <label class="gg-tick"><input type="checkbox" id="gg-history-link" autocomplete="off">Keep the history in this Homebridge profile.</label>
+        <small>This saves immediately and leaves watering unchanged.</small>
+        <button type="button" id="gg-history-create" aria-describedby="gg-history-warning" disabled>Create local history</button>
+      </div>
+      <button type="button" id="gg-history-cancel" hidden>Cancel setup</button>
+    </details>
+    <div id="gg-schedule-grant" hidden>
+      <label class="gg-tick"><input id="gg-schedule-edits" type="checkbox" autocomplete="off" aria-describedby="gg-schedule-grant-help" disabled>Allow schedule edits on the timer</label>
+      <small id="gg-schedule-grant-help">Anyone with Plugin Config access could change future watering. Each change still needs review and Save to timer. Home cannot start or stop watering. To change this permission, choose Apply to Homebridge, Save, then reopen Plugin Config.</small>
+      <div id="gg-schedule-retain" hidden>
+        <label class="gg-tick"><input id="gg-schedule-ack" type="checkbox" autocomplete="off" disabled>Keep schedule editing on when I save these settings</label>
+      </div>
+    </div>
+    <details id="gg-schedule-check" class="gg-check" hidden>
+      <summary>Check schedule editing</summary>
+      <p id="gg-schedule-access"></p>
+      <label>Start hour on the timer<select id="gg-schedule-hour" class="form-select" aria-describedby="gg-schedule-zone" autocomplete="off"></select></label>
+      <small id="gg-schedule-zone"></small>
+      <p id="gg-schedule-help">Check saved access, server requirements and today’s time window. This snapshot leaves settings unchanged and never contacts the timer.</p>
+      <button id="gg-check-schedule" type="button" disabled aria-describedby="gg-schedule-access gg-schedule-help">Check schedule editing</button>
+      <p id="gg-schedule-report" role="status" aria-atomic="true"></p>
+    </details>
+    <details id="gg-learn" data-schedule-editor="1" class="gg-check" hidden>
+      <summary>Remember a timer program</summary>
+      <p id="gg-learn-intro">Experimental · Find saved plans or remember the current Weekly or Cyclic program. A daily one-minute Weekly plan lets you switch to a three-day cycle and back. Other switches need two compatible plans.</p>
+      <label>Start hour on the timer<select id="gg-learn-hour" class="form-select"></select></label>
+      <small id="gg-learn-zone"></small>
+      <button type="button" id="gg-learn-list" disabled aria-describedby="gg-learn-list-help">Find remembered plans</button>
+      <small id="gg-learn-list-help">Check this server for plans and an interrupted save. This leaves the timer alone.</small>
+      <p id="gg-learn-list-result" style="white-space:pre-line" role="status" tabindex="-1"></p>
+      <button type="button" id="gg-first-check" aria-describedby="gg-first-help" hidden disabled>Check first saved plan</button>
+      <small id="gg-first-help" hidden></small>
+      <p id="gg-first-report" role="status" aria-atomic="true" tabindex="-1" hidden></p>
+      <label>Task<select id="gg-learn-task" class="form-select">
+        <option value="capture">Remember an existing plan</option>
+        <option value="recover">Verify an interrupted save</option>
+      </select></label>
+      <label><span id="gg-learn-from-label">Expected program</span><select id="gg-learn-from" class="form-select"></select></label>
+      <label id="gg-learn-after" hidden>Proposed program<select id="gg-learn-to" class="form-select"></select></label>
+      <p id="gg-learn-effect">Garden stores the complete program privately on this server after two independent Bluetooth checks. This does not change the timer.</p>
+      <button id="gg-learn-action" type="button" disabled aria-describedby="gg-learn-zone gg-learn-effect">Read twice and remember</button>
+      <p id="gg-learn-result" role="status" tabindex="-1"></p>
     </details>
     <details id="gg-snapshot" class="gg-check" hidden>
       <summary>Time left on a run</summary>
@@ -198,7 +310,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
     </details>
     <div id="gg-manual" hidden>
       <label class="gg-tick"><input id="gg-control" type="checkbox" autocomplete="off">Allow manual watering</label>
-      <small>Home can start timed runs and stop them early. Keep regular schedules in Galcon BT.</small>
+      <small id="gg-control-help">Home can start timed runs and stop them early. Keep regular schedules in Galcon BT.</small>
       <div id="gg-durations" hidden>
         <label>Maximum per run<select id="gg-cap" class="form-select"></select></label>
         <label>Default duration<select id="gg-length" class="form-select"></select></label>
@@ -220,15 +332,51 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
       </label>
       <small>Store saves only the selected program and rain rules. It does not activate a schedule, collect your location or change the manual controls.</small>
     </details>
+    <details id="gg-change" class="gg-check" hidden>
+      <summary>Change the timer program</summary>
+      <p id="gg-change-help">Experimental · After Replace preview, choose Find alternatives. A remembered daily one-minute Weekly plan can also support a switch to Cyclic every 3 days and back. Keep rain advice off. Review one change at a time.</p>
+      <button id="gg-change-check" type="button" aria-describedby="gg-change-help" disabled>Check change on timer</button>
+      <div id="gg-duration-only" hidden>
+        <strong>Duration only · Experimental</strong>
+        <p id="gg-duration-help">Copy a fresh reading and turn rain advice off. Change only the duration to 1–59 minutes. Keep the same Weekly days with Start 4 alone, or the same Cyclic interval and first day. Use a remembered plan of 1 or 15 minutes at the same whole hour (01:00–23:00). For Weekly it must run daily. For Cyclic it must run every 3 days with the same first day.</p>
+        <button id="gg-duration-check" type="button" aria-describedby="gg-duration-help" disabled>Check duration only</button>
+      </div>
+      <div id="gg-repeat-only" hidden>
+        <strong>Repeat only · Experimental</strong>
+        <p id="gg-repeat-help">Copy a fresh reading. Keep rain advice off, the same duration (1–59 minutes) and the same whole hour (01:00–23:00). Use a remembered plan of 1 or 15 minutes at that hour. For Weekly, start from a daily reference with Start 4 only and choose the weekdays. For Cyclic, use a reference every 3 days starting tomorrow and choose 3, 4 or 6 days. Keep tomorrow as the first day. Read the timer again before changing the duration.</p>
+        <button id="gg-repeat-check" type="button" aria-describedby="gg-repeat-help" disabled>Check repeat only</button>
+      </div>
+      <div id="gg-start-only" hidden>
+        <strong>Weekly start only · Experimental</strong>
+        <p id="gg-start-help">Move Start 4 between the hour and five past. Keep the same hour, every day and one minute. First remember the plan on the hour. Keep rain advice off.</p>
+        <button id="gg-start-check" type="button" aria-describedby="gg-start-help" disabled>Check start only</button>
+      </div>
+      <div id="gg-change-review" hidden>
+        <strong id="gg-change-title" tabindex="-1">Review future watering</strong>
+        <p id="gg-change-zone"></p>
+        <dl>
+          <div><dt class="gg-eyebrow">On the timer</dt><dd id="gg-change-before"></dd></div>
+          <div><dt class="gg-eyebrow">Proposed program</dt><dd id="gg-change-after"></dd></div>
+        </dl>
+        <p id="gg-change-alert">Saving replaces the program stored on the timer. It can change when watering starts, even if the bridge goes offline. Check the dates and time zone. In status-only mode, Home cannot stop watering. Keep the local shutoff accessible.</p>
+        <label class="gg-tick"><input id="gg-change-agree" type="checkbox" autocomplete="off">I checked both programs and want this change on the timer.</label>
+        <div class="gg-commit">
+          <button id="gg-change-save" type="button" aria-describedby="gg-change-alert gg-change-time" disabled>Save to timer</button>
+          <button id="gg-change-cancel" type="button">Cancel</button>
+        </div>
+        <p id="gg-change-time"></p>
+      </div>
+      <p id="gg-change-note" role="status" aria-atomic="true" tabindex="-1"></p>
+    </details>
     <div role="status" aria-atomic="true" id="gg-access" hidden>
       <div class="gg-caption">Apple Home after Save and restart</div>
       <strong id="gg-access-mode"></strong>
       <p id="gg-access-detail"></p>
-      <p id="gg-access-warning" hidden>Check that the water is off first. Saving does not stop a run or change the timer’s schedule.</p>
+      <p id="gg-access-warning" hidden>Check that the water is off first. Saving Homebridge settings does not stop a run or change the timer’s schedule.</p>
     </div>
     <button type="button" id="gg-apply" disabled>Apply to Homebridge</button>
   </fieldset>
-  <p role="status" id="gg-message">This editor never opens a valve. Applying changes stages them for review in Homebridge.</p>
+  <p role="status" id="gg-message">Apply stages settings for Homebridge review. It cannot start watering or change the timer’s program.</p>
   <div id="gg-project" role="group" aria-label="Author and optional support">
     <div id="gg-author"><a href="https://github.com/eladhay" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">Author · Elad Hayun (eladhay)</a></div>
     <div id="gg-support"><span>Support development</span><div><a href="https://github.com/sponsors/eladhay" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">GitHub Sponsors</a> <a href="https://paypal.me/eladhay" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">PayPal</a> <a href="https://ko-fi.com/eladhay" rel="noopener noreferrer" target="_blank" referrerpolicy="no-referrer">Ko-fi</a></div></div>
@@ -240,7 +388,7 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
   'use strict'
   const mount=document.getElementById('gg-planner')
   const nodes=mount.attachShadow({mode:'open'})
-  nodes.innerHTML='<style>'+"nav[hidden]{display:none}\n#plan,#tryWeekly{font-size:14px;font-weight:610;color:#155e47;text-decoration:underline;text-decoration-color:#bed4c7;text-underline-offset:4px;min-height:40px;text-align:left;padding:6px 1px}\n#plan:hover,#tryWeekly:hover{text-decoration-color:currentColor}\n.days,.timing{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}\n.days button{min-height:42px;background:#fff;border:1px solid var(--edge);font-size:14px;padding:1px}\n.days button[aria-pressed=true]{color:white;background:var(--g);border-color:var(--g)}\n.days button:hover{border-color:var(--g)}\n.timing{grid-template-columns:1fr 1fr 1.55fr;gap:12px}\n.timing .field{margin-bottom:0}\n.timing select,.timing input,#planScenario{font-family:inherit;background:#fff;border:1px solid #cddad0;color:var(--ink);display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;height:42px;border-radius:10px;padding:4px 9px;font-size:14px}\n.timing select,.timing input{margin-top:7px}\n.planBox{background:#f3f7f1;border-radius:15px;padding:14px 18px 9px;margin:16px 0 10px}\n.planLabel{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:660;margin-bottom:8px}\n.planLabel svg{width:20px;flex:none}\n#recalculate{margin-left:auto;font-size:12px;text-decoration:underline;text-underline-offset:2px;padding:6px 0;color:#165c45}\n#planAsOf{display:block;overflow-wrap:anywhere;font-size:12px;margin-bottom:5px}\n.planRow{display:grid;grid-template-columns:1fr 1fr auto;gap:7px;padding:9px 0;align-items:center;border-top:1px solid #dae7dc;font-size:14px;font-variant-numeric:tabular-nums}\n.planRow small{background:#d6ead8;color:#155b42;font-size:11.5px;font-weight:650;padding:3px 11px;border-radius:50px}\n.planRow .skip{background:#ffeed6;color:#83450b}\n#planWhy{margin:8px 0 19px}\n@media(max-width:990px){.timing{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.timing .field:last-child{grid-column:span 2;margin-top:11px}}\n@media(max-width:540px){.planBox{padding:13px}.days{gap:4px}.days button{font-size:13px;border-radius:8px}#plan{font-size:13px}.planRow{font-size:12px}.planRow small{padding:3px 7px}.timing input,.timing select,#planScenario{font-size:16px}}\n@media(max-width:390px){.bottom #plan+.primary{flex:0 0 auto}.planRow{font-size:11.5px;grid-template-columns:auto auto auto;gap:4px}.planRow small{font-size:10.5px;text-align:center}}\n#time.longValue{font-size:18px;letter-spacing:-.7px}\n#customRow[hidden],#rainSettings[hidden]{display:none}\n#limitInfo{margin:9px 0 0}\n.forecast{border:1px solid #d5e4e1;border-radius:14px;margin:15px 0 0;padding:12px 16px;background:#f5faf9}\n.forecast .check{margin:0;padding:0;align-items:center}\n.forecast .sub{display:block;margin-top:2px}\n#rainSettings{margin-top:11px}\n#rainSettings label{font-size:13px;font-weight:600}\n#rainSettings select{background:white;font:inherit;font-size:14px;display:block;width:100%;min-width:0;border:1px solid #ccddd9;border-radius:9px;padding:6px 8px;margin-top:4px;height:36px;color:var(--ink)}\n#forecastSource{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}\n#forecastSource label{flex:1 1 140px;min-width:0}\n#forecastSource button{font-size:13px;min-height:36px;padding:6px 10px;border:1px solid #bdd5cb;border-radius:9px;background:#fff;color:var(--g)}\n#forecastSource button:hover{background:var(--mint);border-color:var(--g)}\n#forecastSource select:disabled{opacity:.55;cursor:default}\n#forecastHelp{flex:1 0 100%;min-width:0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}\n#forecastHelp summary{cursor:pointer;color:var(--g);font-weight:630}\n#forecastHelp summary:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#forecastHelp ol{margin:9px 0;padding-left:20px}\n#forecastHelp li+li{margin-top:6px}\n#forecastHelp p{margin:0}\n#forecastMessage{margin:8px 0 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.45;font-variant-numeric:tabular-nums}\n#forecastMessage:empty{display:none}\n.weatherCredit{margin:10px 0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}\n.weatherCredit a{color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px}\n.weatherCredit a:hover,.weatherCredit a:focus-visible{text-decoration-thickness:2px}\n#rainBreakdown{border-top:1px solid #d4e3d6;padding:0;font-size:13px;line-height:1.45;overflow-wrap:anywhere}\n#rainBreakdown summary{padding:11px 0;cursor:pointer;font-weight:630;font-size:14px;color:var(--g)}\n#rainBreakdown summary:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#rainBreakdown label{display:block;font-weight:610}\n#rainStart{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:5px 0 10px;font-size:14px;min-height:40px}\n#rainRule{margin:0 0 8px}\n#rainBreakdown table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}\n#rainBreakdown caption{text-align:left;color:var(--muted);padding-bottom:4px}\n#rainBreakdown :is(th,td){padding:6px 3px;text-align:right;border-bottom:1px solid #d4e3d6}\n#rainBreakdown th:first-child{text-align:left;width:39%}\n#rainHours th{font-weight:500}\n#rainHours .counts{background:#d6ead8;color:#155b42;font-weight:650}\n@media(max-width:450px){#rainStart{font-size:16px}#rainBreakdown table{font-size:12px}#rainBreakdown :is(th,td){padding:6px 1px}}\n@media(max-width:460px){#forecastSource label{flex-basis:100%}#forecastSource button{flex:1 1 auto;min-height:40px}}\n.rules{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}\n.hint{font-size:12px;color:#47645d;margin:-4px 0 9px}\n#customTime,#cap{max-width:49%}\n@media(max-width:420px){#rainSettings select{font-size:16px}.forecast{padding:12px}.rules{gap:6px}#time.longValue{font-size:16px}}\n.programTabs{display:flex;border-radius:13px;background:#eff3ed;margin-top:19px;padding:4px;gap:4px}\n.programTabs button{flex:1;min-height:37px;color:#53675d;font-size:14px;border-radius:9px}\n.programTabs button[aria-pressed=true]{background:#fff;color:var(--g);box-shadow:0 1px 5px #20493824}\n.windows{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:17px 0 6px}\n.window{border:1px solid var(--edge);padding:10px;min-width:0;border-radius:13px}\n.window:has(:checked){border-color:#8cb6a6;background:#f1f8f1}\n.window label{font-size:13px;font-weight:620;line-height:20px;display:flex;gap:7px;align-items:center}\n.window input[type=checkbox]{width:17px;height:17px;accent-color:var(--g);margin:0}\n.window input[type=time]{appearance:none;max-width:100%;min-width:0;width:100%;border:none;background:transparent;padding:2px 0;color:var(--ink);font-weight:640;line-height:1.45;font-size:16px;margin-top:6px}\n.window input:disabled{opacity:.4}\n.timing.split{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}\n.timing.split .field:last-child{grid-column:auto;margin-top:18px}\n#cyclePane .sub{margin-top:10px}\n#cyclePane .cycleToggle{display:flex;align-items:center;gap:6px;font:inherit;line-height:20px;cursor:pointer}\n#cyclePane .cycleToggle input{margin:0;flex:none;width:16px;height:16px;padding:0;accent-color:var(--g)}\n#cyclePane :disabled{opacity:.65}\n#cyclePane #cycleDuration{font-variant-numeric:tabular-nums}\n#weekDuration[hidden]+label{grid-column:1/-1}\n#weekDuration[hidden]{display:none}\n.countDemo{display:flex;align-items:center;background:#f1f6ed;gap:11px;border-radius:14px;margin:18px 0 0;padding:12px 16px}\n.countDemo div{display:grid;flex:1;min-width:0;line-height:1.37}\n.countDemo b{font-size:12px;color:#485e51}\n.countDemo output{font-size:23px;font-variant-numeric:tabular-nums;letter-spacing:-.65px;font-weight:630}\n.countDemo button{font-size:14px;min-height:38px;padding:6px 15px;background:var(--g);color:white}\n#exampleJump{background:white;color:var(--g)}\n:is(#weekCompare,#cycleCompare,#modeCompare),#weekImport{margin:14px 0 24px;padding:0 13px;border:1px solid var(--edge);border-radius:13px;color:var(--ink);--diff-ink:#83450b;--diff-bg:#ffeed6}\n:is(#weekCompare,#cycleCompare,#modeCompare)[open],#weekImport[open]{padding-bottom:12px}\n:is(#weekCompare,#cycleCompare,#modeCompare) summary,#weekImport summary{cursor:pointer;color:var(--g);font-size:14px;font-weight:630;padding:11px 0}\n:is(#weekCompare,#cycleCompare,#modeCompare) summary:focus-visible,#weekImport summary:focus-visible,#estimateText:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n:is(#weekCompare,#cycleCompare,#modeCompare) p,#weekImport p{margin:0;font-size:13px;line-height:1.45}\n#weekImport{margin-top:-12px;overflow-wrap:anywhere}\n#weeklyRead{border-top:1px solid var(--edge);padding-top:12px}\n:is(#cycleRead,#cyclePaste){margin-top:12px;border-radius:12px;border:1px solid var(--edge);padding:0 13px;color:var(--ink);font-size:14px}\n:is(#cycleRead,#cyclePaste) summary{cursor:pointer;padding:11px 0;color:var(--g);font-weight:630}\n:is(#cycleRead,#cyclePaste) summary:focus-visible,#cycleText:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n:is(#cycleRead,#cyclePaste) p{font-size:13px;line-height:1.45;margin:0 0 10px}\n#cycleRead .check{margin:12px 0;line-height:1.45}\n#confirmCycleDays{margin:2px 0 0}\n#readCycleDays:enabled{background:var(--g);color:#fff}\n#cycleReadResult{margin:0 0 13px;padding:12px 14px;background:var(--mint);color:var(--g);border-radius:10px;overflow-wrap:anywhere}\n#cycleReadResult b{font-size:16px}\n#cycleReadResult p:last-child{margin-bottom:0}\n#cycleRead #cycleReadValue{font-size:14px;font-weight:600;margin:3px 0 6px;font-variant-numeric:tabular-nums}\n#cycleReadResult[data-diff=true]{background:#fff0dc;color:#754411;--muted:#754411;--edge:#e5c89c;--g:#075b41;--mint:#daf6ea;--diff-ink:#713600;--diff-bg:#ffdb9f}\n#cycleReadTable{margin-bottom:10px}\n#cycleReadValue:empty{display:none}\n#programDifference{padding:14px 15px 1px;margin:14px 0;background:#fff0dc;color:#754411;border-radius:12px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}\n#programDifference p{margin:6px 0 0}\n#differenceText{font-weight:600}\n#programDifference .weekActions button{color:#754411;background:#fff9f2;border-color:#bf8856}\n#weekProposal{margin-top:9px;overflow-wrap:anywhere}\n#weekProposal label{font-size:13px;font-weight:650}\n#weekLine{display:block;box-sizing:border-box;width:100%;min-height:8em;margin:5px 0 8px;padding:9px;border-radius:8px;border:1px solid var(--edge);background:#fff;color:#103e32;resize:vertical;font:400 14px/1.45 ui-monospace,monospace}\n#weekLine:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#estimateText,#cycleText{display:block;width:100%;box-sizing:border-box;min-height:60px;margin-top:6px;border:1px solid var(--edge);border-radius:9px;padding:9px 10px;resize:vertical;color:#103e32;background:#fff;font:400 14px/1.4 ui-monospace,monospace}\n:is(#estimateReview,#cycleProposal) section{margin:14px 0 10px;padding:12px 14px;border-radius:10px;background:var(--mint);color:var(--g);font-size:16px;overflow-wrap:anywhere}\n:is(#estimateReview,#cycleProposal) section p{margin-top:3px;font-weight:500}\n#estimateReview section #weeklyMatch{margin-top:7px;padding-top:7px;border-top:1px solid currentColor;font-weight:650}\n#estimateReview[data-diff=true] section{color:var(--diff-ink);background:var(--diff-bg)}\n#cycleProposal #cycleFirst{border-top:1px solid var(--edge);padding-top:7px;margin-top:7px}\n#estimateReview .check{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.45;margin:14px 0 6px}\n#confirmEstimate{margin:2px 0 0;flex:none}\n#weekImport .weekActions:last-child{margin-bottom:0}\n#weekImport #useEstimate:enabled{color:#fff;background:#16644a}\n.weekActions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}\n.weekActions button{flex:1 1 auto;padding:8px 11px;min-height:40px;color:var(--g);background:var(--mint);border:1px solid transparent;font-size:13px}\n:is(#clearWeek,#clearCycle){background:transparent;border-color:var(--edge)}\n.weekActions button:enabled:hover,:is(#clearWeek,#clearCycle):enabled:hover{border-color:var(--g)}\n.weekActions button:disabled{opacity:.55;cursor:default}\n:is(#weekDiffStatus,#cycleDiffStatus,#modeDiffStatus){font-weight:630}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable){width:100%;margin-top:8px;border-collapse:collapse;table-layout:fixed;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) caption{caption-side:bottom;text-align:left;padding-top:6px;color:var(--muted);font-size:12px}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) th,:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) td{vertical-align:top;text-align:left;padding:8px 4px}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) th{font-weight:620}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) thead{color:var(--muted)}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) tbody tr,:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) tfoot{border-top:1px solid var(--edge)}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) tfoot{font-weight:620}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) span{display:block;width:fit-content;max-width:100%;margin-top:3px;border-radius:6px;padding:2px 6px;color:var(--g);background:var(--mint);font-size:11px}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) .different{color:var(--diff-ink);background:var(--diff-bg)}\n@media(max-width:420px){:is(#weekCompare,#cycleCompare,#modeCompare){padding-inline:8px}:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable){font-size:12px}:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) th,:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) td{padding:7px 2px}:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) span{padding-inline:3px}}\n@media(prefers-color-scheme:dark){:is(#weekCompare,#cycleCompare,#modeCompare)[open]{background:#103e32;--ink:#f2fff8;--muted:#c0dacf;--g:#b5f3ce;--mint:#245444;--edge:#568271;--diff-ink:#ffdfaa;--diff-bg:#614222}}\n.planRow em{display:block;font-style:normal;font-size:11px;font-weight:500;color:var(--muted)}\n#occurrences{font-size:14px;padding-bottom:6px}\n.draftTools{margin:19px 0 21px}\n.draftTools>div{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:9px}\n.draftTools button{flex:1;padding:10px 7px;min-height:42px;color:var(--g);background:var(--mint);font-size:14px}\n.draftTools button:hover{background:#d0ead8}\n.draftTools input[hidden]{display:none}\n#draftMessage{max-width:54ch;text-wrap:pretty}\n@media(max-width:1110px){.windows{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:540px){.timing.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 8px}.timing.split label{font-size:12px}.timing.split select,.timing.split input{padding:4px}.countDemo{padding:9px 12px;gap:6px}.countDemo button{font-size:13px;padding:5px 10px}.countDemo output{font-size:20px}.countDemo b{font-size:11px}.windows{gap:8px}}\n@media(max-width:390px){#cyclePane .timing:first-child{display:block}.countDemo{flex-wrap:wrap}.countDemo div{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between}.countDemo button{flex-grow:1}.timing.split .field{min-width:0}.planRow{grid-template-columns:1fr 1.3fr auto}.planRow small{padding:3px 5px}}\n.window input:disabled{display:none}\n.window .unused{display:none}\n.window input:disabled+.unused{display:block;line-height:1.45;margin-top:6px;padding:2px 0;font-size:16px;color:#61736b;font-weight:540}\n#planSummary{margin-top:40px;border-top:1px solid #ffffff3a;padding-top:22px;color:white}\n.draftTitle{color:var(--lime);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:680;margin-bottom:10px}\n#planSummary strong{display:block;font-size:23px;letter-spacing:-.7px;font-weight:630;line-height:1.3}\n#planSummary p{margin-top:5px;font-size:15px}\n#planSummary small{color:#d4e9de;font-size:13px}\n.draftLine{height:6px;border-radius:7px;background:repeating-linear-gradient(90deg,#ffffff30 0 2px,transparent 2px calc(100% / 24)),#ffffff22;position:relative;margin:21px 3px 12px}\n.draftLine i{position:absolute;height:13px;width:6px;top:50%;border-radius:5px;transform:translate(-50%,-50%);background:var(--lime)}\n@media(max-width:740px){#planSummary{display:none}}\n@media(max-width:390px){body[data-step=\"5\"] h1{font-size:24px}#weekPane~.timing.split{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}}\n\n:host{display:block;min-width:0;color-scheme:light;--ink:#103e32;--muted:#506861;--mint:#e9f6ed;--lime:#d4f789;--edge:#dbe5df;--g:#16644a}\n*{box-sizing:border-box}\n[hidden]{display:none!important}\n.planner{color:var(--ink);background:#fff;padding:0 12px 12px;border:1px solid var(--edge);border-radius:14px;font:15px/1.45 -apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif}\nbutton,input,select{font:inherit;color:inherit;max-width:100%;min-width:0}\nbutton,select,input[type=checkbox],label:has(input[type=checkbox]){cursor:pointer}\nbutton{border:0;background:transparent;border-radius:12px;font-weight:600}\nbutton:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #448adb;outline-offset:3px}\nsvg{display:block}\np{margin:0}\n.field{display:block;margin:16px 0 7px;font-weight:620;font-size:14px}\n.sub,small{display:block;font-size:13px;color:var(--muted);font-weight:400}\n.check{display:flex;align-items:flex-start;gap:9px;cursor:pointer}\ninput[type=checkbox]{accent-color:var(--g);width:17px;height:17px;flex:none}\nselect{border:1px solid var(--edge);border-radius:9px;background:#fff;padding:8px;font-size:13px}\n#planSummary{display:block;margin:14px 0 0;padding:16px;background:#0f493d;border-radius:12px}\n.planner .windows{grid-template-columns:repeat(2,minmax(0,1fr))}\n@media(max-width:450px){.planner{padding:0 7px 8px}.planner .days{gap:3px}.days button{font-size:12px}.planner .windows{gap:4px}.planner .window{padding:6px}.planner .planBox{padding:10px 7px}.planner .planRow{font-size:12px;gap:4px}.planner .planRow small{font-size:11px;padding:2px 5px}.planner .timing.split{display:block}.planner #recalculate{font-size:11px}.planner .planLabel{font-size:12px}.planner .rules{display:block}}\n@media(max-width:340px){.planner .countDemo{display:grid;grid-template-columns:1fr 1fr}.planner .countDemo div{grid-column:1/-1}.planner .planLabel svg{display:none}}\n\n#pauseCheck{margin:14px 0;padding:0 14px;border:1px solid #d7e3df;border-radius:13px;color:#24483e;background:#fff;font-size:14px;line-height:1.45}\n#pauseCheck[open]{padding-bottom:12px}\n#pauseCheck summary{color:#185c4a;font-weight:650;cursor:pointer;padding:12px 0}\n#pauseCheck summary:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#pauseCheck label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:12px 0 5px;font-size:14px;font-weight:600}\n#pauseExact[hidden],#pauseCompare[hidden],#pauseFirst[hidden]{display:none}\n#pauseCompare{margin:10px 0;padding:11px 13px;border:1px solid #cadfd8;border-radius:10px}\n#pauseCheck #pauseFirst{box-sizing:border-box;max-width:100%;margin:8px 0 0;padding:8px 12px;border:1px solid #88b2a6;border-radius:8px;background:#fff;color:#185c4a;font:inherit;font-weight:600;white-space:normal;cursor:pointer}\n#pauseCheck #pauseFirst:hover{background:#eef6f3}\n#pauseCheck #pauseFirst:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#pauseExact label{justify-content:start;gap:4px}\n#pauseCheck #pauseUntil{box-sizing:border-box;flex:1 0 205px;min-width:0}\n#pauseCheck select,#pauseCheck #pauseUntil{width:auto;max-width:100%;margin:0;padding:7px 12px;background:#fff;color:#163e37;border-radius:9px;border:1px solid #adc6bb;font:inherit}\n#pauseCheck p{margin:0;font-size:13px;color:#455f56;overflow-wrap:anywhere}\n#pauseCheck .pauseBox{padding:13px 14px;background:#eef6f3;border-radius:10px;margin:12px 0}\n#pauseCheck strong{display:block;font-size:18px;letter-spacing:-.35px;margin-bottom:2px;color:#164838}\n#pauseDays>div{display:flex;flex-wrap:wrap;gap:2px 12px;padding:8px 0;border-block-start:1px solid #cedfd7;font-size:13px;font-variant-numeric:tabular-nums}\n#pauseDays>div:first-child{margin-top:9px}\n#pauseDays>div>span{flex:1 1 145px}\n#pauseCheck #pauseRain:not(:empty){font-weight:650;color:#154d42;margin:4px 0}\n#pauseDays .pauseTimes{display:flex;flex-wrap:wrap;gap:5px}\n#pauseDays .pauseTime{background:white;color:#304c45;border:1px solid #c8dad4;border-radius:6px;padding:2px 7px;font-size:12px;overflow-wrap:anywhere}\n#pauseDays .pauseTime.skip{background:#e3f1fb;border-color:#b3d2e5;color:#154e70}\n#pauseDays .pauseTime.review{background:#fff3db;border-color:#ebcfa2;color:#764813}\n#pauseCheck #pauseNext:not(:empty){padding-top:8px;font-weight:600;color:#204a3c}\n\n#areaPanel{margin:12px 0 14px;border:1px solid #bdd5cb;border-radius:12px;background:white;overflow-wrap:anywhere;font-size:14px;line-height:1.5}\n#areaPanel summary{padding:10px 12px;color:var(--g);font-weight:650;cursor:pointer}\n#areaPanel summary:focus-visible,#areaPanel button:focus-visible,#areaPanel input:focus-visible,#areaPanel select:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#areaPanel>div{padding:0 12px 14px}\n#areaPanel p{margin:0 0 10px}\n#areaPanel .areaInputs{display:flex;gap:10px;flex-wrap:wrap}\n#areaPanel .areaInputs label{flex:1 1 118px;min-width:0}\n#areaPanel .areaInputs input{font:inherit;display:block;font-size:16px;color:var(--ink);width:100%;background:white;padding:7px;border:1px solid #99b4ab;border-radius:8px;margin-top:4px}\n#areaPanel .check{display:flex;gap:10px;align-items:flex-start}\n#areaPanel .check input{flex:none;margin-top:3px}\n#areaPanel .areaInputs+.check{margin-top:14px}\n#areaPanel #areaLeadField{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0 6px 26px}\n#areaPanel #areaLeadField[hidden]{display:none}\n#areaPanel #areaLead{display:block;width:auto;min-width:74px;min-height:44px;max-width:100%;padding:7px 10px;background:white;font:inherit;font-size:16px;color:var(--ink);border:1px solid #99b4ab;border-radius:8px}\n#areaPanel #areaTiming{margin:2px 0 0 26px;font-size:13px}\n#areaPanel #areaStatus{margin:10px 0;padding:8px 10px;border-radius:8px;background:#edf6f1;font-variant-numeric:tabular-nums;font-size:13px}\n#areaPanel .sub{margin:10px 0 0}\n#areaPanel button{min-height:44px;border-radius:9px;padding:8px 14px;margin-top:12px;font-size:14px}\n#areaCheck{background:var(--g);color:white}\n#areaCheck:disabled{background:#e2ebe8;color:#496258;cursor:default}\n#areaPanel .areaActions{display:flex;flex-wrap:wrap;gap:0 8px}\n#areaLinked{color:var(--g);background:white;border:1px solid var(--g)}\n#areaLinked:disabled{background:white;border-color:#bdd5cb;color:#496258;cursor:default}\n#areaCancel{color:var(--g);background:white;border:1px solid #bdd5cb;margin-left:6px}\n#areaPanel [hidden]{display:none}\n"+'</style>'+
+  nodes.innerHTML='<style>'+"nav[hidden]{display:none}\n#plan,#tryWeekly{font-size:14px;font-weight:610;color:#155e47;text-decoration:underline;text-decoration-color:#bed4c7;text-underline-offset:4px;min-height:40px;text-align:left;padding:6px 1px}\n#plan:hover,#tryWeekly:hover{text-decoration-color:currentColor}\n.days,.timing{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}\n.days button{min-height:42px;background:#fff;border:1px solid var(--edge);font-size:14px;padding:1px}\n.days button[aria-pressed=true]{color:white;background:var(--g);border-color:var(--g)}\n.days button:hover{border-color:var(--g)}\n.timing{grid-template-columns:1fr 1fr 1.55fr;gap:12px}\n.timing .field{margin-bottom:0}\n.timing select,.timing input,#planScenario{font-family:inherit;background:#fff;border:1px solid #cddad0;color:var(--ink);display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;height:42px;border-radius:10px;padding:4px 9px;font-size:14px}\n.timing select,.timing input{margin-top:7px}\n.planBox{background:#f3f7f1;border-radius:15px;padding:14px 18px 9px;margin:16px 0 10px}\n.planLabel{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:660;margin-bottom:8px}\n.planLabel svg{width:20px;flex:none}\n#recalculate{margin-left:auto;font-size:12px;text-decoration:underline;text-underline-offset:2px;padding:6px 0;color:#165c45}\n#planAsOf{display:block;overflow-wrap:anywhere;font-size:12px;margin-bottom:5px}\n.planRow{display:grid;grid-template-columns:1fr 1fr auto;gap:7px;padding:9px 0;align-items:center;border-top:1px solid #dae7dc;font-size:14px;font-variant-numeric:tabular-nums}\n.planRow small{background:#d6ead8;color:#155b42;font-size:11.5px;font-weight:650;padding:3px 11px;border-radius:50px}\n.planRow .skip{background:#ffeed6;color:#83450b}\n#planWhy{margin:8px 0 19px}\n@media(max-width:990px){.timing{grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}.timing .field:last-child{grid-column:span 2;margin-top:11px}}\n@media(max-width:540px){.planBox{padding:13px}.days{gap:4px}.days button{font-size:13px;border-radius:8px}#plan{font-size:13px}.planRow{font-size:12px}.planRow small{padding:3px 7px}.timing input,.timing select,#planScenario{font-size:16px}}\n@media(max-width:390px){.bottom #plan+.primary{flex:0 0 auto}.planRow{font-size:11.5px;grid-template-columns:auto auto auto;gap:4px}.planRow small{font-size:10.5px;text-align:center}}\n#time.longValue{font-size:18px;letter-spacing:-.7px}\n#customRow[hidden],#rainSettings[hidden]{display:none}\n#limitInfo{margin:9px 0 0}\n.forecast{border:1px solid #d5e4e1;border-radius:14px;margin:15px 0 0;padding:12px 16px;background:#f5faf9}\n.forecast .check{margin:0;padding:0;align-items:center}\n.forecast .sub{display:block;margin-top:2px}\n#rainSettings{margin-top:11px}\n#rainSettings label{font-size:13px;font-weight:600}\n#rainSettings select{background:white;font:inherit;font-size:14px;display:block;width:100%;min-width:0;border:1px solid #ccddd9;border-radius:9px;padding:6px 8px;margin-top:4px;height:36px;color:var(--ink)}\n#forecastSource{display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap}\n#forecastSource label{flex:1 1 140px;min-width:0}\n#forecastSource button{font-size:13px;min-height:36px;padding:6px 10px;border:1px solid #bdd5cb;border-radius:9px;background:#fff;color:var(--g)}\n#forecastSource button:hover{background:var(--mint);border-color:var(--g)}\n#forecastSource select:disabled{opacity:.55;cursor:default}\n#forecastHelp{flex:1 0 100%;min-width:0;font-size:13px;line-height:1.5;overflow-wrap:anywhere}\n#forecastHelp summary{cursor:pointer;color:var(--g);font-weight:630}\n#forecastHelp summary:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#forecastHelp ol{margin:9px 0;padding-left:20px}\n#forecastHelp li+li{margin-top:6px}\n#forecastHelp p{margin:0}\n#forecastMessage{margin:8px 0 0;white-space:pre-line;overflow-wrap:anywhere;line-height:1.45;font-variant-numeric:tabular-nums}\n#forecastMessage:empty{display:none}\n.weatherCredit{margin:10px 0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}\n.weatherCredit a{color:inherit;font-weight:650;text-decoration:underline;text-underline-offset:3px}\n.weatherCredit a:hover,.weatherCredit a:focus-visible{text-decoration-thickness:2px}\n#rainBreakdown{border-top:1px solid #d4e3d6;padding:0;font-size:13px;line-height:1.45;overflow-wrap:anywhere}\n#rainBreakdown summary{padding:11px 0;cursor:pointer;font-weight:630;font-size:14px;color:var(--g)}\n#rainBreakdown summary:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#rainBreakdown label{display:block;font-weight:610}\n#rainStart{display:block;box-sizing:border-box;width:100%;max-width:100%;min-width:0;margin:5px 0 10px;font-size:14px;min-height:40px}\n#rainRule{margin:0 0 8px}\n#rainBreakdown table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}\n#rainBreakdown caption{text-align:left;color:var(--muted);padding-bottom:4px}\n#rainBreakdown :is(th,td){padding:6px 3px;text-align:right;border-bottom:1px solid #d4e3d6}\n#rainBreakdown th:first-child{text-align:left;width:39%}\n#rainHours th{font-weight:500}\n#rainHours .counts{background:#d6ead8;color:#155b42;font-weight:650}\n@media(max-width:450px){#rainStart{font-size:16px}#rainBreakdown table{font-size:12px}#rainBreakdown :is(th,td){padding:6px 1px}}\n@media(max-width:460px){#forecastSource label{flex-basis:100%}#forecastSource button{flex:1 1 auto;min-height:40px}}\n.rules{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}\n.hint{font-size:12px;color:#47645d;margin:-4px 0 9px}\n#customTime,#cap{max-width:49%}\n@media(max-width:420px){#rainSettings select{font-size:16px}.forecast{padding:12px}.rules{gap:6px}#time.longValue{font-size:16px}}\n.programTabs{display:flex;border-radius:13px;background:#eff3ed;margin-top:19px;padding:4px;gap:4px}\n.programTabs button{flex:1;min-height:37px;color:#53675d;font-size:14px;border-radius:9px}\n.programTabs button[aria-pressed=true]{background:#fff;color:var(--g);box-shadow:0 1px 5px #20493824}\n.windows{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:17px 0 6px}\n.window{border:1px solid var(--edge);padding:10px;min-width:0;border-radius:13px}\n.window:has(:checked){border-color:#8cb6a6;background:#f1f8f1}\n.window label{font-size:13px;font-weight:620;line-height:20px;display:flex;gap:7px;align-items:center}\n.window input[type=checkbox]{width:17px;height:17px;accent-color:var(--g);margin:0}\n.window input[type=time]{appearance:none;max-width:100%;min-width:0;width:100%;border:none;background:transparent;padding:2px 0;color:var(--ink);font-weight:640;line-height:1.45;font-size:16px;margin-top:6px}\n.window input:disabled{opacity:.4}\n.timing.split{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}\n.timing.split .field:last-child{grid-column:auto;margin-top:18px}\n#cyclePane .sub{margin-top:10px}\n#cyclePane .cycleToggle{display:flex;align-items:center;gap:6px;font:inherit;line-height:20px;cursor:pointer}\n#cyclePane .cycleToggle input{margin:0;flex:none;width:16px;height:16px;padding:0;accent-color:var(--g)}\n#cyclePane :disabled{opacity:.65}\n#cyclePane #cycleDuration{font-variant-numeric:tabular-nums}\n#weekDuration[hidden]+label{grid-column:1/-1}\n#weekDuration[hidden]{display:none}\n.countDemo{display:flex;align-items:center;background:#f1f6ed;gap:11px;border-radius:14px;margin:18px 0 0;padding:12px 16px}\n.countDemo div{display:grid;flex:1;min-width:0;line-height:1.37}\n.countDemo b{font-size:12px;color:#485e51}\n.countDemo output{font-size:23px;font-variant-numeric:tabular-nums;letter-spacing:-.65px;font-weight:630}\n.countDemo button{font-size:14px;min-height:38px;padding:6px 15px;background:var(--g);color:white}\n#exampleJump{background:white;color:var(--g)}\n:is(#weekCompare,#cycleCompare,#modeCompare),#weekImport{margin:14px 0 24px;padding:0 13px;border:1px solid var(--edge);border-radius:13px;color:var(--ink);--diff-ink:#83450b;--diff-bg:#ffeed6}\n:is(#weekCompare,#cycleCompare,#modeCompare)[open],#weekImport[open]{padding-bottom:12px}\n:is(#weekCompare,#cycleCompare,#modeCompare) summary,#weekImport summary{cursor:pointer;color:var(--g);font-size:14px;font-weight:630;padding:11px 0}\n:is(#weekCompare,#cycleCompare,#modeCompare) summary:focus-visible,#weekImport summary:focus-visible,#estimateText:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n:is(#weekCompare,#cycleCompare,#modeCompare) p,#weekImport p{margin:0;font-size:13px;line-height:1.45}\n#weekImport{margin-top:-12px;overflow-wrap:anywhere}\n#weeklyRead{border-top:1px solid var(--edge);padding-top:12px}\n:is(#cycleRead,#cyclePaste){margin-top:12px;border-radius:12px;border:1px solid var(--edge);padding:0 13px;color:var(--ink);font-size:14px}\n:is(#cycleRead,#cyclePaste) summary{cursor:pointer;padding:11px 0;color:var(--g);font-weight:630}\n:is(#cycleRead,#cyclePaste) summary:focus-visible,#cycleText:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n:is(#cycleRead,#cyclePaste) p{font-size:13px;line-height:1.45;margin:0 0 10px}\n#cycleRead .check{margin:12px 0;line-height:1.45}\n#confirmCycleDays{margin:2px 0 0}\n#readCycleDays:enabled{background:var(--g);color:#fff}\n#cycleReadResult{margin:0 0 13px;padding:12px 14px;background:var(--mint);color:var(--g);border-radius:10px;overflow-wrap:anywhere}\n#cycleReadResult b{font-size:16px}\n#cycleReadResult p:last-child{margin-bottom:0}\n#cycleRead #cycleReadValue{font-size:14px;font-weight:600;margin:3px 0 6px;font-variant-numeric:tabular-nums}\n#cycleReadResult[data-diff=true]{background:#fff0dc;color:#754411;--muted:#754411;--edge:#e5c89c;--g:#075b41;--mint:#daf6ea;--diff-ink:#713600;--diff-bg:#ffdb9f}\n#cycleReadTable{margin-bottom:10px}\n#cycleReadValue:empty{display:none}\n#programDifference{padding:14px 15px 1px;margin:14px 0;background:#fff0dc;color:#754411;border-radius:12px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}\n#programDifference p{margin:6px 0 0}\n#differenceText{font-weight:600}\n#programDifference .weekActions button{color:#754411;background:#fff9f2;border-color:#bf8856}\n#weekProposal{margin-top:9px;overflow-wrap:anywhere}\n#weekProposal label{font-size:13px;font-weight:650}\n#weekLine{display:block;box-sizing:border-box;width:100%;min-height:8em;margin:5px 0 8px;padding:9px;border-radius:8px;border:1px solid var(--edge);background:#fff;color:#103e32;resize:vertical;font:400 14px/1.45 ui-monospace,monospace}\n#weekLine:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#estimateText,#cycleText{display:block;width:100%;box-sizing:border-box;min-height:60px;margin-top:6px;border:1px solid var(--edge);border-radius:9px;padding:9px 10px;resize:vertical;color:#103e32;background:#fff;font:400 14px/1.4 ui-monospace,monospace}\n:is(#estimateReview,#cycleProposal) section{margin:14px 0 10px;padding:12px 14px;border-radius:10px;background:var(--mint);color:var(--g);font-size:16px;overflow-wrap:anywhere}\n:is(#estimateReview,#cycleProposal) section p{margin-top:3px;font-weight:500}\n#estimateReview section #weeklyMatch{margin-top:7px;padding-top:7px;border-top:1px solid currentColor;font-weight:650}\n#estimateReview[data-diff=true] section{color:var(--diff-ink);background:var(--diff-bg)}\n#cycleProposal #cycleFirst{border-top:1px solid var(--edge);padding-top:7px;margin-top:7px}\n#estimateReview .check{display:flex;align-items:flex-start;gap:8px;font-size:14px;line-height:1.45;margin:14px 0 6px}\n#confirmEstimate{margin:2px 0 0;flex:none}\n#weekImport .weekActions:last-child{margin-bottom:0}\n#weekImport #useEstimate:enabled{color:#fff;background:#16644a}\n.weekActions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}\n.weekActions button{flex:1 1 auto;padding:8px 11px;min-height:40px;color:var(--g);background:var(--mint);border:1px solid transparent;font-size:13px}\n:is(#clearWeek,#clearCycle){background:transparent;border-color:var(--edge)}\n.weekActions button:enabled:hover,:is(#clearWeek,#clearCycle):enabled:hover{border-color:var(--g)}\n.weekActions button:disabled{opacity:.55;cursor:default}\n:is(#weekDiffStatus,#cycleDiffStatus,#modeDiffStatus){font-weight:630}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable){width:100%;margin-top:8px;border-collapse:collapse;table-layout:fixed;font-size:13px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) caption{caption-side:bottom;text-align:left;padding-top:6px;color:var(--muted);font-size:12px}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) th,:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) td{vertical-align:top;text-align:left;padding:8px 4px}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) th{font-weight:620}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) thead{color:var(--muted)}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) tbody tr,:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) tfoot{border-top:1px solid var(--edge)}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) tfoot{font-weight:620}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) span{display:block;width:fit-content;max-width:100%;margin-top:3px;border-radius:6px;padding:2px 6px;color:var(--g);background:var(--mint);font-size:11px}\n:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) .different{color:var(--diff-ink);background:var(--diff-bg)}\n@media(max-width:420px){:is(#weekCompare,#cycleCompare,#modeCompare){padding-inline:8px}:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable){font-size:12px}:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) th,:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) td{padding:7px 2px}:is(#weekDiffTable,#cycleDiffTable,#modeDiffTable,#cycleReadTable) span{padding-inline:3px}}\n@media(prefers-color-scheme:dark){:is(#weekCompare,#cycleCompare,#modeCompare)[open]{background:#103e32;--ink:#f2fff8;--muted:#c0dacf;--g:#b5f3ce;--mint:#245444;--edge:#568271;--diff-ink:#ffdfaa;--diff-bg:#614222}}\n.planRow em{display:block;font-style:normal;font-size:11px;font-weight:500;color:var(--muted)}\n#occurrences{font-size:14px;padding-bottom:6px}\n.draftTools{margin:19px 0 21px}\n.draftTools>div{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:9px}\n.draftTools button{flex:1;padding:10px 7px;min-height:42px;color:var(--g);background:var(--mint);font-size:14px}\n.draftTools button:hover{background:#d0ead8}\n.draftTools input[hidden]{display:none}\n#draftMessage{max-width:54ch;text-wrap:pretty}\n@media(max-width:1110px){.windows{grid-template-columns:repeat(2,minmax(0,1fr))}}\n@media(max-width:540px){.timing.split{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 8px}.timing.split label{font-size:12px}.timing.split select,.timing.split input{padding:4px}.countDemo{padding:9px 12px;gap:6px}.countDemo button{font-size:13px;padding:5px 10px}.countDemo output{font-size:20px}.countDemo b{font-size:11px}.windows{gap:8px}}\n@media(max-width:390px){#cyclePane .timing:first-child{display:block}.countDemo{flex-wrap:wrap}.countDemo div{flex:1 0 100%;display:flex;align-items:center;justify-content:space-between}.countDemo button{flex-grow:1}.timing.split .field{min-width:0}.planRow{grid-template-columns:1fr 1.3fr auto}.planRow small{padding:3px 5px}}\n.window input:disabled{display:none}\n.window .unused{display:none}\n.window input:disabled+.unused{display:block;line-height:1.45;margin-top:6px;padding:2px 0;font-size:16px;color:#61736b;font-weight:540}\n#planSummary{margin-top:40px;border-top:1px solid #ffffff3a;padding-top:22px;color:white}\n.draftTitle{color:var(--lime);font-size:11px;letter-spacing:1.5px;text-transform:uppercase;font-weight:680;margin-bottom:10px}\n#planSummary strong{display:block;font-size:23px;letter-spacing:-.7px;font-weight:630;line-height:1.3}\n#planSummary p{margin-top:5px;font-size:15px}\n#planSummary small{color:#d4e9de;font-size:13px}\n.draftLine{height:6px;border-radius:7px;background:repeating-linear-gradient(90deg,#ffffff30 0 2px,transparent 2px calc(100% / 24)),#ffffff22;position:relative;margin:21px 3px 12px}\n.draftLine i{position:absolute;height:13px;width:6px;top:50%;border-radius:5px;transform:translate(-50%,-50%);background:var(--lime)}\n@media(max-width:740px){#planSummary{display:none}}\n@media(max-width:390px){body[data-step=\"5\"] h1{font-size:24px}#weekPane~.timing.split{grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr)}}\n\n:host{display:block;min-width:0;color-scheme:light;--ink:#103e32;--muted:#506861;--mint:#e9f6ed;--lime:#d4f789;--edge:#dbe5df;--g:#16644a}\n*{box-sizing:border-box}\n[hidden]{display:none!important}\n.planner{color:var(--ink);background:#fff;padding:0 12px 12px;border:1px solid var(--edge);border-radius:14px;font:15px/1.45 -apple-system,BlinkMacSystemFont,\"Segoe UI\",sans-serif}\nbutton,input,select{font:inherit;color:inherit;max-width:100%;min-width:0}\nbutton,select,input[type=checkbox],label:has(input[type=checkbox]){cursor:pointer}\nbutton{border:0;background:transparent;border-radius:12px;font-weight:600}\nbutton:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #448adb;outline-offset:3px}\nsvg{display:block}\np{margin:0}\n.field{display:block;margin:16px 0 7px;font-weight:620;font-size:14px}\n.sub,small{display:block;font-size:13px;color:var(--muted);font-weight:400}\n.check{display:flex;align-items:flex-start;gap:9px;cursor:pointer}\ninput[type=checkbox]{accent-color:var(--g);width:17px;height:17px;flex:none}\nselect{border:1px solid var(--edge);border-radius:9px;background:#fff;padding:8px;font-size:13px}\n#planSummary{display:block;margin:14px 0 0;padding:16px;background:#0f493d;border-radius:12px}\n.planner .windows{grid-template-columns:repeat(2,minmax(0,1fr))}\n@media(max-width:450px){.planner{padding:0 7px 8px}.planner .days{gap:3px}.days button{font-size:12px}.planner .windows{gap:4px}.planner .window{padding:6px}.planner .planBox{padding:10px 7px}.planner .planRow{font-size:12px;gap:4px}.planner .planRow small{font-size:11px;padding:2px 5px}.planner .timing.split{display:block}.planner #recalculate{font-size:11px}.planner .planLabel{font-size:12px}.planner .rules{display:block}}\n@media(max-width:340px){.planner .countDemo{display:grid;grid-template-columns:1fr 1fr}.planner .countDemo div{grid-column:1/-1}.planner .planLabel svg{display:none}}\n\n#pauseCheck{margin:14px 0;padding:0 14px;border:1px solid #d7e3df;border-radius:13px;color:#24483e;background:#fff;font-size:14px;line-height:1.45}\n#pauseCheck[open]{padding-bottom:12px}\n#pauseCheck summary{color:#185c4a;font-weight:650;cursor:pointer;padding:12px 0}\n#pauseCheck summary:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#pauseCheck label{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;margin:12px 0 5px;font-size:14px;font-weight:600}\n#pauseExact[hidden],#pauseCompare[hidden],#pauseFirst[hidden]{display:none}\n#pauseCompare{margin:10px 0;padding:11px 13px;border:1px solid #cadfd8;border-radius:10px}\n#pauseCheck #pauseFirst{box-sizing:border-box;max-width:100%;margin:8px 0 0;padding:8px 12px;border:1px solid #88b2a6;border-radius:8px;background:#fff;color:#185c4a;font:inherit;font-weight:600;white-space:normal;cursor:pointer}\n#pauseCheck #pauseFirst:hover{background:#eef6f3}\n#pauseCheck #pauseFirst:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#pauseExact label{justify-content:start;gap:4px}\n#pauseCheck #pauseUntil{box-sizing:border-box;flex:1 0 205px;min-width:0}\n#pauseCheck select,#pauseCheck #pauseUntil{width:auto;max-width:100%;margin:0;padding:7px 12px;background:#fff;color:#163e37;border-radius:9px;border:1px solid #adc6bb;font:inherit}\n#pauseCheck p{margin:0;font-size:13px;color:#455f56;overflow-wrap:anywhere}\n#pauseCheck .pauseBox{padding:13px 14px;background:#eef6f3;border-radius:10px;margin:12px 0}\n#pauseCheck strong{display:block;font-size:18px;letter-spacing:-.35px;margin-bottom:2px;color:#164838}\n#pauseDays>div{display:flex;flex-wrap:wrap;gap:2px 12px;padding:8px 0;border-block-start:1px solid #cedfd7;font-size:13px;font-variant-numeric:tabular-nums}\n#pauseDays>div:first-child{margin-top:9px}\n#pauseDays>div>span{flex:1 1 145px}\n#pauseCheck #pauseRain:not(:empty){font-weight:650;color:#154d42;margin:4px 0}\n#pauseDays .pauseTimes{display:flex;flex-wrap:wrap;gap:5px}\n#pauseDays .pauseTime{background:white;color:#304c45;border:1px solid #c8dad4;border-radius:6px;padding:2px 7px;font-size:12px;overflow-wrap:anywhere}\n#pauseDays .pauseTime.skip{background:#e3f1fb;border-color:#b3d2e5;color:#154e70}\n#pauseDays .pauseTime.review{background:#fff3db;border-color:#ebcfa2;color:#764813}\n#pauseCheck #pauseNext:not(:empty){padding-top:8px;font-weight:600;color:#204a3c}\n\n#areaPanel{margin:12px 0 14px;border:1px solid #bdd5cb;border-radius:12px;background:white;overflow-wrap:anywhere;font-size:14px;line-height:1.5}\n#areaPanel summary{padding:10px 12px;color:var(--g);font-weight:650;cursor:pointer}\n#areaPanel summary:focus-visible,#areaPanel button:focus-visible,#areaPanel input:focus-visible,#areaPanel select:focus-visible{outline:3px solid #448adb;outline-offset:2px}\n#areaPanel>div{padding:0 12px 14px}\n#areaPanel p{margin:0 0 10px}\n#areaPanel .areaInputs{display:flex;gap:10px;flex-wrap:wrap}\n#areaPanel .areaInputs label{flex:1 1 118px;min-width:0}\n#areaPanel .areaInputs input{font:inherit;display:block;font-size:16px;color:var(--ink);width:100%;background:white;padding:7px;border:1px solid #99b4ab;border-radius:8px;margin-top:4px}\n#areaPanel .check{display:flex;gap:10px;align-items:flex-start}\n#areaPanel .check input{flex:none;margin-top:3px}\n#areaPanel .areaInputs+.check{margin-top:14px}\n#areaPanel #areaLeadField{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0 6px 26px}\n#areaPanel #areaLeadField[hidden]{display:none}\n#areaPanel #areaLead{display:block;width:auto;min-width:74px;min-height:44px;max-width:100%;padding:7px 10px;background:white;font:inherit;font-size:16px;color:var(--ink);border:1px solid #99b4ab;border-radius:8px}\n#areaPanel #areaTiming{margin:2px 0 0 26px;font-size:13px}\n#areaPanel #areaStatus{margin:10px 0;padding:8px 10px;border-radius:8px;background:#edf6f1;font-variant-numeric:tabular-nums;font-size:13px}\n#areaPanel .sub{margin:10px 0 0}\n#areaPanel button{min-height:44px;border-radius:9px;padding:8px 14px;margin-top:12px;font-size:14px}\n#areaCheck{background:var(--g);color:white}\n#areaCheck:disabled{background:#e2ebe8;color:#496258;cursor:default}\n#areaPanel .areaActions{display:flex;flex-wrap:wrap;gap:0 8px}\n#areaLinked{color:var(--g);background:white;border:1px solid var(--g)}\n#areaLinked:disabled{background:white;border-color:#bdd5cb;color:#496258;cursor:default}\n#areaCancel{color:var(--g);background:white;border:1px solid #bdd5cb;margin-left:6px}\n#areaPanel [hidden]{display:none}\n#savedWeather{background:#edf6f1;border-radius:10px;padding:12px;margin:2px 0 14px}\n#savedWeather strong{color:var(--g)}\n#savedWeather .sub{margin-top:4px}\n#savedWeatherInfo:not(:empty){white-space:pre-line;margin:8px 0 0;font-variant-numeric:tabular-nums}\n#savedWeather button{background:white;color:var(--g);border:1px solid #9cbaaf;margin:10px 6px 0 0}\n#savedWeather #savedWeatherRead{background:var(--g);color:white}\n#savedWeather button:disabled{color:#496258;background:#e2ebe8}\n"+'</style>'+
     '<div class="planner"><span id="intro" hidden></span><div id="page"></div>'+
     '<span id="steps" hidden></span><select id="scenario" hidden></select><svg hidden width="0" height="0"><text id="lcd"></text></svg></div>'
   const duration=60
@@ -1291,8 +1439,9 @@ function pausePanel($,Plan,Rain,refresh){
   }
 }
 
-// Installed UI X only. No access to timer settings, host requests or files.
-function areaTools({linked,ready,read,source,select,redraw,refreshTiming,observedTime}){
+// Installed UI X only. The saved-plan adapter accepts explicit actions
+// and opaque visit IDs. No coordinates go through that adapter.
+function areaTools({linked,rainNotice,ready,read,source,select,redraw,refreshTiming,observedTime}){
   const helpers=(()=>{
     const module={exports:{}}
 'use strict'
@@ -1433,6 +1582,123 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
   const cancelled='Weather check cancelled. Review the current plan before checking again.'
   const expired='The scheduled check expired or the clock changed. Review the plan and choose a new check.'
   let shown,approval,active,expire
+  // One extra, opt-in route for the saved plan. Coordinates stay inside
+  // this closure and the existing provider frame. They never reach the host.
+  function savedTools(api){
+    $('areaPrivacy').insertAdjacentHTML('beforebegin',
+      '<div id="savedWeather" hidden>'+
+      '<strong>Weather for the saved plan</strong>'+
+      '<p class="sub">Check the linked rain history on Homebridge. Then choose whether to read the timer. Neither step shares an area.</p>'+
+      '<p id="savedWeatherInfo" role="status" aria-atomic="true"></p>'+
+      '<button type="button" id="savedWeatherReview">Review saved plan</button>'+
+      '<button type="button" id="savedWeatherRead" hidden>Check timer once</button>'+
+      '<button type="button" id="savedWeatherEnd" hidden>Cancel review</button></div>')
+    const box=$('savedWeather'),info=$('savedWeatherInfo'),open=$('savedWeatherReview')
+    const compare=$('savedWeatherRead'),exit=$('savedWeatherEnd')
+    const failed='Could not verify this plan. Check Rain history on Homebridge, the saved draft and any unfinished program change. No area shared.'
+    const ended='The review expired or changed. Review the saved plan again. No area shared.'
+    let item,alarm
+    const shape=({zone,mode,minutes,plan,rain})=>JSON.stringify([zone,mode,minutes,
+      mode==='weekly'?[plan.days,plan.starts]:[plan.first,plan.at,plan.every,plan.unit],rain.enabled,rain.minimum,rain.chance])
+    function visible(){
+      return panel.open&&!document.hidden&&!panel.hidden&&!panel.inert&&!panel.closest?.('[inert],[hidden]')&&
+        !box.hidden&&box===$('savedWeather')&&info===$('savedWeatherInfo')&&open===$('savedWeatherReview')&&
+        compare===$('savedWeatherRead')&&exit===$('savedWeatherEnd')&&consent===$('areaConsent')&&
+        check===$('areaCheck')&&cancel===$('areaCancel')&&!later.checked
+    }
+    function alive(t,view=preview(),slack=0){
+      if(!t||t!==item||t.dead||!view||view.at!==undefined||t.key!==view.key||t.slot!==view.slot||
+         t.text!==info.textContent||!visible()||!t.here())return false
+      const wall=Date.now(),tick=performance.now()
+      return Rain.clockOK(t.began,t.tick,wall,tick)&&
+        Math.max(wall-t.began,tick-t.tick)+slack<t.limit&&
+        Math.max(wall,t.began+Math.ceil(tick-t.tick))+slack<t.slot
+    }
+    function retire(message=''){
+      const old=item
+      clearTimeout(alarm)
+      item=message?{dead:true,text:message}:undefined
+      info.textContent=message
+      if(old&&!old.spent&&!old.dead)api.cancel()
+      if(old)forget()
+    }
+    function stage(t,step,text,limit){
+      clearTimeout(alarm)
+      Object.assign(t,{step,text,began:Date.now(),tick:performance.now(),limit})
+      info.textContent=text
+      alarm=setTimeout(()=>{if(item===t){retire(ended);refresh()}},limit)
+    }
+    function paint(view,notice){
+      // A refused timer check can invalidate its own review during redraw.
+      // Retire the approval and show the planner's recovery steps instead
+      // of offering another review that cannot clear the warning.
+      if(item&&notice)retire()
+      const available=view&&view.at===undefined&&linked.capture()&&shape(view.draft)===shape(api.draft)
+      box.hidden=!item&&(!available||!!active)
+      if(item&&!item.dead&&!alive(item,view))retire(ended)
+      open.hidden=!!item&&!item.dead
+      open.disabled=!available||!!active
+      compare.hidden=item?.step!=='ready'
+      exit.hidden=!item||!!active
+      return !!item
+    }
+    async function inspect(event){
+      const view=preview(),here=linked.capture()
+      if(!event.isTrusted||open.disabled||open.hidden||active||!visible()||!here||!view||
+         shape(view.draft)!==shape(api.draft))return
+      retire()
+      forget()
+      select({reason:'choose',message:'Reviewing the saved plan. No weather requested.'})
+      const t=item={...view,here}
+      stage(t,'opening','Checking local history…',15000)
+      redraw()
+      try{
+        const reply=await api.request({action:'review'},()=>alive(t))
+        if(!alive(t))throw Error()
+        const {state,visit,ending,manual,slot,mode,zone,minutes,plan,chance,minimum}=reply
+        if(state!=='ready'||typeof visit!=='string'||!/^[a-f0-9]{32}$/.test(visit)||
+            ending!==api.ending||manual!==linked.manual||slot!==t.slot||
+            shape({mode,zone,minutes,plan,rain:{enabled:true,minimum,chance}})!==shape(t.draft))throw Error()
+        t.visit=visit
+        t.summary=(mode==='weekly'?'Weekly':'Cyclic')+' · '+minutes+' min · Timer ending '+ending+
+          '\nNext planned start '+t.label+'\nRain threshold '+minimum+' mm at '+chance+'% or higher.'
+        stage(t,'ready',t.summary+'\nClose Galcon BT and check only while idle. '+
+          (manual?'Bluetooth can briefly delay Stop. ':'')+'Review lasts up to two minutes.',115000)
+      }catch{if(t===item)retire(failed)}
+      refresh()
+    }
+    async function readTimer(event){
+      const t=item
+      if(!event.isTrusted||active||compare.hidden||t?.step!=='ready'||!alive(t))return
+      stage(t,'reading','Checking two program readings and Rain off…',55000)
+      refresh()
+      try{
+        const reply=await api.request({action:'compare',visit:t.visit,checkTimer:true},()=>alive(t))
+        if(!alive(t))throw Error()
+        if(reply.state==='possible-pause'){
+          retire('Check Rain off in Galcon BT before proceeding. No area shared.')
+        }else{
+          if(reply.state!=='matched'||typeof reply.match!=='string'||!/^[a-f0-9]{32}$/.test(reply.match))throw Error()
+          t.match=reply.match
+          stage(t,'matched',t.summary+'\nThe stored program matched. Choose weather within 40 seconds or cancel. Watering stays unchanged.',40000)
+        }
+      }catch{if(t===item)retire('No fresh match. Check the timer and stored program in Galcon BT. No area shared.')}
+      refresh()
+    }
+    open.onclick=inspect
+    compare.onclick=readTimer
+    exit.onclick=()=>{if(!active){retire();clearArea();refresh()}}
+    return {paint,retire,busy:()=>!!item,match:()=>item?.step==='matched'?item:undefined,
+      valid:(t,view,slack)=>alive(t,view,slack)&&t.step==='matched'&&check.textContent==='Check weather for this match',
+      async recheck(t,current){
+        if(!current())return false
+        const reply=await api.request({action:'recheck',match:t.match},current)
+        if(!current()||reply.state!=='current')return false
+        t.spent=true
+        return true
+      }}
+  }
+  const saved=linked?.saved?savedTools(linked.saved):undefined
   function area(){
     const pair=helpers.coordinates(lat.value+','+lon.value)
     if(!pair)return
@@ -1455,7 +1721,7 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
         hourCycle:'h23',timeZoneName:'shortOffset'}).format(at)+' · '+draft.zone
       // Bind even the hidden selector so silent form restoration cannot
       // carry an earlier approval through a change of check time.
-      return {key:JSON.stringify([draft,edits,later.checked,lead.value]),slot:first.utc,at,when,minutes,
+      return {draft,key:JSON.stringify([draft,edits,later.checked,lead.value]),slot:first.utc,at,when,minutes,
         label:first.date+' at '+first.at+' · '+draft.zone}
     }catch{}
   }
@@ -1470,7 +1736,9 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
   }
   function valid(item,view=preview(),slack=0){
     if(!item||!view||view.key!==item.key||view.slot!==item.slot||view.at!==item.at||item.source!==source())return false
-    if(item.bound&&(!item.bound()||!controlsHere()))return false
+    if(item.proof){
+      if(!saved?.valid(item.proof,view,slack))return false
+    }else if(item.bound&&(!item.bound()||!controlsHere()))return false
     const now=Date.now(),elapsed=performance.now()
     if(!Rain.clockOK(item.began,item.tick,now,elapsed,item.last))return false
     const latest=Math.max(observedTime(now,elapsed,item.began,item.tick),item.began+Math.ceil(elapsed-item.tick))
@@ -1495,6 +1763,7 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
   function release(message=cancelled){
     const job=active
     active=undefined
+    saved?.retire()
     clearArea()
     if(!job)return
     clearTimeout(job.timeout)
@@ -1533,23 +1802,30 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
     lead.disabled=!!active||!later.checked
     const view=preview(),coords=area()
     if(active&&!valid(active,view))return stop()
+    const notice=rainNotice()
+    const reviewing=saved?.paint(view,notice)
+    const match=saved?.match()
+    if(reviewing&&!match)forget()
     shown=displayKey(view)
     if(!available(view)||!valid(approval,view)||!consent.checked||approval.raw!==JSON.stringify([lat.value,lon.value]))forget()
-    lat.disabled=lon.disabled=later.disabled=!!active
+    lat.disabled=lon.disabled=!!active
+    later.disabled=!!active||!!reviewing
     cancel.hidden=!active
-    consent.disabled=!!active||!coords||!available(view)
-    check.textContent=later.checked?'Schedule one check':'Check now'
+    consent.disabled=!!active||!coords||!available(view)||!!(reviewing&&!match)
+    check.hidden=!!(reviewing&&!match)
+    check.textContent=match?'Check weather for this match':later.checked?'Schedule one check':'Check now'
     check.disabled=consent.disabled||!approval
     const offer=active?!!active.bound:!!(approval?approval.canCheck?.():linked?.capture())
-    guard.hidden=hint.hidden=!offer||later.checked&&!!linked?.manual
+    guard.hidden=hint.hidden=!!reviewing||!offer||later.checked&&!!linked?.manual
     if(hint.textContent!==explanation)hint.textContent=explanation
     if(guard.textContent!==caption())guard.textContent=caption()
     if(!guard.hidden)check.textContent+=' · Draft only'
     guard.disabled=check.disabled||guard.hidden
-    const message=active?active.source.message:
+    const message=active?active.source.message:notice?notice:
       leadMinutes()===null?'Choose how many minutes before the start to check.':
       !view?'Choose Ready and idle and review a valid start within the forecast window.':
       source()?.online&&source().data?'Forecast ready. See Next three times below.':
+      reviewing&&!match?'Weather sharing is off. Finish or cancel the saved plan review.':
       !available(view)?windowMessage(view.minutes):
       !coords?'Use decimal degrees with a dot. Negative values mean south or west.':
       'Area to share · '+coords.map(n=>n.toFixed(1)).join(', ')+
@@ -1600,12 +1876,12 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
   }
   consent.onchange=event=>{
     const view=preview()
-    if(!event.isTrusted||!consent.checked||!available(view)||!area()||active||shown!==displayKey(view)){
+    if(!event.isTrusted||consent.disabled||!consent.checked||!available(view)||!area()||active||shown!==displayKey(view)){
       forget()
       return refresh()
     }
     const raw=JSON.stringify([lat.value,lon.value])
-    approval={...view,source:source(),canCheck:controlsHere()?linked?.capture():undefined,raw,began:Date.now(),tick:performance.now(),limit:60000}
+    approval={...view,proof:saved?.match(),source:source(),canCheck:controlsHere()?linked?.capture():undefined,raw,began:Date.now(),tick:performance.now(),limit:60000}
     clearTimeout(expire)
     expire=setTimeout(()=>{forget();refresh()},approval.limit)
     refresh()
@@ -1616,19 +1892,21 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
     const coords=area(),item=approval
     if(!event.isTrusted||active||!coords||!consent.checked||
         item?.raw!==JSON.stringify([lat.value,lon.value])||!valid(item))return stop()
-    const bound=guarded?item.canCheck:null
+    const proof=item.proof
+    if(saved?.busy()&&(!proof||proof!==saved.match()||guarded||check.hidden||check.disabled))return stop()
+    const bound=proof?proof.here:guarded?item.canCheck:null
     if(guarded&&(guard.disabled||!controlsHere()||!bound?.()))return stop()
     const began=Date.now(),tick=performance.now()
     if(!available(item,began))return stop()
     clearArea()
-    const message=item.when?'Scheduled for '+item.when+' · Next draft start '+item.label+'. Keep the editor open.':guarded?checking:'Checking Open-Meteo…'
+    const message=item.when?'Scheduled for '+item.when+' · Next draft start '+item.label+'. Keep the editor open.':proof?'Rechecking the saved plan…':guarded?checking:'Checking Open-Meteo…'
     const receipt={online:true,message,reason:'loading',loading:true,began,tick}
     select(receipt)
     if(source()!==receipt)return refresh()
     // A trusted click spends the short-lived approval. A delay belongs to
     // this one start only and cannot be moved to tomorrow on tab resume.
     const limit=item.when?item.at-began+60000:Math.min(guarded?60000:9000,item.limit-Math.max(began-item.began,tick-item.tick))
-    const job=active={bound,source:receipt,key:item.key,slot:item.slot,began,tick,limit,at:item.at}
+    const job=active={bound,proof,source:receipt,key:item.key,slot:item.slot,began,tick,limit,at:item.at}
     redraw()
     launch(job,coords)
   }
@@ -1659,7 +1937,9 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
       // cancellation or a later change. No provider frame exists yet.
       const current=()=>active===job&&!lat.value&&!lon.value&&valid(job,preview(),1000)
       let matched=false
-      try{if(current())matched=await linked.match(current)}catch{}
+      try{
+        if(current())matched=job.proof?await saved.recheck(job.proof,current):await linked.match(current)
+      }catch{}
       if(active!==job)return
       if(matched!==true||!current()){
         release(withheld)
@@ -1707,7 +1987,7 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
     }).observe(panel,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
   }
   document.addEventListener?.('visibilitychange',()=>{
-    if(document.hidden&&(active?.bound||approval?.canCheck))stop()
+    if(document.hidden&&(saved?.busy()||active?.bound||approval?.canCheck))stop()
   })
   refresh()
   function tick(){
@@ -2413,7 +2693,8 @@ function weekly(snapshot){
     const hourly=forecastSource.data.payload.hourly
     const start=hourly.time.indexOf((Math.ceil(row.utc/3600000)+1)*3600)
     const changed=offset(row.utc)!==offset(hourly.time[start+11]*1000)
-    const rule=(rainAlert?'Forecast only. Check Rain off in Galcon BT before using rain advice.':
+    const rule=(rainAlert===draftHold?'Forecast only. '+draftHold:
+      rainAlert?'Forecast only. Check Rain off in Galcon BT before using rain advice.':
       (forecast.refreshBeforeStart?'Recheck before this start. The forecast expires first. ':'')+
       forecast.mm+' mm counted toward '+minimum+' mm. Rain and showers count at '+chance+'% chance or higher.')+
       (changed?' Clock change in this window. Follow the GMT offsets.':'')
@@ -2455,12 +2736,14 @@ function weekly(snapshot){
   const comparisons={weekly:new Map(),cyclic:new Map()}
   const rainCheck='Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.'
   let pastedCycle,rainAlert=''
+  const draftHold='To check rain advice for a remembered draft, choose Read stored program.'
   const rainReviewSteps='Check Rain off and Status → Next irrigation in Galcon BT. Disconnect the app and choose Read stored program before using rain advice.'
   // Both a refused program check and a nonzero indicator apply across drafts.
   // Only a new full program check on the same visible visit can retire it.
-  function rainReview(){
-    if(!rainAlert)return
-    const snapshot=()=>JSON.stringify([revision,forecastRevision,programInputs(),files.encode()])
+  function rainReview(includeDraft=false){
+    if(!rainAlert&&includeDraft!==true)return
+    const snapshot=()=>JSON.stringify([revision,forecastRevision,programInputs(),files.encode(),
+      includeDraft===true?$('startIn').value:null])
     try{
       const before=snapshot()
       return ()=>before===snapshot()
@@ -2483,7 +2766,7 @@ function weekly(snapshot){
       // A refused program read reports no indicator value. Preserve any
       // earlier explicit warning without inferring that a pause is active.
       if(refusal==='rain-indicator')rainAlert='A pause may be active. '+rainReviewSteps
-      else if(!rainAlert)rainAlert='Could not confirm idle. '+rainReviewSteps
+      else if(!rainAlert||rainAlert===draftHold)rainAlert='Could not confirm idle. '+rainReviewSteps
       example(true)
       return
     }
@@ -2612,7 +2895,7 @@ function weekly(snapshot){
   // Reading never edits a draft. Compare against both tabs so changing
   // tabs cannot hide a mismatch. A reviewed copy may refresh this one
   // comparison, leaving independent pasted and focused warnings intact.
-  function observeStored(record,started,canReviewRain,{weatherOnly=false}={}){
+  function observeStored(record,started,canReviewRain,rememberOnly=false,{weatherOnly=false}={}){
     observedProgram=undefined
     const zone=$('planZone').value,now=Date.now()
     const weekly=record.pattern==='weekly'
@@ -2633,15 +2916,21 @@ function weekly(snapshot){
       check={zone,matched:count,day,cycleKey:planKey({mode:here,plan,minutes,zone})}
     }
     function compare(){
+      // Remember can supply draft settings. Only a full stored-program read
+      // can replace comparison evidence or clear a pause warning.
+      if(rememberOnly){
+        if(!rainAlert)rainAlert=draftHold
+        return example(true)
+      }
       comparisons[here].set('Stored',{...check,pattern:here})
       comparisons[other].set('Stored',{pattern:here})
       return example(true)
     }
     let firstRain=compare()
     // A forecast may record a difference but cannot create a reference
-    // for copying a program into the draft.
+    // for copying, remembering or editing a program.
     if(weatherOnly)return !rainAlert&&planKey(draft)===planKey(currentDraft({forSave:true}))
-    observedProgram={started,zone,encoded,now,tick:performance.now()}
+    const observation=observedProgram={started,zone,encoded,now,tick:performance.now()}
     // A display remains useful even when a partial draft cannot be replaced.
     let original
     try{original=files.encode()}catch{return summary}
@@ -2651,7 +2940,8 @@ function weekly(snapshot){
     const inputsMatch=()=>programZone()===zone&&before===programInputs()
     function current(){
       try{
-        return !pending()&&!reading&&forecastSource!==settingsHold&&edits===revision&&weather===forecastRevision&&inputsMatch()&&
+        return (!rememberOnly||observation===observedProgram)&&!pending()&&!reading&&forecastSource!==settingsHold&&
+          edits===revision&&weather===forecastRevision&&inputsMatch()&&
           original===files.encode()&&storedDraft(record,started,Date.now(),zone)===encoded
       }catch{return false}
     }
@@ -2659,9 +2949,10 @@ function weekly(snapshot){
       if(!current())throw Error('changed')
       files.load(encoded)
       compare()
+      observation.copiedForDirect=true
     }
     // Copy can call compare() again. It cannot supply fresh evidence.
-    if(rainAlert&&canReviewRain&&current()){
+    if(!rememberOnly&&rainAlert&&canReviewRain&&current()){
       let verified=false
       try{verified=canReviewRain()===true}catch{}
       if(verified){
@@ -2669,7 +2960,7 @@ function weekly(snapshot){
         firstRain=compare()
       }
     }
-    const rain=storedRain(draft,started,now,firstRain)
+    const rain=rememberOnly?undefined:storedRain(draft,started,now,firstRain)
     // The stored plan and its forecast have independent clocks. A clock
     // correction can invalidate the forecast before the card expires.
     if(rain){
@@ -2702,6 +2993,285 @@ function weekly(snapshot){
     // Keep that field for guidance and give measured results their own field.
     const report=rain?.utc===undefined?{rain}:{forecast:rain}
     return {...summary,zone,first:plan.first,current,replace,...report}
+  }
+  // Each entry names a complete supported program. Two plans
+  // may share exactly one editable field with different enrolled values.
+  // The host still has to verify both complete records independently.
+  function programShape({mode,plan,zone,minutes},now,direct,forCapture=false){
+    const weekly=mode==='weekly',at=weekly?plan.starts[3]:plan.at
+    if(!/^(?:0[1-9]|1\d|2[0-3]):(?:00|05)$/.test(at))throw Error('shape')
+    const hour=Number(at.slice(0,2)),minute=Number(at.slice(3))
+    let repeat,mask,delay=0,options={}
+    if(weekly){
+      if(plan.starts.slice(0,3).some(value=>value!==null))throw Error('shape')
+      mask=plan.days.reduce((n,d)=>n|(1<<d),0)
+      if(mask===127&&minute===0&&[1,14,15].includes(minutes)){
+        options.duration=minutes
+        if(minutes===1)options.one_minute_mode=0
+      }
+      if(minutes===15&&minute===0&&[7,25,42,126,127].includes(mask))options.weekdays=mask
+      if(minutes===15&&mask===127){
+        options.minute=minute
+        if(!minute)options.day_mode=0
+      }
+      const names=mask===127?'Every day':plan.days.map(i=>days[i].slice(0,3)).join(', ')
+      repeat='Weekly · '+names+' · Start 4 only'
+    }else{
+      delay=Plan.startInDays(zone,now,plan.first)
+      if(plan.unit!=='days'||minute!==0)throw Error('shape')
+      if(minutes===15){
+        if(delay===1&&[3,4,6].includes(plan.every))options.interval=plan.every
+        if(plan.every===3&&(delay===0||delay===1))options.day_mode=1
+      }else if(minutes===1&&plan.every===3&&delay===0)options.one_minute_mode=1
+      repeat='Cyclic · Every '+plan.every+' days · First day '+plan.first+' · Delay '+(delay?'1 day':'0 days')
+    }
+    // Preserve the existing routes whenever the fixed part fits one.
+    // Otherwise carry both values so the host can verify the unedited part.
+    if(direct==='start'){
+      // The signed-in host must still verify the sealed one-minute daily frame.
+      if(!weekly||minutes!==1||mask!==127||plan.days.length!==7)throw Error('shape')
+      options={weekly_start_1:minute}
+    }else if(direct){
+      const value=weekly?mask:plan.every
+      const today=!weekly&&delay===0&&value===3&&direct==='duration'
+      if(!Number.isInteger(minutes)||minutes<1||minutes>59||minute!==0||!Number.isInteger(value)||
+          (weekly?value<1||value>127:!today&&(delay!==1||![3,4,6].includes(value))))throw Error('shape')
+      if(direct==='duration'&&value===(weekly?127:3)){
+        options=weekly?{weekly_minutes:minutes}:{cycle_minutes:minutes}
+      }else if(direct==='repeat'&&[1,15].includes(minutes)){
+        const field=(weekly?'weekly_days':'cycle_days')+(minutes===1?'_1':'')
+        options={[field]:value}
+      }else if(direct==='duration'||direct==='repeat'){
+        options={[weekly?'weekly_plan':'cycle_plan']:value*100+minutes}
+      }else throw Error('shape')
+    }
+    // There is no named transition for this delayed one-minute shape.
+    // Only an explicit projection from the copied reading may pair it.
+    const captureOnly=forCapture&&!weekly&&delay===1&&plan.every===3&&minutes===1
+    if(!Object.keys(options).length&&!captureOnly)throw Error('shape')
+    const first=Plan[mode]({...plan,zone,minutes,now,count:1})[0]
+    if(!first||first.reason||(!weekly&&first.date!==plan.first))throw Error('window')
+    const projection=(direct==='repeat'||direct==='start')&&weekly?' · Next planned date '+first.date:''
+    return {hour,delay,options,captureOnly,text:repeat+' · '+at+' · '+minutes+' min · '+zone+projection}
+  }
+  // Keep the source separate from the changing preview. Importing it and
+  // editing one setting is allowed. A new observation retires every offer.
+  function programEvidence(record,started,direct,forCapture=false){
+    const source=observedProgram,zone=programZone()
+    if(!source||source.zone!==zone||source.started!==started||!Number.isSafeInteger(started)||
+        started>source.now)throw Error('stale')
+    const date=Plan.localDate(zone,source.now)
+    if(Plan.localDate(zone,started)!==date)throw Error('window')
+    function sameRecord(){
+      const weekly=Object.getOwnPropertyDescriptor(record,'pattern')?.value==='weekly'
+      const keys=weekly?['state','pattern','line']:['state','pattern','days','delay','at','minutes']
+      return Reflect.ownKeys(record).length===keys.length&&keys.every(key=>{
+        const field=Object.getOwnPropertyDescriptor(record,key)
+        return field?.enumerable&&Object.hasOwn(field,'value')
+      })&&record.state==='program'&&(weekly?record.line.trim()===record.line:!Object.is(record.delay,-0))&&
+        storedDraft(record,started,source.now,zone)===source.encoded
+    }
+    function available(){
+      if(direct&&!source.copiedForDirect)throw Error('stale')
+      if(pending()||reading||review||until)throw Error('pending')
+      if(forecastSource===settingsHold||$('planScenario').value!=='good')throw Error('conflict')
+      for(const checks of Object.values(comparisons))for(const [origin,item] of checks){
+        // A difference from this snapshot is the purpose of the review.
+        if(item.interrupted||item.zoneChanged||(origin!=='Stored'&&(item.changed||item.text)))throw Error('conflict')
+      }
+      if($('rainOpt').checked)throw Error('rain')
+      if($('page').isConnected===false||$(mode==='weekly'?'weekPane':'cyclePane').hidden||
+          !(mode==='weekly'?previewWeek:previewCycle))throw Error('draft')
+    }
+    let last=source.now,lastTick=source.tick
+    function checkTime(){
+      const now=Date.now(),tick=performance.now()
+      if(tick<lastTick||!Rain.clockOK(source.now,source.tick,now,tick,last))throw Error('stale')
+      last=now
+      lastTick=tick
+      const latest=Math.max(now,source.now+Math.ceil(tick-source.tick))
+      if(latest-started>=300000)throw Error('stale')
+      if(Plan.localDate(zone,latest)!==date)throw Error('window')
+      return latest
+    }
+    available()
+    const now=checkTime()
+    if(!sameRecord())throw Error('stale')
+    let draft
+    try{draft=GardenDraft.encode(currentDraft({forSave:true}),Plan,now)}catch{throw Error('draft')}
+    const originalDraft=JSON.parse(source.encoded)
+    if(direct==='duration'&&draft!==GardenDraft.encode({...originalDraft,minutes:JSON.parse(draft).minutes},Plan,now))
+      throw Error('shape')
+    if(direct==='start'){
+      if(originalDraft.mode!=='weekly')throw Error('shape')
+      const starts=[...originalDraft.plan.starts]
+      starts[3]=JSON.parse(draft).plan.starts?.[3]
+      const plan={...originalDraft.plan,starts}
+      if(draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
+    }
+    if(direct==='repeat'){
+      const key=originalDraft.mode==='weekly'?'days':'every'
+      const plan={...originalDraft.plan,[key]:JSON.parse(draft).plan[key]}
+      if(plan[key]===undefined||draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
+    }
+    const from=programShape(originalDraft,now,direct,forCapture)
+    const hour=from.hour
+    function pair(to){
+      if(hour!==to.hour)throw Error('shape')
+      if(forCapture&&(from.captureOnly||to.captureOnly)){
+        const other=from.captureOnly?to:from
+        if(other.delay!==0||![0,1].includes(other.options.one_minute_mode))throw Error('shape')
+        // A delay change stays Cyclic in both directions. Only the exact
+        // one-minute, three-day shapes may use this distinct approval.
+        const field=other.options.one_minute_mode===1?'short_delay':'short_next_cycle'
+        return Object.freeze({field,current:Number(from.captureOnly),
+          proposed:Number(to.captureOnly),nextDay:true,date,zone,hour})
+      }
+      if(from.delay===to.delay&&JSON.stringify(from.options)===JSON.stringify(to.options))throw Error('same')
+      const changes=Object.keys(from.options).filter(key=>Object.hasOwn(to.options,key)&&from.options[key]!==to.options[key])
+      if(changes.length!==1)throw Error('shape')
+      const field=changes[0]
+      return Object.freeze({field,current:from.options[field],proposed:to.options[field],
+        nextDay:!!(from.delay||to.delay),date,zone,hour})
+    }
+    const inputs=()=>JSON.stringify([mode,planEdits,revision,forecastRevision,programInputs(),$('startIn').value])
+    const original=inputs()
+    let retired=false
+    function current(allowed){
+      if(retired)return false
+      try{
+        available()
+        if(source===observedProgram&&zone===programZone()&&original===inputs()&&draft===files.encode()&&
+            sameRecord()&&allowed(checkTime()))return true
+      }catch{ /* A stale review must never become current again. */ }
+      retired=true
+      return false
+    }
+    return {source,from,draft,date,hour,zone,now,current,checkTime,pair}
+  }
+  function programWindow(data,margin){
+    const {zone,hour,date,now}=data
+    // Today's whole hour is the boundary even for a :05 minute change,
+    // an excluded weekday or a cycle starting tomorrow. Reject DST ambiguity.
+    const start=Plan.dates({zone,days:[0,1,2,3,4,5,6],at:String(hour).padStart(2,'0')+':00',
+      minutes:15,now,count:1})[0]
+    if(!start||start.reason||start.date!==date||start.utc-data.checkTime()<margin)throw Error('window')
+    return ()=>data.current(at=>start.utc-at>=margin)
+  }
+  const programChange=(record,started)=>changePair(record,started,false)
+  function changePair(record,started,delayed){
+    const data=programEvidence(record,started,undefined,delayed)
+    const {from,draft,now,pair}=data
+    const current=programWindow(data,delayed?reviewLead:1800000)
+    const to=programShape(JSON.parse(draft),now,undefined,delayed)
+    const request=pair(to)
+    if(delayed&&!['short_next_cycle','short_delay'].includes(request.field))throw Error('shape')
+    return Object.freeze({request,before:from.text,after:to.text,current})
+  }
+  // A new integrated review needs the 30-minute margin, the entire Save
+  // budget and two seconds to offer approval (homebridge-ui/program.js).
+  // This cutoff restricts only the shortcut. The host still checks every write.
+  const reviewLead=1800000+145000+2000
+  function programDirect(record,started,direct){
+    const data=programEvidence(record,started,direct)
+    const to=programShape(JSON.parse(data.draft),data.now,direct)
+    const request=data.pair(to)
+    return Object.freeze({request,before:data.from.text,after:to.text,current:programWindow(data,reviewLead)})
+  }
+  const programDuration=(record,started)=>programDirect(record,started,'duration')
+  const programRepeat=(record,started)=>programDirect(record,started,'repeat')
+  const programStart=(record,started)=>programDirect(record,started,'start')
+  function weeklyBoundary({zone,date,hour,draft}){
+    // Resolve today's slot from before this date, including *past* gaps
+    // and repeated hours that a forward-looking calendar would skip.
+    const day=Date.parse(date+'T00:00:00Z'),weekday=new Date(day).getUTCDay()
+    function resolve(at){
+      const row=Plan.dates({zone,days:[weekday],at,minutes:15,now:day-86400000,count:1})[0]
+      if(!row||row.reason||row.date!==date||!Number.isSafeInteger(row.utc))throw Error('window')
+      return row.utc
+    }
+    const at=String(hour).padStart(2,'0')+':00',utc=resolve(at)
+    if(JSON.parse(draft).plan.starts[3]!==at)resolve(at.slice(0,3)+'05')
+    return {utc,at,resolve}
+  }
+  // The catalog contains pattern names only. Project them from the exact
+  // confirmed copy, on its original clock. A projection is just a draft.
+  function copiedProgram(record,started){
+    const data=programEvidence(record,started,undefined,true)
+    const {source,draft,date,hour,zone,now,pair}=data
+    if(draft!==source.encoded)throw Error('changed')
+    const weekly=record.pattern==='weekly'&&weeklyBoundary(data)
+    const comparison=!!weekly&&weekly.utc-now<reviewLead
+    // Never convert a live choice into a comparison or revive an expired
+    // day. A different window needs its own fresh reading and confirmation.
+    const passed=comparison&&weekly.utc<=now
+    const current=comparison?
+      ()=>data.current(at=>weekly.utc-at<reviewLead&&(weekly.utc<=at)===passed):
+      programWindow(data,weekly?reviewLead:1800000)
+    function project(kind,value){
+      const tomorrow=kind==='capture_only'&&value===3
+      if(data.from.captureOnly){
+        if(tomorrow)return {match:true}
+        if(!['duration','one_minute_mode'].includes(kind)||value!==1)throw Error('shape')
+      }
+      if(tomorrow&&(comparison||![0,1].includes(data.from.options.one_minute_mode)))throw Error('shape')
+      // Only project listed presets. An unknown family must never silently
+      // turn into the default 15-minute Weekly plan.
+      const presets={base:[0],duration:[1,14],minute:[5],weekdays:[7,25,42,126],
+        day_mode:[1],interval:[3,4,6],one_minute_mode:[1],capture_only:[3]}
+      if(typeof kind!=='string'||!Object.hasOwn(presets,kind)||Object.is(value,-0)||
+          !presets[kind].includes(value))throw Error('shape')
+      const next=JSON.parse(draft)
+      const at=String(hour).padStart(2,'0')+(kind==='minute'?':05':':00')
+      const short=kind==='one_minute_mode'||tomorrow
+      next.minutes=kind==='duration'?value:short?1:15
+      if(kind==='day_mode'||kind==='interval'||short){
+        const delayed=kind==='interval'||tomorrow
+        if(comparison){
+          // A remembered delay has no first date. Never turn it into a
+          // dated Cyclic draft, or move a missed start to a later day.
+          if(delayed?value!==3:passed)throw Error('window')
+          if(delayed){
+            const next=Plan.dates({zone,days:[0,1,2,3,4,5,6],at,minutes:15,now:weekly.utc,count:1})[0]
+            if(!next||next.reason||next.utc-weekly.utc!==86400000)throw Error('window')
+          }
+          const delay=delayed?'Delay 1 day':'Delay 0 days'
+          return {label:delay+' · Cyclic every 3 days · '+next.minutes+' min',
+            text:'Cyclic · Every 3 days · '+delay+' · '+at+' · '+next.minutes+' min · '+zone,
+            request:pair({hour,delay:Number(delayed),options:short?{one_minute_mode:1}:{day_mode:1}})}
+        }
+        next.mode='cyclic'
+        next.plan={first:Plan.firstDay(zone,now,delayed?1:0),at,unit:'days',every:delayed?value:3}
+      }else{
+        if(comparison&&at!==weekly.at)weekly.resolve(at)
+        const mask=kind==='weekdays'?value:127
+        next.mode='weekly'
+        next.plan={days:[0,1,2,3,4,5,6].filter(i=>mask&(1<<i)),starts:[null,null,null,at]}
+      }
+      const encoded=GardenDraft.encode(next,Plan,now),shape=programShape(next,now,undefined,tomorrow)
+      if(encoded===draft)return {match:true}
+      // The collapsed select can clip a long date on phones. Put the distinguishing
+      // part first and keep the complete, independently checked review beneath it.
+      const label=next.mode==='cyclic'?
+        (shape.delay?'Tomorrow':'Today')+' · Cyclic every '+next.plan.every+' days · '+next.minutes+' min':
+        'Weekly · '+(next.plan.days.length===7?at+' · '+next.minutes+' min':
+          next.plan.days.map(i=>days[i].slice(0,3)).join(', '))
+      const item={label,text:shape.text,request:pair(shape),...(comparison?{}:{encoded})}
+      if(item.request.field==='short_next_cycle'||item.request.field==='short_delay'){
+        // Loading the alternative retires the copy. Keep a one-use comparison
+        // scoped to this observation, chosen date and exact encoded target.
+        if(comparison||!source.copiedForDirect)throw Error('shape')
+        programWindow(data,reviewLead)
+        let used=false
+        item.nextChange=()=>{
+          if(used||source!==observedProgram||files.encode()!==encoded)throw Error('stale')
+          used=true
+          return changePair(record,started,true)
+        }
+      }
+      return item
+    }
+    return Object.freeze({date,hour,zone,current,project,comparison})
   }
   function interruptedStored(){
     observedProgram=undefined
@@ -2987,6 +3557,8 @@ function weekly(snapshot){
     return draft
   }
   const files=draftTools(currentDraft,(value,original)=>{
+    // Loading any draft or remembered alternative retires a previous copy.
+    if(observedProgram)observedProgram.copiedForDirect=false
     if(!addZone(value.zone))throw Error('zone')
     const {plan,rain}=value
     // The restricted inline editor has no picker and supports examples only.
@@ -3433,20 +4005,20 @@ function weekly(snapshot){
     // Keep timer records in the planner. The area check learns only
     // whether this particular request can proceed.
     const linked=timer&&{
-      manual:timer.manual,capture:timer.capture,
+      manual:timer.manual,capture:timer.capture,saved:timer.saved,
       async match(current){
         const started=Date.now()
         const record=await timer.read(current)
         if(record?.state!=='program')return false
         try{
-          if(current()&&!rainAlert)return observeStored(record,started,null,{weatherOnly:true})
+          if(current()&&!rainAlert)return observeStored(record,started,null,false,{weatherOnly:true})
         }catch{}
         interruptedStored()
         return false
       }
     }
-    area=areaTools({linked,
-      ready:()=>available()&&!reading&&!files.pending()&&forecastSource!==settingsHold&&
+    area=areaTools({linked,rainNotice:()=>rainAlert,
+      ready:()=>!rainAlert&&available()&&!reading&&!files.pending()&&forecastSource!==settingsHold&&
         (!forecastSource?.loading||forecastSource.online)&&$('rainOpt').checked&&
         $('planScenario').value==='good'&&$('programDifference').hidden,
       read:()=>({draft:currentDraft({forSave:true}),edits:planEdits}),
@@ -3457,7 +4029,7 @@ function weekly(snapshot){
   if(snapshot?.source==='editor'){
     example()
     return Object.freeze(fullEditor?{...files,pending,pendingMessage,holdAdvice,setWeeklyReader,retireTimerReview,
-      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
+      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,programChange,programDuration,programRepeat,programStart,copiedProgram,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
   }
   $('bottom').innerHTML='<span class="sub">Preview only</span><button id="next" class="primary">Return to setup'+icon.next+'</button>'
   $('next').onclick=()=>{stopPreviewClock?.();clearTimer();summary.remove();welcome();window.scrollTo(0,0);$('plan').focus({preventScroll:true})}
