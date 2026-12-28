@@ -66,12 +66,16 @@ async function main(){
   console.log('Linux',process.arch,'Node',process.version,'Homebridge',parse(hw+'/package.json').version,'prior package',exp[prev].sha)
   fs.mkdirSync(site)
   write(site+'/package.json',JSON.stringify({private:true,name:'test-host',version:'1.0.0'}))
-  await exercise(launches,false)
-  await exercise([next,next],true)
+  await exercise(launches,'main')
+  await exercise([next,next],'child')
+  // A child created before manual access was tracked has no permission
+  // history. Keep it separate from the fresh status-only pairing above.
+  await exercise([prev,next,prev,next],'legacy')
 }
 
-async function exercise(versions,dedicated) {
-  const store=path.join(root,dedicated?'child':'storage')
+async function exercise(versions,profile) {
+  const dedicated=profile!=='main'
+  const store=path.join(root,profile)
   fs.mkdirSync(store)
   const port=dedicated?53459:53458
   const user=['02',...randomBytes(5).toString('hex').toUpperCase().match(/../g)].join(':')
@@ -87,7 +91,7 @@ async function exercise(versions,dedicated) {
   }
   const settings=JSON.stringify(config)
   write(store+'/config.json',settings)
-  let data,identity,paired=0,exited=0,refs,cacheId,firstCache
+  let data,identity,paired=0,exited=0,refs,cacheId,previousCache
   // Active, InUse, RemainingDuration, StatusFault, SetDuration, IsConfigured, ValveType.
   const fields=['B0','D2','D4','77','D3','D6','D5']
   const uuid=short=>short.padStart(8,'0')+'-0000-1000-8000-0026BB765291'
@@ -115,7 +119,7 @@ async function exercise(versions,dedicated) {
     stage='install '+index
     const tgz=root+'/'+(version===prev?id+'-'+prev+'.tgz':version+'.tgz')
     a.equal(sha(read(tgz)),exp[version].sha)
-    if(!dedicated||index===0)npm('install','--prefix',site,'--no-package-lock','--no-save',tgz)
+    if(version!==versions[index-1])npm('install','--prefix',site,'--no-package-lock','--no-save',tgz)
     a.deepEqual(filesIn(plugin),exp[version].files)
     a.equal(parse(plugin+'/package.json').name,id)
     a.equal(parse(plugin+'/package.json').version,version)
@@ -231,14 +235,19 @@ async function exercise(versions,dedicated) {
       const dir=path.join(store,'accessories')
       // The parent has no zones. Homebridge backs up the child's cache on load.
       a.deepEqual(parse(path.join(dir,'cachedAccessories')),[])
-      if(index===0)firstCache=sha(read(path.join(dir,key)))
-      else a.equal(sha(read(path.join(dir,'.'+key+'.bak'))),firstCache)
+      if(index>0)a.equal(sha(read(path.join(dir,'.'+key+'.bak'))),previousCache)
+      previousCache=sha(read(path.join(dir,key)))
       const cache=parse(path.join(dir,key))
       a.equal(cache.length,1)
       const [item]=cache
       a.equal(item.plugin,id)
       a.equal(item.platform,'GalconGarden')
-      a.equal(item.context.gardenManualAccess,'status')
+      // The first upgrade must record revocation. The older plugin must
+      // preserve that decision on rollback, even when the zone is enabled.
+      if(profile==='legacy') {
+        if(index===0)a.ok(!Object.hasOwn(item.context,'gardenManualAccess'))
+        else a.equal(item.context.gardenManualAccess,'revoked')
+      } else a.equal(item.context.gardenManualAccess,'status')
       a.equal(item.context.gardenZoneEnabled,Boolean(index%2))
       a.match(item.UUID,/^[0-9a-f-]{36}$/i)
       if(index===0)cacheId=item.UUID
@@ -254,7 +263,7 @@ async function exercise(versions,dedicated) {
   }
   a.equal(paired,1)
   a.equal(exited,versions.length)
-  console.log('PASS',dedicated?'child':'main',exited,'clean shutdowns, one pairing,',2*exited,
+  console.log('PASS',profile,exited,'clean shutdowns, one pairing,',2*exited,
     'graph reads, exact files, one valve. Control off, no radio, original configuration unchanged.')
 }
 main().catch(e=>{
