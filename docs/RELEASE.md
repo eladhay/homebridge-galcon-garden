@@ -62,7 +62,7 @@ No settings were saved. This check did not exercise the native HOOBS form, suspe
 
 ### Reconnecting before a program read
 
-In simulated Bluetooth tests, **Read stored program** closed a failed socket and connected once more within the original 13 seconds. The reader sent one status refresh and obtained two matching program samples. A busy bridge or a disconnected editor stopped the check. After discovery began, the reader never retried.
+In simulated Bluetooth tests, **Read stored program** closed a failed socket and connected on the second attempt. The two attempts took longer than 13 seconds together and finished within the 18-second limit. The reader sent one status refresh and checked two matching program samples. A busy bridge or a disconnected editor stopped the check. Once discovery starts, the reader cannot reconnect.
 
 Recovery on a physical timer remains unverified. This change leaves manual watering unchanged.
 

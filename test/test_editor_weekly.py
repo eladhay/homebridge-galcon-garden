@@ -646,7 +646,37 @@ class EditorWeekly(unittest.TestCase):
                 self.assertTrue(all(d.getsockopt.call_count == int(where == 'pending') for d in devices))
                 self.assertEqual(devices[-1].values, [SESSION] + READS if recover else [])
 
-    def test_stored_never_renews_the_open_deadline(self):
+    def test_stored_slow_second_open_still_refreshes_just_once(self):
+        self.status_clock()
+
+        def attempt(index, device, peer, guard):
+            guard()
+            if not index:
+                self.advance(4700)
+                raise weekly.transport.ConnectLost(errno.ENOTCONN, 'connect')
+            self.assertEqual(self.now, 4900)
+            self.advance(9600)
+            guard()
+
+        first, second = self.program_attempt(attempt, outcome=0)
+        self.assertFalse(first.sent)
+        self.assertEqual(second.values, [SESSION] + READS)
+        self.refresh.assert_called_once()
+
+    def test_early_loss_does_not_buy_a_longer_second_socket(self):
+        self.status_clock()
+
+        def attempt(index, device, peer, guard):
+            if not index:
+                self.advance(1000)
+                raise weekly.transport.ConnectLost(errno.ENOTCONN, 'connect')
+            self.advance(13001)
+
+        devices = self.program_attempt(attempt)
+        self.assertEqual(len(devices), 2)
+        self.assertFalse(any(device.sent for device in devices))
+
+    def test_stored_respects_first_and_combined_open_deadlines(self):
         self.status_clock()
         for stage in ('first', 'first-close', 'delay', 'second', 'post-connect', 'guard'):
             with self.subTest(stage=stage):
@@ -659,11 +689,11 @@ class EditorWeekly(unittest.TestCase):
                         raise weekly.transport.ConnectLost(errno.ENOTCONN, 'connect')
                     if stage == 'post-connect':
                         def late(_):
-                            self.now = 13000
+                            self.now = 18000
                             return [(1, select.POLLOUT)]
                         self.pipe.poll.side_effect = late
                     else:
-                        self.now = 13000
+                        self.now = 18000
                         if stage == 'guard':
                             guard()
                 devices = self.program_attempt(attempt, closing=close)
@@ -739,16 +769,16 @@ class EditorWeekly(unittest.TestCase):
                     patch('ctypes.get_errno', return_value=errno.EINPROGRESS), \
                     patch('select.select') as wait:
                 def pending(r, w, x, seconds):
-                    self.assertLessEqual(self.now + round(seconds * 1000), 13000)
+                    self.assertLessEqual(self.now + round(seconds * 1000), 18000)
                     self.assertEqual(wait.call_count, 1)
                     if stage == 'worker':
                         self.assertTrue(weekly.transport.mark_worker(worker))
                     if stage == 'cancel':
                         self.pipe.poll.return_value = []
                     if stage == 'timeout':
-                        self.now = 13000
+                        self.now = 18000
                     if stage == 'near-end':
-                        self.now = 12999
+                        self.now = 17999
                         return [], [], []
                     if stage == 'clock-backwards':
                         self.now -= 1

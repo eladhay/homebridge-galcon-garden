@@ -84,7 +84,7 @@ Use one installation for the bridge and editor. A running bridge may still use a
 Wait for updates to finish before reading. If an update interrupts a check, close the editor, confirm that the bridge is back and the timer is idle, then reopen the editor for a fresh reading.
 
 1. Disconnect other timer apps. Open **Program on the timer** and choose **Read stored program** once. Allow up to 55 seconds.
-2. Leave the editor open. If the initial Bluetooth connection drops before the first request, Garden may try connecting once more within the original 13 seconds.
+2. Leave the editor open. If the connection drops before the first Bluetooth request, Garden can try connecting once more. Each attempt has up to 13 seconds. The two attempts and the pause between them share an 18-second limit.
 3. Garden sends one status refresh. If the timer reports idle, Garden reads the program twice. When those samples match, Garden reads status again without another refresh. Both status replies must indicate idle. If the final check fails, Garden discards the samples.
 4. Compare the [recognized fields](PROGRAM.md#what-the-reader-recognizes) with Galcon BT. The stored delay cannot establish the next actual watering date. Close the section to clear the snapshot.
 

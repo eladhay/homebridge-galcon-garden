@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- [Read stored program](docs/CONFIG.md) now allows up to five extra seconds to reconnect if the first Bluetooth connection drops before any request. Garden still sends at most one status refresh.
+
 - [Troubleshoot an unavailable tile](docs/INSTALL.md#when-home-shows-no-response) using the existing status warning and debug timing. Garden can now distinguish an unrecognized timer state from a malformed reply. Neither allows a watering command.
 
 - Plugin Config can [check a linked timer before a forecast](docs/WEATHER.md#in-homebridge-ui-x). A mismatch or an uncertain reading stops that request. Draft forecasts remain a separate choice.

@@ -81,6 +81,8 @@ class ConnectionAttemptLost(Exception):
 
 
 PROBE_SECONDS = .1
+OPEN_SECONDS = 13
+PROGRAM_OPEN_SECONDS = 18  # Both sockets, including cleanup and backoff.
 
 
 def reserve(reference):
@@ -316,7 +318,8 @@ def channel(peer, *, report_connect_loss=False, stored_client=None):
         checking_reader = False
         if stored:
             last = time.monotonic()
-            until = last + 13
+            until = last + OPEN_SECONDS
+            retry_until = last + PROGRAM_OPEN_SECONDS
 
         def guard():
             nonlocal checking_reader, last
@@ -341,7 +344,7 @@ def channel(peer, *, report_connect_loss=False, stored_client=None):
         for attempt in range(2 if stored else 1):
             if attempt:
                 # Only --program-status can reach this point. Keep the reader
-                # lock and original opening budget across close and backoff.
+                # lock and first deadline across close and backoff.
                 require(previous is not None and previous.fileno() == -1)
                 guard()
                 for _ in range(2):
@@ -349,6 +352,9 @@ def channel(peer, *, report_connect_loss=False, stored_client=None):
                     time.sleep(PROBE_SECONDS)
                     guard()
                 require(until - last >= PROBE_SECONDS)
+                # Only a confirmed loss before discovery can use the reserve.
+                # Never let either socket run for more than one normal opening.
+                until = min(retry_until, last + OPEN_SECONDS)
             with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET, 0) as link:
                 if stored:
                     require(link is not previous)
