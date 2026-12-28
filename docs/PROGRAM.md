@@ -160,6 +160,12 @@ To return to the original time, read and copy the updated plan and repeat the re
 
 [Copy a fresh reading](CONFIG.md#copy-a-reading-to-the-planner) and edit only the repeat setting. Do this again before changing it back. Use the displayed dates to check the plan. A Cyclic save can restart the delay. The dates are estimates. Verify **Next irrigation** after a change. The new choice does not become a remembered plan.
 
+### Go back after one change
+
+If you remembered the starting plan, try [Preview first saved plan](CONFIG.md#preview-the-first-saved-plan) before retyping it. Garden compares the copied reading with the first capture for the selected start hour. A Weekly return can change the duration, selected days or the supported five-minute start shift. A Cyclic return can change the duration or interval under the same limits as a manual edit. Leave the first-day setting alone.
+
+This is a shortcut for preparing one review. It cannot undo a submitted save, change program type or recover a lost history. Saving a Cyclic program again can move its first run. Check the actual next irrigation separately.
+
 ### Change both settings in separate reviews
 
 Suppose a Weekly plan runs daily for 15 minutes. To water on three days for 12 minutes, first choose just the weekdays. Confirm that the review still shows 15 minutes. After the save is verified, read the timer again and copy that reading to the planner. Change only the duration. Check that the three days are still selected. You can also change the minutes first and the days second.

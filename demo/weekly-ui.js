@@ -1049,6 +1049,22 @@ function weekly(snapshot){
     const projection=(direct==='repeat'||direct==='start')&&weekly?' · Next planned date '+first.date:''
     return {hour,delay,options,captureOnly,text:repeat+' · '+at+' · '+minutes+' min · '+zone+projection}
   }
+  function checkOneSetting(originalDraft,draft,direct,now){
+    if(direct==='duration'&&draft!==GardenDraft.encode({...originalDraft,minutes:JSON.parse(draft).minutes},Plan,now))
+      throw Error('shape')
+    if(direct==='start'){
+      if(originalDraft.mode!=='weekly')throw Error('shape')
+      const starts=[...originalDraft.plan.starts]
+      starts[3]=JSON.parse(draft).plan.starts?.[3]
+      const plan={...originalDraft.plan,starts}
+      if(draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
+    }
+    if(direct==='repeat'){
+      const key=originalDraft.mode==='weekly'?'days':'every'
+      const plan={...originalDraft.plan,[key]:JSON.parse(draft).plan[key]}
+      if(plan[key]===undefined||draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
+    }
+  }
   // Keep the source separate from the changing preview. Importing it and
   // editing one setting is allowed. A new observation retires every offer.
   function programEvidence(record,started,direct,forCapture=false){
@@ -1095,20 +1111,7 @@ function weekly(snapshot){
     let draft
     try{draft=GardenDraft.encode(currentDraft({forSave:true}),Plan,now)}catch{throw Error('draft')}
     const originalDraft=JSON.parse(source.encoded)
-    if(direct==='duration'&&draft!==GardenDraft.encode({...originalDraft,minutes:JSON.parse(draft).minutes},Plan,now))
-      throw Error('shape')
-    if(direct==='start'){
-      if(originalDraft.mode!=='weekly')throw Error('shape')
-      const starts=[...originalDraft.plan.starts]
-      starts[3]=JSON.parse(draft).plan.starts?.[3]
-      const plan={...originalDraft.plan,starts}
-      if(draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
-    }
-    if(direct==='repeat'){
-      const key=originalDraft.mode==='weekly'?'days':'every'
-      const plan={...originalDraft.plan,[key]:JSON.parse(draft).plan[key]}
-      if(plan[key]===undefined||draft!==GardenDraft.encode({...originalDraft,plan},Plan,now))throw Error('shape')
-    }
+    checkOneSetting(originalDraft,draft,direct,now)
     const from=programShape(originalDraft,now,direct,forCapture)
     const hour=from.hour
     function pair(to){
@@ -1189,6 +1192,57 @@ function weekly(snapshot){
     if(JSON.parse(draft).plan.starts[3]!==at)resolve(at.slice(0,3)+'05')
     return {utc,at,resolve}
   }
+  // A copied reading need not itself be one of the catalog presets. Compare
+  // it with a single catalog projection. Only the ordinary one-setting edit
+  // checks can describe a return. No mode switch or new time is inferred.
+  function firstPlanReturn(record,started){
+    const ready=new Map()
+    for(const kind of ['duration','repeat','start']){
+      try{
+        const data=programEvidence(record,started,kind)
+        if(data.draft!==data.source.encoded)continue
+        const current=programWindow(data,reviewLead)
+        if(current())ready.set(kind,{data,current})
+      }catch{ /* A copied shape can support just one of the three editors. */ }
+    }
+    if(!ready.size)throw Error('shape')
+    const {data:{date,hour,zone,now},current}=ready.values().next().value
+    function project(target){
+      const encoded=storedDraft(target,started,now,zone)
+      const next=JSON.parse(encoded)
+      for(const [kind,option] of ready){
+        const {data}=option
+        if(!option.current())continue
+        try{
+          checkOneSetting(JSON.parse(data.draft),encoded,kind,data.now)
+          const to=programShape(next,data.now,kind)
+          const request=data.pair(to)
+          // Change only the control(s) a manual edit would touch. Importing
+          // a file instead would retire this copy and its review authority.
+          function preview(){
+            if(!option.current())throw Error('stale')
+            planEdits++
+            if(kind==='duration'){
+              if(mode==='weekly')$('planMinutes').value=String(next.minutes)
+              else $('cycleDuration').value=durationText(next.minutes)
+            }else if(kind==='start')$(timeId(3)).value=next.plan.starts[3]
+            else if(mode==='cyclic')$('interval').value=String(next.plan.every)
+            else{
+              chosen.clear()
+              for(const day of next.plan.days)chosen.add(day)
+              days.forEach((_,i)=>$('day'+i).setAttribute('aria-pressed',String(chosen.has(i))))
+            }
+            example()
+            if(files.encode()!==encoded)throw Error('changed')
+            return programDirect(record,started,kind)
+          }
+          return Object.freeze({kind,request,before:data.from.text,after:to.text,preview,current:option.current})
+        }catch{ /* The captured plan differs in more than this setting. */ }
+      }
+    }
+    return Object.freeze({date,hour,zone,current,project})
+  }
+
   // The catalog contains pattern names only. Project them from the exact
   // confirmed copy, on its original clock. A projection is just a draft.
   function copiedProgram(record,started){
@@ -2024,7 +2078,7 @@ function weekly(snapshot){
   if(snapshot?.source==='editor'){
     example()
     return Object.freeze(fullEditor?{...files,pending,pendingMessage,holdAdvice,setWeeklyReader,retireTimerReview,
-      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,programChange,programDuration,programRepeat,programStart,copiedProgram,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
+      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,programChange,programDuration,programRepeat,programStart,copiedProgram,firstPlanReturn,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
   }
   $('bottom').innerHTML='<span class="sub">Preview only</span><button id="next" class="primary">Return to setup'+icon.next+'</button>'
   $('next').onclick=()=>{stopPreviewClock?.();clearTimer();summary.remove();welcome();window.scrollTo(0,0);$('plan').focus({preventScroll:true})}

@@ -1974,12 +1974,20 @@
       if(hasSaveGuard()&&parts.every(Boolean)&&copyIds.every(id=>copy[id])&&typeof panel.copiedProgram==='function'){
         const [box,find,options,choice,preview,note,limit,help,title,fill]=parts
         const heading=title.textContent,description=help.textContent
+        const backNodes=()=>[$('return'),$('return-detail'),$('return-preview')]
+        const backControls=backNodes(),[backBox,backDetail,backPreview]=backControls
+        const canReturn=backControls.every(Boolean)&&typeof panel.firstPlanReturn==='function'
+        const backCaption=backPreview?.textContent
         const prompt=s=>s.source.comparison?'Choose a plan to compare its remembered settings.':
           'Choose a plan to check its details before previewing it.'
         const details=item=>(item.calculated==='short_delay'?delayExplanation:item.calculated?shortExplanation:'')+item.text
         let session
         function reset(){
-          if(session)session.offer=undefined
+          if(session)session.offer=session.returning=undefined
+          if(canReturn){
+            backBox.hidden=backPreview.disabled=backPreview.hidden=backDetail.hidden=true
+            backDetail.textContent=''
+          }
           fill.hidden=fill.disabled=true
           choice.options.length=0
           choice.value=''
@@ -2001,6 +2009,7 @@
           try{
             const entries=[...s.items]
             if(s.basis===basis&&s.visit===rainVisit&&!attempt&&changeHere()&&copyReady()&&
+                (!s.returning||returnVisible(s))&&
                 (!s.source.comparison||(!basis&&preview.disabled&&!limit.hidden&&limit.textContent===s.notice&&
                   Math.abs(Date.now()-s.started-(performance.now()-s.tick))<=2000))&&
                 s.form===form()&&draftAction.value==='keep'&&chosenDraft==='keep'&&
@@ -2022,17 +2031,19 @@
           clear()
           if(filled)withdraw()
           if(!basis||basis.result!==result||basis.visit!==rainVisit||attempt)return
-          let source
-          try{source=panel.copiedProgram(result,basis.started)}catch{return}
+          let source,back
+          if(canReturn&&basis.copied)try{back=panel.firstPlanReturn(result,basis.started)}catch{}
+          try{source=panel.copiedProgram(result,basis.started)}catch{if(!back)return}
           const matches=[],targets=new Map()
-          for(const [id,[,kind,value]] of plans){
+          if(source)for(const [id,[,kind,value]] of plans){
             try{
               const item=source.project(kind,value)
               if(item.match)matches.push(id)
               else targets.set(id,item)
             }catch{ /* Not a one-field change or not a certain local time. */ }
           }
-          if(matches.length!==1||(!targets.size&&matches[0]!==captureOnly))return
+          if(source&&(matches.length!==1||(!targets.size&&matches[0]!==captureOnly)))return
+          if(!source)source=back
           const {visit,lifetime,started,tick}=basis
           if(source.comparison){
             // Discard the review basis. Only the original expiry and
@@ -2047,7 +2058,7 @@
             limit.hidden=false
           }
           const s=session={basis,visit,lifetime,started,tick,source,notice:limit.textContent,form:form(),
-            from:matches[0],targets,items:new Map(),selected:''}
+            from:matches[0],targets,back,items:new Map(),selected:''}
           box.hidden=find.disabled=false
           function watch(){if(current(s))s.alarm=setTimeout(watch,1000)}
           watch()
@@ -2055,6 +2066,7 @@
         // A confirmed copy identifies the displayed preset, never the full
         // record. Fill empty selectors only. Capture still needs its own click.
         function canFill(s){
+          if(!s.from)return false
           const h=String(s.source.hour)
           const option=(field,value,text)=>{
             const item=[...field.options].find(o=>o.value===value)
@@ -2105,17 +2117,83 @@
               !sameProgram({field,current,proposed,nextDay:true,date,hour,zone},item.request))return
           return {...item,calculated:field,label:'Calculated · '+item.label}
         }
+        // The first capture is a destination for a draft only. The companion
+        // still has to verify the complete reference, live plan and receipt.
+        function offerReturn(s,result){
+          if(!s.back||s.source.comparison||!result.saved.includes(result.first))return
+          const item=s.back.project(captureProjection({name:result.first,hour:s.source.hour}))
+          if(!item||!directPanels.has(item.kind))return
+          const {field,nextDay}=item.request
+          const cycle=involvesCycle(item.request)
+          const anchor=cycle?(nextDay?'tomorrow-3':'today-3'):'weekly'
+          const short=cycle?anchor+'-short':'weekly-1'
+          if(!result.saved.includes(short)&&(field==='weekly_start_1'||!result.saved.includes(anchor)))return
+          const detail='On the timer · '+item.before+'\nFirst saved · '+item.after+
+            (cycle?'\nThe first date is an estimate. Saving can restart the cycle.':'')+
+            '\nPreview changes only the draft. Your timer stays unchanged.'
+          s.returning={item,detail}
+          backDetail.textContent=detail
+          backBox.hidden=backDetail.hidden=backPreview.hidden=backPreview.disabled=false
+        }
+        function returnVisible(s){
+          const back=s.returning
+          return back&&back.item.current()&&backControls.every((el,i)=>el&&el===backNodes()[i]&&
+            shown(el)&&el.isConnected!==false)&&backPreview.textContent===backCaption&&
+            backDetail.textContent===back.detail&&!backPreview.disabled
+        }
+        if(canReturn)backPreview.onclick=async event=>{
+          const s=session
+          if(event?.isTrusted!==true||reading||!current(s)||!returnVisible(s))return
+          const {item}=s.returning
+          reading=true
+          render()
+          try{
+            if(!await sameModal(hostDeadline())||!current(s)||!returnVisible(s))return
+            clear()
+            const pair=item.preview()
+            if(!pair.current()||!sameProgram(item.request,pair.request)||
+                pair.before!==item.before||pair.after!==item.after)throw expired
+            // Never interpret another draft or another button as this return.
+            const visit=programVisit
+            basis.firstReturn={kind:item.kind,pair:{...pair,current:()=>basis===s.basis&&
+              s.visit===rainVisit&&visit===programVisit&&s.form===form()&&pair.current()}}
+            for(const [kind,entry] of directPanels)entry.check.disabled=kind!==item.kind||entry.box.hidden
+            native.note.textContent=''
+            draftInfo.textContent='First saved plan in preview. Your saved draft and timer are unchanged.'
+            copy['copy-result'].textContent='First saved plan in preview. '+pair.after+'. '+(writeAccess()?
+              'To review, open Change the timer program and choose Check '+item.kind+' only. ':
+              'Schedule editing is off. ')+'No save requested.'
+            copy['copy-result'].focus?.()
+          }catch{
+            endChange(stale)
+            copy['copy-result'].textContent='Check the preview and read the timer again. No save requested.'
+          }finally{
+            if(session===s)clear()
+            reading=false
+            if(mounted())render()
+          }
+        }
+
         function show(s,result){
           if(!result)return note.textContent='Plans unavailable. Check the saved link and remembered plans.'
           if(result.pending)return note.textContent=calculatedField(result.direct?.choice.field)?
             'A switch is pending. Choose Find remembered plans to load the receipt. '+cycleHelp(result.direct.choice):
             'A save is pending. Use Verify an interrupted save before another change.'
           const saved=result.saved.includes(s.from)
+          // Prefer the existing named route if both endpoints are captured.
+          if(!saved||!s.targets.has(result.first)||!route(s.from,result.first,'recover'))offerReturn(s,result)
+          if(!s.from){
+            if(!s.returning)note.textContent='No single change can preview the first plan here. Check the remembered plans and the current settings.'
+            return
+          }
           const calculated=[false,true].map(delay=>calculatedSwitch(s,result.saved,delay)).filter(Boolean)
           const delay=calculatedDelay(s,result.saved)
           if(delay)calculated.push(delay)
           if(!saved&&!calculated.length){
-            if(!canFill(s))return note.textContent='Remember the current plan on this server first.'
+            if(!canFill(s)){
+              if(!s.returning)note.textContent='Remember the current plan on this server first.'
+              return
+            }
             s.offer='This server has no copy of the displayed plan. Use this reading to fill the expected program and start hour, then check both before remembering it.'
             note.textContent=s.offer
             fill.hidden=fill.disabled=false
@@ -2130,7 +2208,10 @@
             const prefix=item.calculated==='short_delay'?'short-delay-':item.request.nextDay?'short-next-cycle-':'short-cycle-'
             items.set(prefix+item.request.proposed,item)
           }
-          if(items.size===1)return note.textContent='No compatible alternative is remembered for this reading.'
+          if(items.size===1){
+            if(!s.returning)note.textContent='No compatible alternative is remembered for this reading.'
+            return
+          }
           if(new Set([...items.values()].map(entry=>entry.label)).size!==items.size)
             return note.textContent='The choices could not be distinguished. Check the remembered plans.'
           s.items=items
@@ -2660,7 +2741,14 @@
         try{
           basis.lifetime.check()
           if(basis.zone!==panel.programZone())throw Error('stale')
-          if(basis.shortCycle){
+          if(basis.firstReturn){
+            if(!basis.firstReturn.pair.current())throw expired
+            if(direct!==basis.firstReturn.kind){
+              native.note.textContent='To review the first saved plan, choose Check '+basis.firstReturn.kind+' only.'
+              return
+            }
+            pair=basis.firstReturn.pair
+          }else if(basis.shortCycle){
             if(direct||!basis.shortCycle.current())throw expired
             pair=basis.shortCycle
           }else{

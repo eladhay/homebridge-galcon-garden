@@ -85,6 +85,8 @@ REVIEWED_IMAGES = {
     'docs/images/first-plan-short.png': '734aae38755ee8e8306de77eb58c931668959bf22c6bb8ac5481da5d043b7151',
     'docs/images/first-plan-first.png': '0168716e88468e32e5afa140eac97b220e6dbf504330e5f525bb26fbac871e3f',
     'docs/images/history-setup.png': 'e246481b07d9e0e24c4afc9f468e8d9dcf6885bd57664c2074806b64857582ae',
+    'docs/images/return-weekly.png': '06a1e1925a3440768424c5a29b8a826caac3f48b21b42fc6cffc090786cb854b',
+    'docs/images/return-cyclic.png': '94f846e128172c4df5b22ad892b9d6d97713f885d2d705e44980b4e947a4a955',
     'docs/images/saved-weather-review.png': 'c7a1a540f1527d6196a6d058dd78d15501e0b327a174e2acf2a0a9e48e080a08',
     'docs/images/saved-weather-match.png': 'be6810045df21aaa41400f805dc1717a156f8a4598b0fd470067d6ae1d51d97b',
     'docs/images/saved-weather-result.png': 'a6c496e1319114314ab80b5d359e4ef9cc91324e3e0103627a0e015b64f3eac3',

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.25 · Source preview
+
+- **Find alternatives** can [preview a return to the first remembered plan](docs/CONFIG.md#preview-the-first-saved-plan) from a supported Weekly or Cyclic program even when its current duration or repeat falls outside the named choices.
+- Previewing changes one setting in the draft. The existing timer check, confirmation and separate save still apply. A Cyclic save can restart the delay.
+- Installed dashboard tests cover a Weekly duration, a Cyclic repeat and a read-only preview with schedule editing off.
+
 ## 0.3.0-preview.24 · Source preview
 
 The [rain guide](docs/WEATHER.md#review-the-saved-plan-before-sharing-weather) now shows how to compare a saved Weekly or Cyclic plan, approve one forecast request and interpret an incomplete result. It also explains what to do if settings change during review.

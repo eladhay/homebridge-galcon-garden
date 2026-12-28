@@ -952,7 +952,7 @@ test('a missing or mismatched confirmation cannot authorize a lookup even while 
     unchanged(ui,[read,confirm])
   }
 })
-test('copyable programs outside the enrolled families have no automatic fallback',async()=>{
+test('non-preset plans can look up a return without prefilling a capture or providing automatic fallback',async()=>{
   for(const source of [week(63),week(127,15,'06:13'),week(127,13),{...cycle(),minutes:12},
     week(7,1),week(127,1,'06:05'),{...cycle(6),minutes:1},{...cycle(4),minutes:1}]){
     const ui=await start(),{state,f,panel,find,box}=ui
@@ -961,12 +961,17 @@ test('copyable programs outside the enrolled families have no automatic fallback
     f('review-copy').onclick()
     await f('copy-draft').onclick()
     a.deepEqual(JSON.parse(panel.encode()).plan,source.plan)
+    const outside=source.plan.starts?.[3]==='06:13'
+    a.equal(box.hidden,!!outside)
+    unchanged(ui,[read,confirm])
+    state.answer=()=>catalog(0)
     await find.onclick(trusted)
     a.equal(f('alternative-fill').hidden,true)
     await f('alternative-fill').onclick(trusted)
     a.equal(f('learn-from').value,'')
-    a.notEqual(box.hidden,false)
-    unchanged(ui,[read,confirm])
+    a.ok(f('return-preview').hidden&&f('return-preview').disabled)
+    a.deepEqual(JSON.parse(panel.encode()).plan,source.plan)
+    unchanged(ui,outside?[read,confirm]:[read,confirm,lookup])
   }
 })
 test('a zero-delay four-day response is outside the readable family even with one minute',async()=>{

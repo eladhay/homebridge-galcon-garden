@@ -83,6 +83,8 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
     "docs/images/first-plan-first.png": [408, 922],
     "docs/images/first-plan-short.png": [408, 809],
     "docs/images/first-plan-match.png": [408, 790],
+    "docs/images/return-weekly.png": [1164, 328],
+    "docs/images/return-cyclic.png": [1164, 446],
     "docs/images/saved-weather-review.png": [1060, 470],
     "docs/images/saved-weather-match.png": [1112, 1454],
     "docs/images/saved-weather-result.png": [1108, 468],
@@ -214,4 +216,17 @@ test('saved weather instructions use the installed controls and recovery message
     assert.ok(guide.includes('**'+label+'**'),label)
   }
   for(const step of ['review','match','result'])assert.ok(guide.includes('images/saved-weather-'+step+'.png'))
+})
+
+test('the first saved plan guide distinguishes preview, review and checking the stored result',()=>{
+  const guide=text('docs/CONFIG.md').split('## Preview the first saved plan')[1].split('\n## ')[0]
+  const editor=text('homebridge-ui/public/index.html')
+  for(const label of ['Replace preview','Find alternatives','Preview first saved plan','Check duration only',
+                     'Check repeat only','Check start only','Check first saved plan']){
+    assert.ok(editor.includes(label),label)
+    assert.ok(guide.includes(label),label)
+  }
+  for(const kind of ['weekly','cyclic'])assert.ok(guide.includes('images/return-'+kind+'.png'))
+  assert.ok(guide.includes('A Cyclic save can restart the cycle'))
+  assert.ok(guide.includes('20 bytes'))
 })

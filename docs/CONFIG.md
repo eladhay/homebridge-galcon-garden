@@ -241,6 +241,23 @@ Clear **Allow schedule edits on the timer**. Apply, save in Homebridge and reope
 
 Removing permission leaves the current program in place. If an earlier save may have gone through, [resolve the receipt](#verify-an-interrupted-save) before attempting another change. You can do that with editing off.
 
+## Preview the first saved plan
+
+Use this to go back after changing one setting. **First saved** means the first program remembered for this timer in the current Homebridge profile. Check **First captured** under [Remember a timer program](#remember-a-timer-program) if you are unsure which one that is. A draft saved in the planner is separate.
+
+1. Close Galcon BT and wait for idle. Use the same saved **Status only** link and garden time zone. Start at least 33 minutes before the selected hour today. If a save is unresolved, [verify that save](#verify-an-interrupted-save) first.
+2. [Copy a fresh reading](#copy-a-reading-to-the-planner) with **Read stored program**, **Review as draft** and **Replace preview**. This replaces both planner tabs. Then choose **Find alternatives**. It checks the references on this server.
+3. Under **First saved plan**, compare both rows. If this is the right plan, choose **Preview first saved plan**. This changes one setting in the open preview. The timer and the saved draft stay unchanged. You can stop here with editing off.
+
+   ![Sample Weekly program returning from 12 to 15 minutes with the same days and start](images/return-weekly.png)
+
+   ![Sample Cyclic program returning from four days to three with a projected first date](images/return-cyclic.png)
+
+4. To change the timer with [editing enabled](#allow-schedule-edits), open **Change the timer program**. Choose **Check duration only**, **Check repeat only** or **Check start only** as shown. Check the dates and both plans. **A Cyclic save can restart the cycle.** Use **Cancel** to leave the timer untouched. To proceed, follow the [review and save steps](#change-the-timer-program) once.
+5. After a confirmed save, use [Check first saved plan](#check-first-saved-plan) for a separate comparison of all 20 bytes. Check the active program, Rain off and next irrigation in Galcon BT.
+
+**If the button is missing**, look for a [named alternative](PROGRAM.md#switch-between-remembered-plans) first. The shortcut needs a fresh reading, a matching reference and one supported difference within the same program type. If several settings differ, compare them individually. Never guess a missing value or repeat an uncertain save.
+
 ## Check first saved plan
 
 Use this after switching from Cyclic back to Weekly, or whenever you want to check a return to an earlier program. **First** means the first plan remembered for this timer in this Homebridge profile. If you first remembered a one-minute plan, that is what a match confirms. A copy made later cannot establish what was on the timer before the first capture.

@@ -95,6 +95,13 @@ function channel(name,state){
         const packet=JSON.parse(item.slice(uiEvent.length))
         const requestId=packet[1]?.requestId
         assert.match(requestId,/^[1-9]\d*-[a-z0-9]+$/)
+        if(state.returning&&['/catalog-program','/review-change','/cancel-change'].includes(packet[1].path)){
+          const {path,body}=packet[1]
+          assert.deepEqual(packet,['request',{action:'request',path,body,requestId}])
+          const data=state.returning(path,body)
+          send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
+          continue
+        }
         if(state.saved){
           const {path,body}=packet[1]
           assert.ok(['/rain-history','/rain-advice'].includes(path))
@@ -1458,7 +1465,7 @@ module.exports=async function dashboard(options){
     args:['--disable-background-networking','--disable-component-update','--host-resolver-rules=MAP * ~NOTFOUND'],
     env:{HOME:tmp,TMPDIR:tmp,TZ:'UTC',LANG:'en_US.UTF-8',PATH:process.env.PATH}
   })
-  let cards,savedWeather
+  let cards,savedWeather,firstPlan
   try{
     const contextOptions={viewport:{width:1150,height:960},locale:'en-US',
       deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown'].includes(flag))?2:1,
@@ -1482,6 +1489,7 @@ module.exports=async function dashboard(options){
         assert.deepEqual(probe.errors,[])
       }
     })
+    firstPlan=await require('./packed-first-return.cjs')({browser,options,contextOptions,routes,fileStore,origin})
     savedWeather=await require('./packed-saved-weather.cjs')({
       browser,options,contextOptions,routes,fileStore,attachForecast,origin})
     const context=await browser.newContext(contextOptions)
@@ -1508,6 +1516,6 @@ module.exports=async function dashboard(options){
   }finally{state.reader?.close();await browser.close()}
   const hb=process.env.HOMEBRIDGE_ROOT||'/usr/local/lib/node_modules/homebridge'
   const boots=require('./boot.cjs').checkDashboardBoot(tmp,hb,linked)
-  return {cards,savedWeather,visits:state.requests,forecastChecks:forecasts,missingScriptBlocked:true,drafts:['weekly','cyclic'],removed:true,
+  return {cards,savedWeather,firstPlan,visits:state.requests,forecastChecks:forecasts,missingScriptBlocked:true,drafts:['weekly','cyclic'],removed:true,
     backups:state.saves,guidedLink:true,schedulePermission:state.permission,boots}
 }

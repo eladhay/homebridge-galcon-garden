@@ -4,7 +4,7 @@
 
 Bring one **Galcon GL7001A** irrigation timer into **Apple Home** through Homebridge. Check the valve, review a watering plan and see which starts might get rain. If you enable manual watering, Home can also start a timed run and stop it early.
 
-**Source preview 0.3.0-preview.24** · The npm package remains private and `UNLICENSED`.
+**Source preview 0.3.0-preview.25** · The npm package remains private and `UNLICENSED`.
 
 **Before installing**, check that the Linux Homebridge server has a Bluetooth LE adapter within direct range of the timer and a reliable network connection. A phone or home hub cannot relay this Bluetooth connection. To explore the controls without a timer, [try the offline editor](#try-the-editor-offline).
 
@@ -59,6 +59,8 @@ The [planner](docs/PROGRAM.md#what-the-planner-supports) can model more schedule
 | --- | --- | --- |
 | Weekly | [Change duration](docs/PROGRAM.md#change-duration-only) or [select weekdays](docs/PROGRAM.md#change-repeat-only) for a compatible plan using Start 4 alone. A daily one-minute plan also supports a [five-minute shift](docs/PROGRAM.md#change-a-one-minute-weekly-start). | Review the days, start and minutes per run. The planner can display extra starts that the editor cannot write. |
 | Cyclic | [Switch from daily Weekly](docs/PROGRAM.md#switch-from-a-one-minute-weekly-plan) to one minute every three days and back. A matching reference can allow [other intervals](docs/PROGRAM.md#change-repeat-only) or a duration change. | Today and tomorrow are projections. A save can reset the first run. Verify **Next irrigation** in Galcon BT. Returning to Weekly leaves the duration at one minute. |
+
+**Going back to your first plan?** If just one supported setting changed, [preview the first saved plan](docs/CONFIG.md#preview-the-first-saved-plan). You can compare the two plans with schedule editing off. Saving and checking the result are separate steps.
 
 [Moving from the earlier reader](docs/INSTALL.md#upgrade-from-the-reader)? Resolve interrupted saves on the original editor first. Keep your current bridge and pairing.
 

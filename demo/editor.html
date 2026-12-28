@@ -93,6 +93,8 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-change-note:not(:empty){padding:10px 0 4px;font-weight:550}
 #gg-change-alert{color:#733410;background:#fff1db;padding:10px 12px;border-radius:9px}
 #gg-change-time{font-size:13px}
+#gg-return{margin:14px 0;padding:14px;background:#eff6f1;color:#153e33;border-radius:12px;overflow-wrap:anywhere}
+#gg #gg-return-detail{white-space:pre-line;text-wrap:pretty;color:inherit}
 #gg-duration-only,#gg-repeat-only,#gg-start-only{border-block-start:1px solid #cedfd7;padding-top:14px;margin-top:16px}
 #gg #gg-duration-check,#gg #gg-repeat-check{background:#edf5ef;color:#204739}
 #gg-copy-review{overflow-wrap:anywhere;border-left:3px solid #7ea693;margin-top:12px;padding:2px 0 3px 12px}
@@ -225,9 +227,14 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
       <p id="gg-copy-result" role="status" tabindex="-1"></p>
       <section id="gg-alternatives" aria-labelledby="gg-alternative-title" hidden>
         <strong id="gg-alternative-title">Try a different plan</strong>
-        <small id="gg-alternative-help">Find plans that match this timer and start hour. A preview replaces both tabs. Your saved draft and timer stay unchanged.</small>
+        <small id="gg-alternative-help">Find plans for this timer and start hour. A named alternative replaces both preview tabs. Your saved draft and timer stay unchanged.</small>
         <p id="gg-alternative-limit" role="status" hidden></p>
         <button type="button" id="gg-alternative-find" aria-describedby="gg-alternative-help gg-alternative-limit" disabled>Find alternatives</button>
+        <div id="gg-return" hidden>
+          <strong>First saved plan</strong>
+          <p id="gg-return-detail" role="status" aria-atomic="true"></p>
+          <button type="button" id="gg-return-preview" aria-describedby="gg-return-detail" hidden disabled>Preview first saved plan</button>
+        </div>
         <div id="gg-alternative-fields" hidden>
           <label>Alternative plan<select class="form-select" id="gg-alternative-choice" autocomplete="off" disabled></select></label>
         </div>
