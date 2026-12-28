@@ -1371,21 +1371,70 @@ test('the refusal cannot be forged as a value or reused for timing, countdown or
   for(reply of [77,'check-rain',{state:'check-rain'},Symbol('check-rain'),Symbol.for('check-rain')])
     for(const [,run,manual] of planReads)a.deepEqual(await run(manual?view:f),unavailable)
 })
-test('only a clean, empty timing pipe can report an opening failure',async()=>{
-  const kind='time-idle',code=76
-  const {result,killed}=await stub([],{kind,code})
-  a.equal(killed,0)
-  a.equal(typeof result,'symbol')
-  a.equal(Symbol.keyFor(result),undefined)
-  a.notEqual(result,(await stub([],{kind,code:75})).result)
-  for(const other of Object.keys(lines))if(other!==kind)
+test('only clean, empty timing and stored-program pipes can report an opening failure',async()=>{
+  const code=76,accepted=['time-idle','program-status']
+  for(const other of [...Object.keys(lines),'rain-status','check-bluez'])if(!accepted.includes(other))
     a.equal((await stub([],{kind:other,code})).result,null)
-  for(const opts of [{diagnostic:true},{disconnect:true},{signal:'SIGTERM'},{code:'76'},{code:77}]){
-    a.equal((await stub([],{kind,code,...opts})).result,null)
+  for(const kind of accepted){
+    const {result,killed}=await stub([],{kind,code})
+    a.equal(killed,0)
+    a.equal(typeof result,'symbol')
+    a.equal(Symbol.keyFor(result),undefined)
+    a.notEqual(result,(await stub([],{kind,code:75})).result)
+    a.notEqual(result,(await stub([],{kind,code:77})).result)
+    for(const opts of [{diagnostic:true},{disconnect:true},{signal:'SIGTERM'},{code:'76'}])
+      a.equal((await stub([],{kind,code,...opts})).result,null)
+    for(const out of [' ', '\0','no-link','{"state":"no-link"}\n','x'.repeat(129),...Object.values(lines)])
+      a.equal((await stub([out],{kind,code})).result,null)
   }
-  for(const out of [' ', '\0','no-link','{"state":"no-link"}\n','x'.repeat(129),...Object.values(lines)]){
-    a.equal((await stub([out],{kind,code})).result,null)
+})
+test('missed openings on both stored routes require a current request, permission and deadline',async t=>{
+  const lost=(await stub([],{kind:'program-status',code:76})).result
+  let mono=0,wall=0
+  t.mock.method(performance,'now',()=>mono)
+  t.mock.method(Date,'now',()=>wall)
+  for(const [,run,view] of planReads.filter(([kind])=>kind==='program-status')){
+    for(const [elapsed,delta,state,change] of [
+      [0,0,'no-link'],[13250,13250,'no-link'],[50000,1,'expired'],[1,50000,'expired'],[1,-1,'expired'],
+      [10,10,'configuration',f=>f.write({...block,enableControl:!view})],
+      [10,10,'configuration',f=>{f.allowed=false}],
+      [10,10,'configuration',f=>f.handler.retireProgram()],
+      [10,10,'configuration',async f=>a.deepEqual(await run(f),{state:'busy'})],
+      [10,10,'unavailable',f=>f.handler.close()]
+    ]){
+      let finish
+      const f=setup(t,()=>new Promise(done=>{finish=done}),{allowed:()=>f.allowed},
+        {platforms:[{...block,enableControl:!!view}]})
+      f.allowed=true
+      const pending=run(f)
+      mono+=elapsed
+      wall+=delta
+      if(change)await change(f)
+      finish(lost)
+      a.deepEqual(await pending,{state})
+      a.deepEqual(f.history,[peer])
+      a.deepEqual(f.copy(),{state:'configuration'})
+    }
   }
+})
+test('the failed stored opening retires existing copy rights without providing another',async t=>{
+  let mono=0,lost=false
+  t.mock.method(performance,'now',()=>mono)
+  const f=setup(t,async(_binding,_signal,kind)=>{
+    if(lost)return (await stub([],{kind,code:76})).result
+    mono+=2700
+    return estimate
+  })
+  const ticket=expectReview(await f.read())
+  lost=true
+  a.deepEqual(await f.program(),{state:'no-link'})
+  a.deepEqual(f.handler.confirmWeekly(ticket),{state:'configuration'})
+  lost=false
+  a.deepEqual(await f.program(),weeklyProgram)
+  lost=true
+  a.deepEqual(await f.program(),{state:'no-link'})
+  a.deepEqual(f.copy(),{state:'configuration'})
+  a.equal(f.history.length,4)
 })
 test('a failed opening grants no status, timing or review and still requires the current binding and deadline',async t=>{
   const lost=(await stub([],{kind:'time-idle',code:76})).result
@@ -1403,10 +1452,11 @@ test('a failed opening grants no status, timing or review and still requires the
   a.deepEqual(handler.confirmWeekly({reviewId:result.reviewId}),{state:'configuration'})
   advance=[2600,2600]
   a.deepEqual(await time(),result)
-  for(const run of [read,cycle,countdown,refreshWeek,refreshDays,program,()=>handler.checkHost({})])
+  a.deepEqual(await program(),result)
+  for(const run of [read,cycle,countdown,refreshWeek,refreshDays,()=>handler.checkHost({})])
     a.deepEqual(await run(),{state:'unavailable'})
   for(reply of [76,'no-link',result,Symbol('no-link'),Symbol.for('no-link')])
-    a.deepEqual(await time(),{state:'unavailable'})
+    for(const run of [time,program])a.deepEqual(await run(),{state:'unavailable'})
   reply=lost
   for(advance of [[50000,0],[0,50000],[1500,-1]])a.deepEqual(await time(),{state:'expired'})
   advance=[100,100]

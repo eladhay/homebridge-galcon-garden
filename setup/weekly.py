@@ -80,6 +80,10 @@ class ConnectionAttemptLost(Exception):
     """The idle diagnostic's one connection failed before profile discovery."""
 
 
+class StoredConnectionLost(Exception):
+    """The program reader could not establish a link before discovery."""
+
+
 PROBE_SECONDS = .1
 OPEN_SECONDS = 13
 PROGRAM_OPEN_SECONDS = 18  # Both sockets, including cleanup and backoff.
@@ -321,61 +325,95 @@ def channel(peer, *, report_connect_loss=False, stored_client=None):
             until = last + OPEN_SECONDS
             retry_until = last + PROGRAM_OPEN_SECONDS
 
-        def guard():
-            nonlocal checking_reader, last
+        def clock():
+            nonlocal last
+            now = time.monotonic()
+            require(last <= now < float('inf'))
+            last = now
+
+        def guard(*, checking_loss=False):
+            nonlocal checking_reader
             checking_reader = True
             if stored:
                 stored_client()
             check_reader(reader, worker)
             if stored:
-                now = time.monotonic()
-                require(last <= now < until)
-                last = now
+                clock()
+                require(checking_loss or last < until)
             checking_reader = False
 
+        class PendingDeadline(Exception):
+            """The opening budget cannot fit another full probe."""
+
         def pending():
-            # transport may wait up to one full probe after each guard.
-            # Do not start that wait if it could exceed the original budget.
-            guard()
+            # The first guard precedes connect. Later guards run after each
+            # wait, even on writability, before transport inspects SO_ERROR.
+            # A late result only means the link was not confirmed in time.
+            nonlocal started
+            guard(checking_loss=started)
+            if started and until - last < PROBE_SECONDS:
+                raise PendingDeadline()
             require(until - last >= PROBE_SECONDS)
+            started = True
+
+        def can_reopen():
+            # Keep the reader lock and original opening budget through
+            # close and backoff. Never start a wait that cannot fit.
+            for _ in range(2):
+                if until - last <= PROBE_SECONDS:
+                    return False
+                time.sleep(PROBE_SECONDS)
+                guard(checking_loss=True)
+            return until - last >= PROBE_SECONDS
 
         guard()
         previous = None
         for attempt in range(2 if stored else 1):
             if attempt:
-                # Only --program-status can reach this point. Keep the reader
-                # lock and first deadline across close and backoff.
-                require(previous is not None and previous.fileno() == -1)
-                guard()
-                for _ in range(2):
-                    require(until - last > PROBE_SECONDS)
-                    time.sleep(PROBE_SECONDS)
-                    guard()
-                require(until - last >= PROBE_SECONDS)
+                if not can_reopen():
+                    break
                 # Only a confirmed loss before discovery can use the reserve.
-                # Never let either socket run for more than one normal opening.
                 until = min(retry_until, last + OPEN_SECONDS)
+            started = failed = expired = False
             with socket.socket(socket.AF_BLUETOOTH, socket.SOCK_SEQPACKET, 0) as link:
                 if stored:
                     require(link is not previous)
                     guard()
                 try:
                     connect_once(link, peer, guard=pending if stored else guard)
+                except PendingDeadline:
+                    failed = expired = True
                 except OSError as error:
                     if checking_reader or type(error) not in (transport.ConnectLost, transport.PendingConnectLost):
                         raise
                     if report_connect_loss:
                         raise ConnectionAttemptLost() from None
-                    if not stored or attempt:
+                    if not stored:
                         raise
-                    # Neither discovery nor a request has begun. A failed
-                    # __exit__ propagates instead of opening a second socket.
-                    previous = link
-                    continue
-                guard()
-                yield ProgramLink(link, worker, reader)
-                check_reader(reader, worker)
-                return
+                    clock()
+                    failed = True
+                else:
+                    # A late successful connection, a discovery failure or
+                    # a lost reply can never become a connection-loss hint.
+                    guard()
+                    yield ProgramLink(link, worker, reader)
+                    check_reader(reader, worker)
+                    return
+            # No discovery or status request occurred. The failed socket
+            # must be closed before another attempt or a terminal refusal.
+            require(stored and failed and link.fileno() == -1)
+            guard(checking_loss=True)
+            previous = link
+            if expired:
+                break
+
+    # A bridge can claim the radio while the reader releases its files.
+    # Give that worker and a disconnected client the last word.
+    with open(transport.__file__, 'rb') as worker:
+        check_worker(worker)
+    stored_client()
+    clock()
+    raise StoredConnectionLost()
 
 
 def refresh_once(link, session, deadline):

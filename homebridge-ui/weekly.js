@@ -17,6 +17,7 @@ const requireMatch = ok => { if (!ok) throw Error('Unavailable') }
 const unavailable = () => ({state:'unavailable'})
 const readerBusy = Symbol('readerBusy')
 const noLink = Symbol('no-link')
+const openingChecks = new Set(['time-idle','program-status'])
 const checkRain = Symbol('check-rain')
 const programChecks = new Set(['weekly','cycle-days','weekly-status','cycle-days-status','program-status'])
 const programLifetime=5*60*1000
@@ -241,7 +242,7 @@ function inspect(binding,signal,start=spawn,kind='weekly') {
       signal.removeEventListener('abort',cancel)
       if(!failed && !signal.aborted && killed===null){
         if(!local && code===75 && output.length===0)return resolve(readerBusy)
-        if(kind==='time-idle' && code===76 && output.length===0)return resolve(noLink)
+        if(openingChecks.has(kind) && code===76 && output.length===0)return resolve(noLink)
         if(programChecks.has(kind) && code===77 && output.length===0)return resolve(checkRain)
         if(code===0)try{return resolve(decode(output))}catch{}
       }
@@ -452,7 +453,9 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       // Report it even when there is no reading to deliver to the editor.
       if(!local)try{
         requireMatch(snapshot(file,request,confirmation).revision===saved.revision)
-        if(viewing||rain||value===checkRain)requireMatch(pendingRead===pending && allowed())
+        if(kind==='program-status'&&value===noLink)
+          requireMatch(pendingRead===pending && (viewing||pendingProgram===pending) && allowed())
+        else if(viewing||rain||value===checkRain)requireMatch(pendingRead===pending && allowed())
         else if(operation==='program-status')requireMatch(allowed())
       }catch{return {state:'configuration'}}
       const left=remaining()
@@ -468,7 +471,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,makeLinkAdapter,
       }
       if(value===readerBusy)return {state:'busy'}
       // Opening failed before the status request. There is no sample to settle or time.
-      if(value===noLink)return kind==='time-idle'?{state:'no-link'}:unavailable()
+      if(value===noLink)return openingChecks.has(kind)?{state:'no-link'}:unavailable()
       if(value===checkRain){
         // Either status check can block the estimate. Checking Rain off
         // is only advice. Never infer a pause or issue a copy ticket.

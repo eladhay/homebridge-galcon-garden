@@ -71,11 +71,11 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     'finally: sys.path[:]=paths',
     'flag=sys.argv[3]',
     'lost=sys.argv[4]=="lost"',
-    'assert not lost or flag=="--time-idle"',
+    'assert not lost or flag in ("--time-idle","--program-status")',
     'rain=flag=="--rain-status"',
     'status_only=rain or flag in ("--time-idle","--countdown")',
     'program_status=flag in ("--weekly-status","--cycle-days-status","--program-status")',
-    'if status_only:',
+    'if status_only or lost:',
     '    raw=fixture()',
     'elif flag in ("--estimate","--weekly-status") or (flag=="--program-status" and sys.argv[4]=="weekly"):',
     '    raw=bytearray(fixture(offset=9))',
@@ -105,13 +105,21 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     'if flag=="--countdown":device.status=bytes([89,0,0,5,47,64,0])',
     'if rain:device.status=bytes([88,0,0,0,0,71,int(sys.argv[4])])',
     'opened=[]',
+    'links=[]',
     '@contextlib.contextmanager',
     'def simulated_socket(*args):',
-    '    assert args==(31,5,0) and not opened',
+    '    assert args==(31,5,0)',
+    '    assert not opened or (lost and flag=="--program-status" and opened==[True,False])',
+    '    current=Requested(frame,frame) if opened else device',
+    '    links.append(current)',
     '    opened.append(True)',
-    '    try: yield device',
-    '    finally: opened.append(False)',
-    '    if status_only:',
+    '    try: yield current',
+    '    finally:',
+    '        opened.append(False)',
+    '        current.fileno=lambda:-1',
+    '    if lost:',
+    '        assert not current.sent',
+    '    elif status_only:',
     '        samples=2 if rain else 1',
     '        assert [p[0] for p in device.sent]==[16]*5+[8]*11+[18]+[10]*samples',
     '        assert device.values==[refresh]+[READS[0]]*samples and len(device.queue)==2',
@@ -119,7 +127,7 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     '    else:',
     '        assert device.values==([refresh] if program_status else [])+READS and not device.queue',
     'def connect(link,peer,*,guard):',
-    '    assert link is device and peer==bytes([5,4,3,2,1,194,2])',
+    '    assert link is links[-1] and peer==bytes([5,4,3,2,1,194,2])',
     '    guard()',
     '    if lost: raise weekly.transport.PendingConnectLost(38,"connect")',
     'weekly.socket=types.SimpleNamespace(AF_BLUETOOTH=31,SOCK_SEQPACKET=5,socket=simulated_socket)',
@@ -131,7 +139,8 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     '    assert not opened and not device.sent',
     '    raise SystemExit(code)',
     'if lost:',
-    '    assert code==76 and opened==[True,False] and not device.sent',
+    '    assert code==76 and opened==[True,False]*(2 if flag=="--program-status" else 1)',
+    '    assert all(not link.sent for link in links)',
     '    raise SystemExit(code)',
     'assert code==0 and opened==[True,False]',
     // The terminal fallback has its own confirmation and one status write.
@@ -153,7 +162,7 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
   // Fail the first unblocked timing check. A later explicit request can succeed.
   let loseOpening=true
   // Only the simulated timer selects a pattern. A busy reader never sees it.
-  const storedPrograms=['weekly','cyclic','weekly']
+  const storedPrograms=['lost','weekly','cyclic','weekly']
   let launches=0,hostChecks=0
   const imports=['missing','absent','ready']
   const start=(cmd,args,options)=>{
@@ -181,7 +190,7 @@ if (process.send && process.argv[1]?.endsWith('/homebridge-ui/server.js')) {
     const fixture=flag==='--rain-status'?rainValue:flag==='--program-status'?storedPrograms[0]:lost?'lost':'normal'
     const child=spawn(process.env.PYTHON,['-ISB','-c',harness,root,join(__dirname,'..','diagnostics'),flag,fixture],options)
     if(lost)child.once('close',code=>{if(code===76)loseOpening=false})
-    if(flag==='--program-status')child.once('close',code=>{if(code===0)storedPrograms.shift()})
+    if(flag==='--program-status')child.once('close',code=>{if(code===(fixture==='lost'?76:0))storedPrograms.shift()})
     return child
   }
   let handlers=0
@@ -259,6 +268,10 @@ async function visit(tmp,dest,settings,missing,manual=false){
       const view={...peer,confirm:'view-program'}
       assert.deepEqual((await request(1,'/program-status',programStatus)).data,{state:'configuration'})
       assert.deepEqual((await request(2,'/view-program',programStatus)).data,{state:'configuration'})
+      const missed=await request(87,'/view-program',view)
+      assert.equal(missed.success,true)
+      assert.deepEqual(missed.data,{state:'no-link'})
+      assert.deepEqual((await request(88,'/confirm-program',copyProgram)).data,{state:'configuration'})
       const result=await request(3,'/view-program',view)
       assert.ok(result.success)
       assert.equal(result.data.pattern,'weekly')
@@ -371,6 +384,10 @@ async function visit(tmp,dest,settings,missing,manual=false){
     const lost=await request(35,'/time-idle',confirmed)
     assert.equal(lost.success,true)
     assert.deepEqual(lost.data,{state:'no-link'})
+    const missed=await request(56,'/program-status',programStatus)
+    assert.equal(missed.success,true)
+    assert.deepEqual(missed.data,{state:'no-link'})
+    assert.deepEqual((await request(57,'/confirm-program',copyProgram)).data,{state:'configuration'})
     const result=await request(4,'/weekly',peer)
     assert.equal(result.success,true)
     const {reviewId}=result.data
@@ -469,7 +486,7 @@ async function visit(tmp,dest,settings,missing,manual=false){
     await streams
     // A partial log must not replace the request assertion that failed.
     if(!failed && manual)assert.equal(logs,'Incoming Request: /program-status\nIncoming Request: /view-program\n'+
-      'Incoming Request: /view-program\nIncoming Request: /confirm-program\n'.repeat(2)+
+      'Incoming Request: /view-program\nIncoming Request: /confirm-program\n'.repeat(3)+
       'Incoming Request: /countdown\n'+'Incoming Request: /view-countdown\n'.repeat(2)+
       'Incoming Request: /confirm-program\n'+rainLog+viewRainLog.repeat(2)+'Incoming Request: /confirm-program\n')
     if(!failed && missing)assert.equal(logs,'Incoming Request: /check-host\n'.repeat(2)+
@@ -485,7 +502,7 @@ async function visit(tmp,dest,settings,missing,manual=false){
   const confirm='Incoming Request: /confirm-weekly\n'
   const program='Incoming Request: /program-status\n'
   const copy='Incoming Request: /confirm-program\n'
-  assert.equal(logs,routine+program+rainLog+viewRainLog+(routine+program+rainLog).repeat(2)+'Incoming Request: /time-idle\n'+routine+confirm.repeat(2)+
+  assert.equal(logs,routine+program+rainLog+viewRainLog+(routine+program+rainLog).repeat(2)+'Incoming Request: /time-idle\n'+program+copy+routine+confirm.repeat(2)+
     'Incoming Request: /weekly\n'+confirm.repeat(2)+
     'Incoming Request: /weekly\n'+program+confirm+copy.repeat(2)+program+copy.repeat(2)+program+copy+
     'Incoming Request: /weekly\n'+rainLog+confirm+copy+

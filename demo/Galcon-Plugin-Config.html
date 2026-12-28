@@ -3908,6 +3908,11 @@ function weekly(snapshot){
         note.textContent='Checking for idle, then reading twice. Allow up to 55 seconds.'
         const result=await checkTimer(attached,viewOnly?'view-program':'program-status')
         if(!attached())return
+        // Ignore late failures when the requesting visit is no longer visible.
+        if(result.state==='no-link'&&(forecastVisit!==rainVisit||document.hidden||ui.stored.hidden||ui.stored.inert)){
+          note.textContent=''
+          return
+        }
         if(result.state==='program'){
           try{
             const summary=panel.observeStored(result,started,()=>forecastVisit===rainVisit&&
@@ -3935,6 +3940,7 @@ function weekly(snapshot){
           }catch{panel.holdAdvice()}
         }
         const messages={
+          'no-link':'The server could not confirm a Bluetooth connection to the timer in time. No status request was sent. Disconnect Galcon BT if connected and check Bluetooth range from the server.',
           'check-rain':offerIndicator?'Could not confirm idle. Open Check Rain off below or check Rain off and Status → Next irrigation in Galcon BT.':
             'Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.',
           busy:'Bluetooth is busy. Wait for the other check to finish.',
@@ -4181,8 +4187,10 @@ function weekly(snapshot){
           if(keys==='state'&&state==='expired')return unverified('expired')
           // A failed program check can invalidate a previous comparison even
           // if the user closed the card. A busy reply alone cannot establish a refusal.
-          if(!indicatorCheck&&!timing&&!countdown&&keys==='state'&&(state==='check-rain'||state==='unavailable')){
-            if(mounted())panel.focusedReading(null,state)
+          // A missed connection grants no fresh status or rain advice.
+          const openingFailed=program&&state==='no-link'
+          if(!indicatorCheck&&!timing&&!countdown&&keys==='state'&&(state==='check-rain'||state==='unavailable'||openingFailed)){
+            if(mounted())panel.focusedReading(null,openingFailed?'unavailable':state)
             return {state:attached&&active()?state:'changed'}
           }
           if(keys==='state'&&['busy','unavailable'].includes(state))return {state}

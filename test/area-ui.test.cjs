@@ -1803,6 +1803,10 @@ for(const manual of [false,true])for(const cyclic of [false,true]){
     const fresh=cyclic?storedCycle:storedWeek
     await readSchedule(ui,{state:'unavailable'})
     held('unavailable')
+    await readSchedule(ui,{state:'no-link'})
+    held('no-link')
+    a.match(field('stored-note').textContent,/No status request was sent/)
+    a.equal(ui.sent.length,1)
     await readSchedule(ui,fresh)
     a.ok($('programDifference').hidden)
     a.match($('occurrences').innerHTML,/Threshold met/)

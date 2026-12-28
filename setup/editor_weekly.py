@@ -297,6 +297,8 @@ def main(args):
             return 75  # temporary conflict, no output or retry
         except weekly.ConnectionAttemptLost:
             return 76 if flag == '--time-idle' else 1
+        except weekly.StoredConnectionLost:
+            return 76 if flag == '--program-status' else 1
         # One short pipe write after closing the channel. No buffered text
         # or diagnostics to flush if the UI already closed its end.
         if os.write(fd, line) != len(line):

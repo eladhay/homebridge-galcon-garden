@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- [Read stored program](docs/CONFIG.md#read-the-stored-program) now explains when the server could not establish Bluetooth contact before requesting status. A failed connection clears the old program card and leaves existing rain warnings in place.
+
 - [Read stored program](docs/CONFIG.md) now allows up to five extra seconds to reconnect if the first Bluetooth connection drops before any request. Garden still sends at most one status refresh.
 
 - [Troubleshoot an unavailable tile](docs/INSTALL.md#when-home-shows-no-response) using the existing status warning and debug timing. Garden can now distinguish an unrecognized timer state from a malformed reply. Neither allows a watering command.

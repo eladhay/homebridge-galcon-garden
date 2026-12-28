@@ -108,6 +108,71 @@ test('incomplete, unexpected, or ambiguous programs leave no stored values',asyn
     a.equal(state.writes,0)
   }
 })
+for(const enableControl of [false,true]){
+  const route=enableControl?'/view-program':'/program-status'
+  test(route+' names only confirmed opening failures and never retries or offers an edit',async()=>{
+    const ui=await open({blocks:[{...saved,enableControl}],integrated:true}),{state,field}=ui
+    const original=JSON.stringify(state.blocks)
+    await start(ui,weekly)
+    a.equal(field('stored-card').hidden,false)
+    if(!enableControl)await field('review-copy').onclick()
+    await start(ui,{state:'no-link'})
+    a.match(field('stored-note').textContent,/could not confirm a Bluetooth connection to the timer in time\. No status request was sent.*Galcon BT.*range.*server/)
+    a.ok(field('stored-card').hidden&&field('stored-copy').hidden)
+    a.equal(field('stored-time').textContent,'')
+    a.equal(field('control').checked,enableControl)
+    a.equal(state.canSave,false)
+    a.equal(state.writes,0)
+    a.deepEqual(state.calls.map(row=>row[0]),[route,route])
+    a.equal(JSON.stringify(state.blocks),original)
+    await start(ui,cyclic)
+    a.equal(field('stored-card').hidden,false)
+    a.equal(field('stored-note').textContent,'')
+    a.deepEqual(state.calls.map(row=>row[0]),[route,route,route])
+  })
+  test(route+' cannot infer a connection failure from a timeout, generic or malformed reply',async()=>{
+    let access=0
+    const bad={state:'no-link'}
+    const ui=await open({blocks:[{...saved,enableControl}]}),{state,field}=ui
+    const replies=[null,{state:'unavailable'},{state:'expired'},{...bad,line},{...bad,elapsedMs:1},
+      {...bad,detail:'private'},Object.create(bad),Object.assign([],bad),Object.assign(new Date(),bad),
+      {...bad,[Symbol()]:1},Object.defineProperty({...bad},'detail',{value:'private'}),
+      {get state(){access++;return 'no-link'}}]
+    for(const reply of replies){
+      await start(ui,reply)
+      a.doesNotMatch(field('stored-note').textContent,/Bluetooth connection|status request|private/)
+      a.ok(field('stored-card').hidden)
+    }
+    a.equal(access,0)
+    a.deepEqual(state.calls.map(row=>row[0]),Array(replies.length).fill(route))
+    a.equal(state.writes,0)
+  })
+  test(route+' discards an opening result on a stale visit, edited form, revocation or expiry',async()=>{
+    for(const reason of ['dismissed','coalesced','hidden','form','host','expired']){
+      const pageEvents={}
+      const ui=await open({blocks:[{...saved,enableControl}],pageEvents}),{state,field,document}=ui
+      const gate=deferred(),pending=start(ui,gate.promise)
+      await settle()
+      if(reason==='dismissed'){field('stored').open=false;field('stored').ontoggle();field('stored').open=true}
+      if(reason==='coalesced')pageEvents.stored([{attributeName:'open',oldValue:''},{attributeName:'open',oldValue:null}])
+      if(reason==='hidden'){
+        document.hidden=true
+        pageEvents.visibilitychange()
+        document.hidden=false
+        pageEvents.visibilitychange()
+      }
+      if(reason==='form')field('name').value='Changed'
+      if(reason==='host')state.blocks[0].enableControl=!enableControl
+      if(reason==='expired')await ui.advance(55001)
+      gate.resolve({state:'no-link'})
+      await pending
+      a.doesNotMatch(field('stored-note').textContent,/Bluetooth connection|status request/,reason)
+      a.ok(field('stored-card').hidden)
+      a.deepEqual(state.calls.map(row=>row[0]),[route])
+      a.equal(state.writes,0)
+    }
+  })
+}
 test('a second operation cannot race, reopen, or use a late stored result',async()=>{
   for(const reason of ['collapsed','binding','control','off','stale','changed','backwards','midnight']){
     const ui=await open(),{field,state,advance}=ui
