@@ -26,7 +26,7 @@ function harness(delays) {
     let sequence = 0, end = 0, refreshes = 0, reports = 0, previous = Infinity, last
     const writes = []
     const io = {
-      localCountdown: true, followManual: true, ready: true, homeSession: true,
+      localCountdown: true,confirmsManualLimit:()=>true, followManual: true, ready: true, homeSession: true,
       async sample() {
         now += delays[sequence % delays.length]
         const left = Math.max(0, Math.ceil((end - now) / 1000))

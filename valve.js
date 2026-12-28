@@ -614,12 +614,13 @@ class Valve {
     return value ? this.#startResult(result) : result
   }
   #startResult(result,intent) {
+    const op=this.pending
     // A confirmed idle preflight can satisfy simultaneous status reads, even
     // when it is too late to start. Only the tap is refused. Failed commands
     // and missing acknowledgments still reject every waiting reader.
     return result.then(sample=>{
       if (intent?.veto) throw new LocalRefusal('busy')
-      if (sample.mode==='idle') throw Object.assign(new ValveError('busy'),{unsent:true})
+      if (sample.mode==='idle') throw Object.assign(new ValveError('busy'),{unsent:true,limitMismatch:op?.limitMismatch===true})
       return sample
     })
   }
@@ -642,6 +643,13 @@ class Valve {
     if (value && (activeAtTap || (this.limit>3800 && this.clock()-startAt > this.limit-3800))) {
       return before
     }
+    // Keep the fresh idle reading for other callers. Refuse this tap before
+    // marking a command as sent or starting a local countdown.
+    if (value && (typeof this.io.confirmsManualLimit!=='function' ||
+        this.io.confirmsManualLimit(signal,this.maximumDuration)!==true)) {
+      this.pending.limitMismatch=true
+      return before
+    }
     const request = Object.freeze(value ? { action: 'start', seconds: boundedDuration(this.duration) } : { action: 'stop' })
     const op=this.pending
     // A promoted read must pass its original preflight deadline before
@@ -656,7 +664,7 @@ class Valve {
       this.clearManual()
       this.localVeto = this.clock()+1000*request.seconds+5500
     }
-    await this.io.request(request, signal)
+    await this.io.request(request, signal, value ? this.maximumDuration : undefined)
     const after = await this.observe(signal)
     if (after.active !== Boolean(value) || (value && (after.mode !== 'manual' || after.seconds > request.seconds))) {
       throw new ValveError('unknown')

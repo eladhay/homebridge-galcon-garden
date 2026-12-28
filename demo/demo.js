@@ -156,6 +156,7 @@ function demo(){
   const now=()=>performance.now()+state.offset
   const io={
     localCountdown:true,
+    confirmsManualLimit:(_signal,limit)=>cfg.enableControl===true && limit===cfg.maximumDuration,
     async sample(){
       const at=now()
       const seconds=Math.max(0,Math.ceil((state.end-at)/1000))

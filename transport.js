@@ -23,8 +23,8 @@ function normalize(config) {
 // could select a different release during an update. Recheck the bytes in
 // the unprivileged child before running them, including on ordinary accounts.
 const workerPath=join(__dirname,'transport.py')
-const workerSize=18763
-const workerHash='9429fbecaeb7138a7b0236f02d35562e38b49da54d5dd2ca8125e56a8a522719'
+const workerSize=18830
+const workerHash='8743280f6a65205768f2c83bb6275eba892e62a4a3532f66ae1ad8ca6e2db038'
 const loader=`import os, hashlib
 if os.geteuid()==0: raise SystemExit(1)
 with open(3,'rb') as worker:
@@ -133,6 +133,7 @@ function prepareImports(start) {
   }}
 }
 class Adapter {
+  #manualProfile
   #paused
   #openingRead
   constructor(config, start = spawn) {
@@ -170,9 +171,16 @@ class Adapter {
   ownsSample(signal) {
     return this.lastSample?.signal===signal && this.live(this.lastSample?.child,signal)
   }
+  confirmsManualLimit(signal,limit) {
+    const profile=this.#manualProfile
+    return this.binding.control && this.ownsSample(signal) && this.lastSample.startCheck &&
+      profile?.child===this.child && Number.isSafeInteger(limit) &&
+      profile.limit===this.maximumDuration && profile.limit===limit
+  }
   detach(error = new Error('Link unavailable'), child = this.child) {
     if (!child || child !== this.child) return
     this.child = undefined
+    this.#manualProfile = undefined
     this.ready = false
     this.lastSample = undefined
     clearTimeout(this.idle)
@@ -231,7 +239,7 @@ class Adapter {
     if (!paused?.admit) paused?.discard()
     const c = this.child = paused?.admit ? paused.take(paused.admit) : launchWorker(this.start)
     const fail = () => this.detach(new Error('Bluetooth worker stopped'),c)
-    let pending = ''
+    let manualLimit, pending = ''
     c.once('error',fail)
     c.once('close',(code,signal)=>{
       // A lost idle link can win select() against a simultaneous sample.
@@ -263,6 +271,10 @@ class Adapter {
       }
       let result
       try { result=JSON.parse(pending) } catch {return fail()}
+      // Only the pinned worker's compact, unambiguous ready reply can
+      // authorize Start. A duplicate JSON key must never select a limit.
+      if (!this.ready && result?.ready===true && Object.hasOwn(result,'manualLimit') &&
+          JSON.stringify(result)+'\n'===pending) manualLimit=result.manualLimit
       pending=''
       if (!result || result.error) {
         const reason=['connect-timeout','link-transient','att-denied','service-mismatch',
@@ -282,6 +294,9 @@ class Adapter {
     this.checkDeadline(c,until)
     if (profile.ready!==true) { fail(); throw Error('Wrong profile') }
     if (this.closed || this.child!==c) throw Error('Bluetooth worker stopped')
+    // A missing or mismatched ceiling must never block status or early Stop.
+    // Only this worker can confirm its own effective manual limit.
+    this.#manualProfile = {child:c,limit:manualLimit}
     this.ready = true
     if (this.homeSession) this.holdUntil=performance.now()+120000
     // Optional, anonymous durations travel with this opening, never with a
@@ -298,6 +313,7 @@ class Adapter {
     clearTimeout(this.idle)
     this.ready=false
     this.child=undefined
+    this.#manualProfile=undefined
     this.lastSample=undefined
     c.stdin.end('{"action":"close"}\n')
   }
@@ -419,14 +435,15 @@ class Adapter {
       throw new Error('Unverified')
     }
     this.idleSample=x.mode==='idle'
-    this.lastSample={child,signal,mode:x.mode}
+    this.lastSample={child,signal,mode:x.mode,startCheck:startCheck===true}
     return {verified:true,at,deliveryAgeMs,active:x.mode==='manual',seconds:x.seconds,mode:x.mode,sequence:++this.sequence}
   }
-  async request(op,signal) {
+  async request(op,signal,valveLimit) {
     const child=this.child
     if (!this.binding.control || !this.live(child,signal)) throw Error('Unavailable')
     if (op.action==='start') {
       if (!Number.isInteger(op.seconds) || op.seconds<60 || op.seconds%60 || op.seconds>this.maximumDuration) throw Error('Invalid')
+      if (this.confirmsManualLimit(signal,valveLimit)!==true) throw Error('Unavailable')
     } else if (op.action!=='stop') throw Error('Invalid')
     const operation=this.operations.get(signal)
     if (!operation || operation.sent || operation.child!==child || !this.ownsSample(signal) ||

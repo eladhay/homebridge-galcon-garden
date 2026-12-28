@@ -23,7 +23,7 @@ async function fixture(t,{initial='idle',control=false}={}) {
   const calls=[]
   const io={
     identity:'warm-fixture',homeSession:true,ready:true,holdUntil:120000,
-    sampledWorker:false,mode:initial,binding:{control},localCountdown:control,
+    sampledWorker:false,mode:initial,binding:{control},localCountdown:control,confirmsManualLimit:()=>true,
     async warm(){
       if(this.ready)return
       if(!this.opening){

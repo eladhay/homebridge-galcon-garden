@@ -88,7 +88,7 @@ async function replay(points) {
     // Exercise the lower layer independently with a control-capable fake.
     for (const action of ['start','stop','joined']) {
       let n=0
-      const mock={request, ready:true, localCountdown:true, async sample(){
+      const mock={request, ready:true, localCountdown:true,confirmsManualLimit:()=>true, async sample(){
         await new Promise(resolve=>setImmediate(resolve))
         return simulated(rows[1][1],++n)
       }}
@@ -118,7 +118,7 @@ async function tap(HomebridgeAPI, initial, value, remaining=0) {
   let Device, device, samples=0, mode=initial
   const io={
     identity:'fictional-control', binding:{control:true}, homeSession:true,
-    followManual:false, ready:true, localCountdown:true, async warm() {},
+    followManual:false, ready:true, localCountdown:true,confirmsManualLimit:()=>true, async warm() {},
     async sample(){
       ++samples
       await new Promise(resolve=>setImmediate(resolve))

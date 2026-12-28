@@ -6,6 +6,8 @@ This is a review build for one GL7001A on a Linux Homebridge host. The npm packa
 
 ### Included
 
+- Manual Start now requires the current Bluetooth worker to confirm the configured [maximum per run](docs/CONFIG.md#enable-manual-watering). A missing or different limit blocks Start without an extra Bluetooth request.
+
 - Plugin Config now flags a [missing Homebridge version](docs/INSTALL.md#if-saving-the-child-bridge-fails) when you stage an unlinked draft. You can save the draft and defer the separate child bridge setup.
 
 - [Read stored program](docs/CONFIG.md#read-the-stored-program) now explains when the server could not establish Bluetooth contact before requesting status. A failed connection clears the old program card and leaves existing rain warnings in place.

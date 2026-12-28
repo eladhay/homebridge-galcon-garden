@@ -54,7 +54,7 @@ module.exports=function install(root,api,seconds,timer,control,maximumDuration) 
         assert.deepEqual(op,{address:timer,addressType:'public',control,maximumDuration})
         ready=true
         events.profiles++
-        setImmediate(()=>worker.stdout.write('{"ready":true}\n'))
+        setImmediate(()=>worker.stdout.write(JSON.stringify({ready:true,manualLimit:control?maximumDuration:0})+'\n'))
         return
       }
       if(op.action==='close'){

@@ -6,6 +6,8 @@ Bring one **Galcon GL7001A** irrigation timer into **Apple Home** through Homebr
 
 **Source preview** · Linux bridge with Bluetooth LE · Private npm package · `UNLICENSED`
 
+Before a manual Start, Garden checks that the Bluetooth worker enforces the same [maximum per run](docs/CONFIG.md#enable-manual-watering) as the valve. If it cannot confirm the limit, it refuses the tap.
+
 [Try the editor](#try-the-editor-offline) · [Set up a bridge](docs/INSTALL.md) · [Known limitations](docs/RELEASE.md)
 
 ## Support development

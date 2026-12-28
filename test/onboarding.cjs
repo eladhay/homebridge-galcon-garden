@@ -18,7 +18,7 @@ async function exercise(register){
  function create(cfg,cache=null,identity='sample-a'){
   const api=new HomebridgeAPI(),calls=[],faults=[]
   let Type,device=cache,registered=0,now=9500,seq=0,end=0
-  const io={identity,localCountdown:cfg.enableControl===true,binding:{control:cfg.enableControl===true},ready:true,homeSession:true,
+  const io={identity,localCountdown:cfg.enableControl===true,confirmsManualLimit:()=>true,binding:{control:cfg.enableControl===true},ready:true,homeSession:true,
    async warm(){},
    async sample(){
     const seconds=Math.max(0,Math.ceil((end-now)/1000))

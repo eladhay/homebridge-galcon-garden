@@ -118,7 +118,7 @@ test('only a new, successful display opening can report its own bounded timings'
     }finally{v.close()}
   }
 })
-function mock({cold=false,unknown=false,stall=false,files,active=false,time}={}){
+function mock({cold=false,unknown=false,stall=false,files,active=false,time,maximum=300,profile=()=>({manualLimit:maximum})}={}){
   const calls=[]
   function launch(cmd,args,opts){
     assert.deepEqual([cmd,args],workerSpec(!!files))
@@ -134,7 +134,11 @@ function mock({cold=false,unknown=false,stall=false,files,active=false,time}={})
     child.reply=obj=>child.stdout.write(JSON.stringify(obj)+'\n')
     child.stdin.on('data',str=>{
       const op=JSON.parse(str)
-      if(!op.action){if(!cold) setImmediate(()=>child.reply({ready:true}));return}
+      if(!op.action){
+        assert.equal(op.maximumDuration,maximum)
+        if(!cold)setImmediate(()=>child.reply({ready:true,...profile()}))
+        return
+      }
       calls.push(op)
       if(op.action==='close'){child.emit('close',0);return}
       if(op.action==='sample')return setImmediate(()=>child.reply(unknown?{error:'unknown-state'}:{
@@ -146,10 +150,139 @@ function mock({cold=false,unknown=false,stall=false,files,active=false,time}={})
     return child
   }
   const Adapter=files?linuxAdapter(0,files):time?linuxAdapter(1000,undefined,time):OrdinaryAdapter
-  const io=new Adapter(cfg,launch)
-  const v=new Valve(io,60,()=>{},time?.now,io.limit)
-  return {io,v,calls,release:()=>io.child.reply({ready:true})}
+  const io=new Adapter({...cfg,maximumDuration:maximum},launch)
+  const v=new Valve(io,60,()=>{},time?.now,io.limit,maximum)
+  return {io,v,calls,release:()=>io.child.reply({ready:true,...profile()})}
 }
+test('duration cap applies below the Home controls as well',async()=>{
+  for(const cap of [60,120,180,240,300,360,3540,3600,3660,7200,10740,10800]){
+    const {io,v,calls}=mock({maximum:cap})
+    try {
+      v.setDuration(cap)
+      assert.throws(()=>v.setDuration(cap+60))
+      const start=new AbortController(), stop=new AbortController()
+      await io.warm()
+      await io.sample(start.signal,io.limit,undefined,true)
+      await assert.rejects(io.request({action:'start',seconds:cap+60},start.signal,cap),/Invalid/)
+      assert.deepEqual(calls,[{action:'sample',purpose:'start'}])
+      await io.request({action:'start',seconds:cap},start.signal,cap)
+      await io.sample(stop.signal)
+      await io.request({action:'stop'},stop.signal)
+      assert.deepEqual(calls.slice(1),[{action:'start',seconds:cap},{action:'sample'},{action:'stop'}])
+    }finally{v.close()}
+  }
+})
+
+test('the Python worker and JS adapter agree on the manual limit over a real pipe',async()=>{
+  const {spawn}=require('node:child_process')
+  for(const mode of ['matched','drift']){
+    let closed
+    const Adapter=linuxAdapter(1000)
+    const io=new Adapter({...cfg,maximumDuration:60},(_cmd,_args,options)=>{
+      assert.equal(closed,undefined)
+      // Keep the verified descriptor. Replace the worker entry point with
+      // the isolated fixture, which refuses socket creation before any I/O.
+      const child=spawn(process.env.PYTHON||'python3',['-ISBu','-c',
+        "import runpy,sys; runpy.run_path(sys.argv[1])['pipe_worker'](sys.argv[2])",
+        join(__dirname,'test_transport.py'),mode],{
+          ...options,env:{...options.env,PATH:process.env.PATH}
+        })
+      closed=new Promise(resolve=>child.once('close',(code,signal)=>resolve([code,signal])))
+      return child
+    })
+    const v=new Valve(io,60,()=>{},undefined,io.limit,60)
+    try {
+      await io.warm()
+      if(mode==='matched'){
+        assert.equal((await v.setActive(1)).mode,'manual')
+        assert.equal((await v.setActive(0)).mode,'idle')
+      }else{
+        await assert.rejects(v.setActive(1),e=>e.unsent && e.limitMismatch)
+        assert.equal(v.snapshot().mode,'idle')
+      }
+    }finally{
+      v.close()
+      assert.deepEqual(await closed,[0,null])
+    }
+  }
+})
+
+test('a missing or mismatched manual limit refuses Start before dispatch and preserves an idle read',async()=>{
+  for(const manualLimit of [undefined,null,false,true,0,59,61,300,10800,'60',[60],{seconds:60}]){
+    const {io,v,calls}=mock({maximum:60,profile:()=>({manualLimit})})
+    try {
+      await io.warm()
+      const before=v.read()
+      const tap=v.setActive(1)
+      await assert.rejects(tap,e=>e.unsent===true && e.limitMismatch===true)
+      assert.equal((await before).mode,'idle')
+      assert.equal(v.snapshot().mode,'idle')
+      assert.equal(v.localVeto,undefined)
+      assert.deepEqual(calls.map(c=>c.action),['sample','sample'])
+      const {signal}=new AbortController()
+      await io.sample(signal,io.limit,undefined,true)
+      await assert.rejects(io.request({action:'start',seconds:60},signal,v.maximumDuration))
+      assert.equal(calls.some(c=>c.action==='start'),false)
+    }finally{v.close()}
+  }
+})
+test('conflicting manual limit fields never authorize a tap',async()=>{
+  const {io,v,calls}=mock({cold:true,maximum:60})
+  try {
+    const opening=io.warm()
+    io.child.stdout.write('{"ready":true,"manualLimit":300,"manualLimit":60}\n')
+    await opening
+    await assert.rejects(v.setActive(1),e=>e.unsent && e.limitMismatch)
+    assert.equal((await v.read()).mode,'idle')
+    assert.deepEqual(calls,[{action:'sample',purpose:'start'}])
+  }finally{v.close()}
+})
+test('a valve refuses an older adapter or a non-boolean manual limit confirmation',async()=>{
+  for(const confirms of [undefined,0,()=>1,()=>undefined]){
+    const {io,v,calls}=mock()
+    try {
+      io.confirmsManualLimit=confirms
+      await io.warm()
+      await assert.rejects(v.setActive(1),e=>e.unsent && e.limitMismatch)
+      assert.deepEqual(calls.map(c=>c.action),['sample'])
+    }finally{v.close()}
+  }
+})
+test('the manual limit belongs to the active worker and must match the valve and adapter',async()=>{
+  let manualLimit=60
+  const {io,v,calls}=mock({maximum:60,profile:()=>({manualLimit})})
+  try {
+    await io.warm()
+    const child=io.child
+    io.release(child)
+    manualLimit=300
+    await io.warm()
+    assert.notEqual(io.child,child)
+    await assert.rejects(v.setActive(1),e=>e.unsent && e.limitMismatch)
+    io.release(io.child)
+    manualLimit=60
+    await io.warm()
+    v.maximumDuration=300
+    await assert.rejects(v.setActive(1),e=>e.unsent && e.limitMismatch)
+    v.maximumDuration=60
+    assert.equal((await v.setActive(1)).mode,'manual')
+    assert.equal((await v.setActive(0)).mode,'idle')
+    assert.deepEqual(calls.filter(c=>c.action!=='sample' && c.action!=='close'),
+      [{action:'start',seconds:60},{action:'stop'}])
+  }finally{v.close()}
+})
+test('a lower worker limit or a missing manual limit cannot prevent early Stop',async()=>{
+  for(const profile of [{},{manualLimit:60},{manualLimit:0}]){
+    const {io,v,calls}=mock({active:true,maximum:300,profile:()=>profile})
+    try {
+      await io.warm()
+      assert.equal((await v.read()).mode,'manual')
+      assert.equal((await v.setActive(0)).mode,'idle')
+      await assert.rejects(v.setActive(1),e=>e.unsent && e.limitMismatch)
+      assert.deepEqual(calls.filter(c=>c.action!=='sample'),[{action:'stop'}])
+    }finally{v.close()}
+  }
+})
 test('only the fresh preflight of an explicit Start checks for a retained command',async()=>{
   const {io,v,calls}=mock()
   try {
@@ -532,31 +665,39 @@ test('the adapter consumes a preflight once and only on its own live operation',
   const first=new AbortController(), other=new AbortController()
   const start={action:'start',seconds:60}
   await io.warm()
-  await assert.rejects(io.request(start,first.signal))
+  await assert.rejects(io.request(start,first.signal,v.maximumDuration))
   await io.sample(first.signal)
-  await assert.rejects(io.request(start,other.signal))
-  await io.request(start,first.signal)
+  await assert.rejects(io.request(start,first.signal,v.maximumDuration))
+  await io.sample(first.signal,io.limit,undefined,true)
+  await assert.rejects(io.request(start,other.signal,v.maximumDuration))
   await assert.rejects(io.request(start,first.signal))
+  await assert.rejects(io.request(start,first.signal,60))
+  await io.request(start,first.signal,v.maximumDuration)
+  await assert.rejects(io.request(start,first.signal,v.maximumDuration))
   assert.equal((await io.sample(first.signal)).mode,'manual')
   await assert.rejects(io.request({action:'stop'},first.signal))
   retire(io.child)
   await io.warm()
   assert.equal(io.sampledWorker,false)
   await assert.rejects(io.sample(first.signal))
-  assert.deepEqual(calls.map(x=>x.action),['sample','start','sample'])
+  assert.deepEqual(calls.map(x=>x.action),['sample','sample','start','sample'])
 })
 test('a new worker cannot reuse a preflight from an earlier connection',async t=>{
   const {io,v,calls}=mock()
   t.after(()=>v.close())
   const controller=new AbortController()
   const signal=controller.signal
-  assert.equal((await io.sample(signal)).mode,'idle')
+  assert.equal((await io.sample(signal,io.limit,undefined,true)).mode,'idle')
+  assert.equal(io.confirmsManualLimit(signal,v.maximumDuration),true)
   retire(io.child)
   await io.warm()
-  await assert.rejects(io.request({action:'start',seconds:60},signal))
+  await assert.rejects(io.request({action:'start',seconds:60},signal,v.maximumDuration))
   await assert.rejects(io.sample(signal))
-  await io.sample(new AbortController().signal)
-  await assert.rejects(io.request({action:'start',seconds:60},signal))
+  const next=new AbortController().signal
+  await io.sample(next,io.limit,undefined,true)
+  assert.equal(io.confirmsManualLimit(next,v.maximumDuration),true)
+  assert.equal(io.confirmsManualLimit(signal,v.maximumDuration),false)
+  await assert.rejects(io.request({action:'start',seconds:60},signal,v.maximumDuration))
   assert.deepEqual(calls.map(x=>x.action),['sample','sample'])
 })
 for(const joined of [false,true]) {
@@ -1016,7 +1157,7 @@ async function visitWorker(run,virtualTime=false,displayLimit,schedule=setTimeou
         }
         if(action==='start'){mode='manual';end=clock+60000}
         if(action==='stop'){mode='idle';end=0}
-        const reply=action==='prepare'?{ready:true}:action==='sample'?{mode,seconds:mode==='idle'?0:Math.ceil((end-clock)/1000)}:{ack:true}
+        const reply=action==='prepare'?{ready:true,manualLimit:300}:action==='sample'?{mode,seconds:mode==='idle'?0:Math.ceil((end-clock)/1000)}:{ack:true}
         c.stdout.write(JSON.stringify(reply)+'\n')
       })
     })

@@ -18,7 +18,7 @@ async function main(){
    let staged,warnings=0
    let Type,device,samples=0,registered=0,failed=0,now=5000
    const sent=[]
-   const io={ready,homeSession:true,identity:other?'elsewhere':'fixture',localCountdown:control,binding:{control},
+   const io={ready,homeSession:true,identity:other?'elsewhere':'fixture',localCountdown:control,confirmsManualLimit:()=>true,binding:{control},
      async warm(){},
      async sample(){
        ++samples

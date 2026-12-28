@@ -18,7 +18,7 @@ async function exercise(api,seconds,signal){
  const origin=time()
  const updates=[],wire=[],modes=[],faults=[],log=[]
  let Type,device,seq=0,started,end=0
- const io={identity:'synthetic-elapsed-'+seconds,homeSession:true,followManual:true,ready:true,localCountdown:true,async warm(){},
+ const io={identity:'synthetic-elapsed-'+seconds,homeSession:true,followManual:true,ready:true,localCountdown:true,confirmsManualLimit:()=>true,async warm(){},
    async sample(){
      await delay(1200)
      const t=time(),left=Math.max(0,Math.ceil((end-t)/1000))

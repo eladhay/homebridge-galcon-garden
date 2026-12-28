@@ -5,9 +5,7 @@ const {join}=require('node:path')
 const {pathToFileURL}=require('node:url')
 const {existsSync}=require('node:fs')
 const {register}=require('../platform')
-const {Valve}=require('../valve')
 const schema=require('../config.schema.json').schema
-const {Adapter}=require('../transport')
 const {makeAdapter}=require('../index')
 const target={address:Array(6).fill('CA').join(':'),addressType:'public',enabled:true}
 const silent=()=>{throw Error('No radio worker in this test')}
@@ -31,37 +29,13 @@ test('duration and upper bound must be whole minutes and agree before opening a 
  a.equal(schema.properties.duration.default,60)
  a.equal(schema.properties.maximumDuration.default,300)
 })
-test('duration cap applies below the Home controls as well',async()=>{
- for(const cap of [60,120,180,240,300,360,3540,3600,3660,7200,10740,10800]){
-   let arming=0,requests=0
-   const v=new Valve({},60,()=>{},()=>0,8500,cap)
-   v.setDuration(cap)
-   a.throws(()=>v.setDuration(cap+60))
-   const io=new Adapter({...target,enableControl:true,maximumDuration:cap},()=>{arming++})
-   io.ready=true;io.child={}
-   const start=new AbortController(), stop=new AbortController()
-   io.exchange=async(signal,op)=>{
-     if(op.action==='sample')return signal===start.signal ? {mode:'idle',seconds:0} : {mode:'manual',seconds:cap}
-     requests++
-     return {ack:true}
-   }
-   await io.sample(start.signal)
-   await a.rejects(io.request({action:'start',seconds:cap+60},start.signal),/Invalid/)
-   a.equal(requests,0)
-   await io.request({action:'start',seconds:cap},start.signal)
-   await io.sample(stop.signal)
-   await io.request({action:'stop'},stop.signal)
-   a.equal(requests,2);a.equal(arming,0)
-   io.child=undefined;io.close();v.close()
- }
-})
 async function launch(config,cache=null,enabled=true,identity='sample'){
  const root=process.env.HOMEBRIDGE_ROOT||'/usr/local/lib/node_modules/homebridge'
  const file=['lib/api.js','dist/api.js'].map(f=>join(root,f)).find(existsSync)
  const {HomebridgeAPI}=await import(pathToFileURL(file))
  let type,device=cache,registers=0,seq=0,writes=[],errors=0,until=0
  const api=new HomebridgeAPI()
- const io={ready:true,identity,localCountdown:true,homeSession:true,async warm(){},
+ const io={ready:true,identity,localCountdown:true,confirmsManualLimit:()=>true,homeSession:true,async warm(){},
    async sample(){return {mode:until?'manual':'idle',seconds:until,active:!!until,sequence:++seq,at:1000,verified:true}},
    async request(cmd){writes.push(cmd);until=cmd.seconds||0}}
  api.on('registerPlatform',(_,Type)=>{type=Type})

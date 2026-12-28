@@ -9,7 +9,7 @@ function fixture({restored=true,seconds=60,enabled=true}={}) {
   let time=0, sequence=0, last
   const workers=new WeakMap(), calls=[], updates=[]
   const io={
-    ready:true, homeSession:true, followManual:enabled, localCountdown:enabled,
+    ready:true, homeSession:true, followManual:enabled, localCountdown:enabled,confirmsManualLimit:()=>true,
     child:{}, end:1000*seconds, holdUntil:120000, sampledWorker:false,
     pinWorker(signal) {
       if(!this.child || !this.ready || signal.aborted)return false

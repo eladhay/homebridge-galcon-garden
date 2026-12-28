@@ -29,7 +29,7 @@ async function fixture(extra={},debug,matchedClock=false,info,warning,timers){
   let now=12000,seq=0,running=false,Type,device
   api.on('registerPlatform',(n,T)=>{Type=T})
   api.on('registerPlatformAccessories',ls=>{device=ls[0]})
-  const io={identity:'synthetic',limit:8500,ready:true,localCountdown:true,
+  const io={identity:'synthetic',limit:8500,ready:true,localCountdown:true,confirmsManualLimit:()=>true,
     async sample() {
       ++seq
       if(seq===1)await pause.wait
@@ -2878,6 +2878,21 @@ test('an uncertain command never tells a concurrent reader that flow is confirme
     assert.equal(results[2].value,1)
     assert.equal(x.valve.snapshot(),null)
     assert.deepEqual(x.writes,['start'])
+  }finally{x.close()}
+})
+test('a manual limit mismatch keeps idle visible and logs one unsent warning',async()=>{
+  const x=await fixture({confirmsManualLimit:()=>false})
+  try {
+    x.release()
+    for(let i=0;i<2;i++){
+      await assert.rejects(x.set(1))
+      assert.equal(await x.get('Active'),0)
+      assert.equal(await x.get('StatusFault'),0)
+    }
+    await tick()
+    assert.deepEqual(x.writes,[])
+    assert.equal(x.warnings.filter(m=>m.includes('manual limit')).length,1)
+    assert.ok(!x.warnings.some(m=>m.includes('too late') || m.includes('unconfirmed')))
   }finally{x.close()}
 })
 test('a slow preflight can report a current idle reading but can never replay Start',async()=>{

@@ -80,6 +80,36 @@ def linux_status(data=b'CapEff:\t0\nCapPrm:\t0\n'):
         return open(path,*args,**kwargs)
     return patch('transport.open',create=True,side_effect=reader)
 
+def pipe_worker(mode):
+    # Child process only. Real framing, profile, Timer and commands, synthetic peer.
+    import os
+    import transport
+    def deny(event,args):
+        if event.startswith('socket.'):
+            raise AssertionError('Test tried to use a real socket')
+    sys.addaudithook(deny)
+    assert mode in ('matched','drift') and __debug__
+    assert os.path.samestat(os.fstat(3),os.stat(transport.__file__))
+    rd,wr=os.pipe()
+    peer=Link()
+    peer.fileno=lambda:rd  # Always quiet while serve() waits for the next line.
+    peer.settle=lambda _:None
+    def timer(link,allowed,maximum):
+        assert link is peer and allowed is True and maximum==60
+        return Timer(link,allowed,300 if mode=='drift' else maximum)
+    try:
+        with patch('transport.sys.platform','linux'),patch('transport.os.geteuid',return_value=1000), \
+             linux_status(),patch('transport.socket.AF_BLUETOOTH',31,create=True), \
+             patch('transport.socket.socket') as sock,patch('transport.connect_once') as opened, \
+             patch('transport.Timer',side_effect=timer):
+            sock.return_value.__enter__.return_value=peer
+            transport.serve()
+            opened.assert_called_once()
+        assert peer.writes()==([REQ,OPEN,REQ,REQ,CLOSE,REQ] if mode=='matched' else [REQ])
+    finally:
+        os.close(rd)
+        os.close(wr)
+
 class WorkerAccount(unittest.TestCase):
     def test_require_both_zero_masks_before_options_or_a_socket(self):
         import transport
@@ -203,9 +233,12 @@ class Device(unittest.TestCase):
                 fcntl.flock(probe,fcntl.LOCK_EX|fcntl.LOCK_NB)
 
     def test_ready_carries_two_durations_without_a_new_request(self):
-        self.check_ready(control=False)
+        for limit in (60,300,10800):
+            for control in (False,True):
+                with self.subTest(limit=limit,control=control):
+                    self.check_ready(control,limit)
 
-    def check_ready(self,control):
+    def check_ready(self,control,limit=300):
         from transport import serve
         now = [10.0]
         class Timed(Gapped):
@@ -215,7 +248,7 @@ class Device(unittest.TestCase):
         def connect(link,peer,*,guard=None):
             now[0] += 3.75
         peer=Timed()
-        opts={'address':':'.join(['C2']*6),'addressType':'public','control':control,'maximumDuration':300}
+        opts={'address':':'.join(['C2']*6),'addressType':'public','control':control,'maximumDuration':limit}
         with patch('transport.sys.platform','linux'),patch('transport.os.geteuid',return_value=1000), \
              linux_status(), \
              patch('transport.receive_line',side_effect=[opts,{'action':'close'}]), \
@@ -225,7 +258,8 @@ class Device(unittest.TestCase):
             sock.return_value.__enter__.return_value=peer
             serve()
             opened.assert_called_once()
-            emit.assert_called_once_with({'ready':True,'linkMs':3750,'profileMs':2125})
+            emit.assert_called_once_with({'ready':True,'linkMs':3750,'profileMs':2125,
+                                          'manualLimit':limit if control else 0})
             self.assertEqual([p[0] for p in peer.sent],[16]*6+[8]*11)
 
     def test_adjacent_services_need_only_one_terminal_lookup(self):

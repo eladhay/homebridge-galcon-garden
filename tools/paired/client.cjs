@@ -95,7 +95,7 @@ async function run() {
   const hold=(pendingEvent || recovery)?new Promise(resolve=>{releaseProfile=resolve}):undefined
   const simulated=require('./fixture-worker.cjs')
   const io = pending ? simulated.pending(now,workerTrace,pending,hold,recovery,second) :
-    {identity:simulated.identity,ready:true,limit:8500,localCountdown:true,homeSession:true,coldDisplayLimit:limit,
+    {identity:simulated.identity,ready:true,limit:8500,localCountdown:true,confirmsManualLimit:()=>true,homeSession:true,coldDisplayLimit:limit,
     async warm(){},
     async withReadyWorker(read) {
       ++opens

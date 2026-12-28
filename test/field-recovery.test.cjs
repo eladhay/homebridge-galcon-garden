@@ -15,7 +15,7 @@ async function fixture({sampleMs=0,ackMs=0,round=Math.ceil}={}) {
   let Type, device, now=0, sequence=0
   const writes=[]
   const io = {
-    identity:'fictional-garden', homeSession:true, localCountdown:true, followManual:true,
+    identity:'fictional-garden', homeSession:true, localCountdown:true,confirmsManualLimit:()=>true, followManual:true,
     ready:true, limit:8500, end:0, delay:sampleMs,
     async warm() {},
     async sample() {

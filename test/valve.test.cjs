@@ -19,7 +19,7 @@ test('Homebridge API and HAP handlers', async () => {
 function fixture() {
   let seq=0
   const sent=[],samples=[]
-  const io={localCountdown:true,async sample(){
+  const io={localCountdown:true,confirmsManualLimit:()=>true,async sample(){
     return {verified:true,mode:'idle',sequence:++seq,at:1000,seconds:0,active:false}
   },async request(op){sent.push(op)}}
   return {v:new Valve(io,60,x => samples.push(x),() => 1000,50),sent,io,samples}
@@ -134,7 +134,7 @@ test('expiry after the preflight blocks dispatch, even when the exchange met its
   for(const value of [0,1]){
     let now=0
     const commands=[]
-    const io={localCountdown:true,async request(op){commands.push(op)},async sample(){
+    const io={localCountdown:true,confirmsManualLimit:()=>true,async request(op){commands.push(op)},async sample(){
       now=value?2999:999
       return {verified:true,sequence:1,at:now,deliveryAgeMs:now,
         active:!value,mode:value?'idle':'manual',seconds:value?0:1}

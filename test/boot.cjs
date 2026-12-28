@@ -149,7 +149,7 @@ function simulateWorker(dest,limit,control,failure,peer) {
         }
         // The synchronous fixture has no simulated link or discovery delay.
         // Keep the original reply on the status-only installation path.
-        c.stdout.write(control?'{"ready":true,"linkMs":0,"profileMs":0}\n':'{"ready":true}\n')
+        c.stdout.write(control?JSON.stringify({ready:true,linkMs:0,profileMs:0,manualLimit:limit})+'\n':'{"ready":true}\n')
       } else if(action==='sample'){
         c.stdout.write(running?'{"mode":"manual","seconds":179}\n':'{"mode":"idle","seconds":0}\n')
       } else if(control && (action==='start'||action==='stop')){

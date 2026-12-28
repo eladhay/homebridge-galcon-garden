@@ -9,7 +9,7 @@ function fixture(t) {
   let now=0, sequence=0, state={mode:'idle',seconds:0}
   const requests=[], changes=[]
   const io={
-    ready:true,localCountdown:true,
+    ready:true,localCountdown:true,confirmsManualLimit:()=>true,
     async sample() {
       const x=state
       const id=++sequence

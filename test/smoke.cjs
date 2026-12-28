@@ -10,7 +10,7 @@ async function exercise(HomebridgeAPI) {
   const sent = []
   const fake = {
     identity: 'simulation',
-    localCountdown: true,
+    localCountdown: true,confirmsManualLimit:()=>true,
     async sample() {
       const seconds = Math.max(0,Math.ceil((until-time)/1000))
       return { verified: !unknown, sequence: ++sequence, at: time, active: seconds > 0,

@@ -14,7 +14,7 @@ async function run(){
     const api=new HomebridgeAPI()
     let t=30000,seq=0,end=0,lost=false,Type,a
     const sent=[]
-    const io={identity:'isolated-garden-test',ready:true,homeSession:true,localCountdown:true,followManual:false,async warm(){},
+    const io={identity:'isolated-garden-test',ready:true,homeSession:true,localCountdown:true,confirmsManualLimit:()=>true,followManual:false,async warm(){},
       async sample(){
         if(lost)throw Error('link-transient')
         const left=Math.max(0,Math.ceil((end-t)/1000))

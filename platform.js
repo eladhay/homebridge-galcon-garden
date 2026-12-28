@@ -933,7 +933,9 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
       } else if (error.message==='stop-pending') {
         messages.missedStop(operation)
       } else if (value===1 && error.unsent) {
-        if (messages.due('unsent')) messages.warn('The timer reported idle too late for this tap. Start was not sent.')
+        if (error.limitMismatch) {
+          if (messages.due('manual-limit')) messages.warn('The Bluetooth worker could not confirm the manual limit. Start was not sent. Check the installed plugin and restart the bridge.')
+        } else if (messages.due('unsent')) messages.warn('The timer reported idle too late for this tap. Start was not sent.')
         setImmediate(()=>{
           const current=valve.snapshot()
           if (!valve.closed && !valve.pending && !valve.stopWaiting && current?.mode==='idle') changed(current)

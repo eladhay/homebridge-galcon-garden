@@ -389,9 +389,10 @@ def serve():
         t=Timer(link,options['control'],maximum)
         profiled=time.monotonic()
         announce()
-        # Durations only. Reuse the ready message, with no extra radio or pipe turn.
+        # Report the limit enforced by this Timer, with no additional radio request.
         emit({'ready':True,'linkMs':int((connected-began)*1000),
-              'profileMs':int((profiled-connected)*1000)})
+              'profileMs':int((profiled-connected)*1000),
+              'manualLimit':t.maximum if t.allowed is True else 0})
         while True:
             req=receive_line(22,link)
             if req is None or req=={'action':'close'}:return
