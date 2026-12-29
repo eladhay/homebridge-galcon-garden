@@ -155,6 +155,24 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-programs p{margin-bottom:12px}
 #gg-programs .gg-hint{font-size:13px;margin:8px 0;line-height:1.5}
 #gg-programs select#gg-draftAction{margin-bottom:10px}
+#gg-rights{margin:14px 0 18px;border:1px solid #a9c5ba;border-radius:12px;background:#f5faf7;color:#183f34;overflow:hidden}
+#gg-rights table{border-collapse:collapse;width:100%;table-layout:fixed;font:inherit;font-size:14px;color:inherit}
+#gg-rights th,#gg-rights td{padding:7px 8px;text-align:center;line-height:1.35;overflow-wrap:anywhere}
+#gg-rights th:first-child{width:42%;text-align:left;padding-left:12px}
+#gg-rights th{font-weight:600}
+#gg-rights thead{background:#e0eee6;color:#31584c;font-size:13px}
+#gg-rights tbody tr{border-bottom:1px solid #cee1d6}
+/* Homebridge UI X applies an important gray to all table cells. */
+#gg-rights td{color:inherit!important;font-weight:500}
+#gg-rights td:last-child{font-weight:700}
+#gg-rights td[data-change="yes"]{color:#733410!important;background:#ffedcd}
+#gg #gg-rights-note{padding:10px 12px;margin:0;font-size:13px;line-height:1.45}
+@media(prefers-color-scheme:dark){
+  #gg-rights{background:#142e28;color:#e9fff5;border-color:#426559}
+  #gg-rights thead{background:#20473d;color:#d9f4e8}
+  #gg-rights tbody tr{border-color:#34584d}
+  #gg-rights td[data-change="yes"]{background:#5b3c19;color:#ffe1a5!important}
+}
 #gg-access{margin-top:18px;padding:12px 16px;border-radius:12px;background:#eaf5ed;color:#153e33;overflow-wrap:anywhere}
 #gg-access .gg-caption{font-size:13px;color:#38634f}
 #gg-access strong{display:block;font-size:17px;font-weight:650;margin:1px 0}
@@ -3679,6 +3697,8 @@ function weekly(snapshot){
   function lock(msg){
     if(!current())return
     disable()
+    const summary=$('rights')
+    if(summary)summary.hidden=true
     if(host&&(scopedHost||!hasSaveGuard())&&$('paste')?.dataset?.practice!=='true'){
       if(!/close without saving/i.test(msg))msg+=' Close without saving.'
       msg+=' The host can overwrite settings for the whole bridge.'
@@ -4547,6 +4567,51 @@ function weekly(snapshot){
     const renewed=()=>!savedGrant||!grantChoice||(
       retain===$('schedule-retain')&&grantAck===$('schedule-ack')&&!retain.hidden&&!grantAck.disabled&&
       grantAck.checked&&accepted.has(grantAck))
+    // Keep the opening snapshot distinct from the form and from actual
+    // permission to dispatch. The server still checks the saved revision.
+    const rights=$('rights')
+    const onOff=flag=>flag?'On':'Off'
+    const atOpen=scheduleEditor&&savedLink&&{
+      status:onOff(prior.enabled),
+      control:onOff(prior.enableControl),
+      edits:!Object.hasOwn(prior,'enableScheduleEdits')||prior.enableScheduleEdits===false?'Off':
+        prior.enableScheduleEdits===true&&!prior.enableControl?'On':'Invalid'
+    }
+    function showPermissions(status,manual){
+      if(!rights)return
+      const note=$('rights-note')
+      const rows=['status','control','edits']
+      const proposed={status:onOff(status),control:onOff(manual),edits:onOff(grantChoice)}
+      const visible=atOpen&&!reopenRequired&&scheduleHost()&&note&&
+        rows.every(id=>$('was-'+id)&&$('next-'+id))
+      rights.hidden=!visible
+      if(!visible)return
+      for(const id of rows){
+        const was=$('was-'+id),next=$('next-'+id)
+        if(was.textContent!==atOpen[id])was.textContent=atOpen[id]
+        if(next.textContent!==proposed[id])next.textContent=proposed[id]
+        next.setAttribute('data-change',atOpen[id]===proposed[id]?'no':'yes')
+      }
+      let text
+      if(atOpen.edits==='Invalid')
+        text='Check the saved edit permission. Only a status-only link with a valid permission can edit schedules.'
+      else if(grantChoice&&!renewed())
+        text='Schedule editing is on. Confirm below to keep it when saving these settings.'
+      else if(grantChoice&&!savedGrant)
+        text='Choose Apply to Homebridge, save and reopen Plugin Config. Apple Home will still show status only.'
+      else if(atOpen.edits==='On'&&!grantChoice)
+        text='Saving turns off schedule edits. The timer keeps its current program.'
+      else if(grantChoice)
+        text='Home shows status only. Schedule changes still require review and Save to timer.'
+      else if(manual)
+        text='Manual watering requires Enable Zone in Home. Schedule editing stays off.'
+      else if(status&&atOpen.control==='On')
+        text='After saving and restarting, Home will show status only. Schedule editing stays off.'
+      else if(status)
+        text='Home shows status only. Schedule editing is off.'
+      else text='Saving turns off Bluetooth status. The timer keeps its current program.'
+      if(note.textContent!==text)note.textContent=text
+    }
     const writeAccess=()=>savedGrant&&grantChoice&&grant.checked&&grantHere()
     const notice=canChange&&(native.alert.textContent||'Saving replaces the program stored on the timer.')
     const changeHere=()=>canChange&&scheduleHost()&&storedReady()&&!reopenRequired&&!copy.planner?.inert&&
@@ -4559,6 +4624,7 @@ function weekly(snapshot){
     const stopEditing=message=>{
       reopenRequired=true
       if(mounted()){
+        if(rights)rights.hidden=true
         panel.holdAdvice()
         $('intro').textContent=message+' Close without applying changes. Reopen Plugin Config to check the saved settings.'
         say($('intro').textContent,true)
@@ -6472,6 +6538,7 @@ function weekly(snapshot){
       const rejectSaved=(state='configuration')=>{
         if(mounted()&&!reopenRequired){
           reopenRequired=true
+          if(rights)rights.hidden=true
           const warning='Saved settings could not be confirmed. Close without saving and reopen Plugin Config before applying changes.'
           $('intro').textContent=warning
           say(warning,true)
@@ -6729,6 +6796,7 @@ function weekly(snapshot){
       reviewedAccess=access
       const manual=$('control').checked
       const status=$('enabled').checked
+      showPermissions(status,manual)
       const mode=manual?'Manual watering allowed':status?'Status only':'Bluetooth status off'
       const detail=(manual?
         'Default '+minutes(Number($('length').value)/60)+' · Maximum per run '+minutes(cap/60)+'. Start also requires Enable Zone.':

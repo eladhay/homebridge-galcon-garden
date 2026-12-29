@@ -109,6 +109,24 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg-programs p{margin-bottom:12px}
 #gg-programs .gg-hint{font-size:13px;margin:8px 0;line-height:1.5}
 #gg-programs select#gg-draftAction{margin-bottom:10px}
+#gg-rights{margin:14px 0 18px;border:1px solid #a9c5ba;border-radius:12px;background:#f5faf7;color:#183f34;overflow:hidden}
+#gg-rights table{border-collapse:collapse;width:100%;table-layout:fixed;font:inherit;font-size:14px;color:inherit}
+#gg-rights th,#gg-rights td{padding:7px 8px;text-align:center;line-height:1.35;overflow-wrap:anywhere}
+#gg-rights th:first-child{width:42%;text-align:left;padding-left:12px}
+#gg-rights th{font-weight:600}
+#gg-rights thead{background:#e0eee6;color:#31584c;font-size:13px}
+#gg-rights tbody tr{border-bottom:1px solid #cee1d6}
+/* Homebridge UI X applies an important gray to all table cells. */
+#gg-rights td{color:inherit!important;font-weight:500}
+#gg-rights td:last-child{font-weight:700}
+#gg-rights td[data-change="yes"]{color:#733410!important;background:#ffedcd}
+#gg #gg-rights-note{padding:10px 12px;margin:0;font-size:13px;line-height:1.45}
+@media(prefers-color-scheme:dark){
+  #gg-rights{background:#142e28;color:#e9fff5;border-color:#426559}
+  #gg-rights thead{background:#20473d;color:#d9f4e8}
+  #gg-rights tbody tr{border-color:#34584d}
+  #gg-rights td[data-change="yes"]{background:#5b3c19;color:#ffe1a5!important}
+}
 #gg-access{margin-top:18px;padding:12px 16px;border-radius:12px;background:#eaf5ed;color:#153e33;overflow-wrap:anywhere}
 #gg-access .gg-caption{font-size:13px;color:#38634f}
 #gg-access strong{display:block;font-size:17px;font-weight:650;margin:1px 0}
@@ -268,6 +286,17 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
       </div>
       <button type="button" id="gg-history-cancel" hidden>Cancel setup</button>
     </details>
+    <div id="gg-rights" hidden>
+      <table aria-label="Watering permissions" aria-describedby="gg-rights-note">
+        <thead><tr><th scope="col">Permission</th><th scope="col">When opened</th><th scope="col">Proposed</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Bluetooth status</th><td id="gg-was-status"></td><td id="gg-next-status"></td></tr>
+          <tr><th scope="row">Manual watering</th><td id="gg-was-control"></td><td id="gg-next-control"></td></tr>
+          <tr><th scope="row">Schedule edits</th><td id="gg-was-edits"></td><td id="gg-next-edits"></td></tr>
+        </tbody>
+      </table>
+      <p id="gg-rights-note" role="status" aria-atomic="true"></p>
+    </div>
     <div id="gg-schedule-grant" hidden>
       <label class="gg-tick"><input id="gg-schedule-edits" type="checkbox" autocomplete="off" aria-describedby="gg-schedule-grant-help" disabled>Allow schedule edits on the timer</label>
       <small id="gg-schedule-grant-help">Anyone with Plugin Config access could change future watering. Each change still needs review and Save to timer. Home cannot start or stop watering. To change this permission, choose Apply to Homebridge, Save, then reopen Plugin Config.</small>

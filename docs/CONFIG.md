@@ -221,7 +221,13 @@ A passed check cannot confirm Bluetooth range, idle, program compatibility or pe
 
 1. Check that irrigation has stopped. Keep the local shutoff accessible. Confirm the correct timer in a saved **Status only** link. Home loses both Start and Stop in this mode. Never remove Stop during a run.
 2. Open **Plugin Config** on the Linux server. Near **Check schedule editing**, select **Allow schedule edits on the timer**. This lets other people with dashboard access change future watering too.
-3. Choose **Apply to Homebridge**, then **Save** in Homebridge. Restart if asked. Close any other settings windows and reopen Plugin Config to confirm that the box is still checked.
+3. Compare **When opened** with **Proposed**. In this example only **Schedule edits** changes from Off to On. **Manual watering** stays Off. **Status only** refers to what you can do in Apple Home.
+
+   ![Schedule edits change from Off to On. Bluetooth status stays On and manual watering stays Off.](images/permission-summary.png)
+
+4. Choose **Apply to Homebridge**, then **Save** in Homebridge. Restart if asked. Close any other settings windows and reopen Plugin Config to confirm that the box is still checked. **When opened** should now show **Schedule edits** as On.
+
+**When opened** shows the settings when you opened this page. If someone else changes them, close without saving and reopen Plugin Config. Saving a permission leaves the program on the timer unchanged.
 
 ![Allow schedule edits on the timer selected in a sample Homebridge dashboard before saving permission](images/schedule-allow.png)
 

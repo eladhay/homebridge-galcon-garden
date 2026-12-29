@@ -4,7 +4,7 @@
 
 Bring one **Galcon GL7001A** irrigation timer into **Apple Home** through Homebridge. Check the valve, review a watering plan and see which starts might get rain. If you enable manual watering, Home can also start a timed run and stop it early.
 
-**Source preview 0.3.0-preview.25** · The npm package remains private and `UNLICENSED`.
+**Source preview 0.3.0-preview.26** · The npm package remains private and `UNLICENSED`.
 
 **Before installing**, check that the Linux Homebridge server has a Bluetooth LE adapter within direct range of the timer and a reliable network connection. A phone or home hub cannot relay this Bluetooth connection. To explore the controls without a timer, [try the offline editor](#try-the-editor-offline).
 
@@ -19,7 +19,7 @@ Bring one **Galcon GL7001A** irrigation timer into **Apple Home** through Homebr
 | Your goal | Where to save | What changes |
 | --- | --- | --- |
 | Plan a week or a cycle | Select **Store this draft with the plugin**. Choose **Apply draft only** before linking a timer or **Apply to Homebridge** after linking. Then choose **Save** in Homebridge. | Homebridge keeps the draft. The timer continues its current program. |
-| [Allow or remove editing](docs/CONFIG.md#allow-schedule-edits) | In **Status only**, set **Allow schedule edits on the timer**, apply, save in Homebridge and reopen Plugin Config. | This sets permission for people with dashboard access. Home cannot start or stop the valve in this mode. |
+| [Allow or remove editing](docs/CONFIG.md#allow-schedule-edits) | In **Status only**, set **Allow schedule edits on the timer**. Compare **When opened** and **Proposed**, apply, save in Homebridge and reopen Plugin Config. | This sets permission for people with dashboard access. Home cannot start or stop the valve in this mode. |
 | [Replace the active program](docs/CONFIG.md#change-the-timer-program) | In the installed editor, check the timer and review the current and proposed programs. Choose **Save to timer** once. | The change affects future watering. If the result is unclear, [check the interrupted save](docs/CONFIG.md#verify-an-interrupted-save) before taking any other action. |
 
 ## Support development

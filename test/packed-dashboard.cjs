@@ -1347,6 +1347,39 @@ async function checkSchedulePermission({field,open,close,save,store,state,block}
   const edit=field('gg-schedule-edits'),keep=field('gg-schedule-ack')
   const apply=field('gg-apply'),name=field('gg-name'),page=save.page()
   const calls=state.pluginRequests, initial=state.saves
+  const panel=field('gg-rights')
+  async function permissions(before,after){
+    assert.ok(await panel.isVisible())
+    for(const [id,was,next] of [
+      ['status','On','On'],['control','Off','Off'],
+      ['edits',before?'On':'Off',after?'On':'Off']
+    ]){
+      assert.equal(await field('gg-was-'+id).textContent(),was)
+      const proposed=field('gg-next-'+id)
+      assert.equal(await proposed.textContent(),next)
+      assert.equal(await proposed.getAttribute('data-change'),was===next?'no':'yes')
+    }
+    assert.equal(state.pluginRequests,calls)
+  }
+  async function fits(){
+    assert.ok(await panel.evaluate(box=>[box,...box.querySelectorAll('th,td,p')]
+      .every(el=>el.clientWidth>0&&el.clientWidth>=el.scrollWidth)))
+    // UI X has a global td color. Verify legibility in the installed page.
+    const contrast=await panel.evaluate(box=>{
+      const luminance=value=>{
+        const [r,g,b]=value.match(/\d+/g).slice(0,3).map(x=>Number(x)/255)
+          .map(x=>x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4)
+        return 0.2126*r+0.7152*g+0.0722*b
+      }
+      return Math.min(...Array.from(box.querySelectorAll('td'),cell=>{
+        const style=getComputedStyle(cell)
+        const bg=cell.dataset.change==='yes'?style.backgroundColor:getComputedStyle(box).backgroundColor
+        const a=luminance(style.color),b=luminance(bg)
+        return (Math.max(a,b)+0.05)/(Math.min(a,b)+0.05)
+      }))
+    })
+    assert.ok(Number.isFinite(contrast)&&contrast>=4.5)
+  }
   let saved=block
   const checkDisk=async()=>{
     assert.deepEqual(await store.readJson(store.configPath),
@@ -1359,6 +1392,7 @@ async function checkSchedulePermission({field,open,close,save,store,state,block}
     assert.equal(await name.inputValue(),saved.name)
     assert.ok(!await field('gg-control').isChecked() && await field('gg-enabled').isChecked())
     assert.equal(await edit.isChecked(),granted)
+    await permissions(granted,granted)
     assert.equal(await keep.isVisible(),granted)
     assert.ok(!await keep.isChecked() && await save.isDisabled())
     assert.ok(await field('gg-change-save').isDisabled())
@@ -1384,6 +1418,30 @@ async function checkSchedulePermission({field,open,close,save,store,state,block}
   assert.ok(!await edit.isChecked())
   await edit.check()
   assert.ok(await keep.isHidden() && await field('gg-change-check').isDisabled())
+  await permissions(false,true)
+  await fits()
+  assert.match(await field('gg-rights-note').textContent(),/save and reopen/)
+  const capture=process.argv.includes('--capture-permissions')
+  const samples=capture&&process.env.GARDEN_SAMPLES
+  if(capture){
+    assert.ok(samples)
+    await fs.mkdir(samples,{mode:0o700})
+    await fs.writeFile(join(samples,'permission-summary.png'),
+      await panel.screenshot({animations:'disabled'}),{flag:'wx',mode:0o600})
+  }
+  const viewport=page.viewportSize()
+  try{
+    await page.setViewportSize({width:375,height:810})
+    await page.emulateMedia({colorScheme:'dark'})
+    await permissions(false,true)
+    await fits()
+    if(capture)await fs.writeFile(join(samples,'permission-narrow.png'),
+      await panel.screenshot({animations:'disabled'}),{flag:'wx',mode:0o600})
+  }finally{
+    await page.emulateMedia({colorScheme:null})
+    await page.setViewportSize(viewport)
+  }
+  assert.ok(await field('gg-change-check').isDisabled())
   await commit({...block,enableScheduleEdits:true})
 
   await reopen(true)
@@ -1398,6 +1456,8 @@ async function checkSchedulePermission({field,open,close,save,store,state,block}
   assert.ok(await apply.isDisabled())
   await edit.uncheck()
   assert.ok(await keep.isHidden())
+  await permissions(true,false)
+  assert.match(await field('gg-rights-note').textContent(),/turns off schedule edits/)
   await commit({...saved,enableScheduleEdits:false})
 
   await reopen(false)
@@ -1468,7 +1528,7 @@ module.exports=async function dashboard(options){
   let cards,savedWeather,firstPlan
   try{
     const contextOptions={viewport:{width:1150,height:960},locale:'en-US',
-      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown'].includes(flag))?2:1,
+      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown','--capture-permissions'].includes(flag))?2:1,
       offline:true,serviceWorkers:'block',acceptDownloads:true,timezoneId:'UTC'}
     cards=await checkCards(options,async(card,check)=>{
       const context=await browser.newContext(contextOptions)

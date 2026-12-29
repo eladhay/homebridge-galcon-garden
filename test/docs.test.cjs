@@ -85,6 +85,7 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
     "docs/images/first-plan-match.png": [408, 790],
     "docs/images/return-weekly.png": [1164, 328],
     "docs/images/return-cyclic.png": [1164, 446],
+    "docs/images/permission-summary.png": [1232, 396],
     "docs/images/saved-weather-review.png": [1060, 470],
     "docs/images/saved-weather-match.png": [1112, 1454],
     "docs/images/saved-weather-result.png": [1108, 468],
@@ -229,4 +230,15 @@ test('the first saved plan guide distinguishes preview, review and checking the 
   for(const kind of ['weekly','cyclic'])assert.ok(guide.includes('images/return-'+kind+'.png'))
   assert.ok(guide.includes('A Cyclic save can restart the cycle'))
   assert.ok(guide.includes('20 bytes'))
+})
+
+test('the linked timer guide explains which settings change and which stay on the timer',()=>{
+  const guide=text('docs/CONFIG.md').split('## Allow schedule edits')[1].split('### Keep permission')[0]
+  const editor=text('homebridge-ui/public/index.html')
+  for(const label of ['When opened','Proposed','Schedule edits','Manual watering']){
+    assert.ok(guide.includes(label),label)
+    assert.ok(editor.includes(label),label)
+  }
+  assert.ok(guide.includes('images/permission-summary.png'))
+  assert.ok(guide.includes('Saving a permission leaves the program on the timer unchanged.'))
 })

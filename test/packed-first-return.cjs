@@ -73,7 +73,14 @@ module.exports=async function checkReturns({browser,options,contextOptions,route
       await open('gg-programs')
       await field('planZone').selectOption('UTC')
       await open('gg-stored')
-      await field('gg-read-program').click()
+      // On a narrow page the preview and reader live in separate panels.
+      // Bring the newly opened reader into view before the single real click.
+      const readProgram=field('gg-read-program')
+      await readProgram.waitFor({state:'visible'})
+      await readProgram.evaluate(el=>el.scrollIntoView({behavior:'instant',block:'center'}))
+      assert.ok(await readProgram.isEnabled())
+      await readProgram.click({trial:true})
+      await readProgram.click()
       // Synchronize with the completed read and distinguish a rejected
       // reading from a missing preview without logging the stored program.
       try{

@@ -1,7 +1,7 @@
 {
   "name": "homebridge-galcon-garden",
   "displayName": "Galcon Garden",
-  "version": "0.3.0-preview.25",
+  "version": "0.3.0-preview.26",
   "description": "Requires Bluetooth LE on a Linux Homebridge server or compatible HOOBS box in range of one Galcon GL7001A. Manual watering is optional. Selected schedule edits require Homebridge UI X on supported Linux.",
   "private": true,
   "license": "UNLICENSED",
@@ -68,6 +68,7 @@
     "docs/images/first-plan-match.png",
     "docs/images/return-weekly.png",
     "docs/images/return-cyclic.png",
+    "docs/images/permission-summary.png",
     "docs/images/saved-weather-review.png",
     "docs/images/saved-weather-match.png",
     "docs/images/saved-weather-result.png",

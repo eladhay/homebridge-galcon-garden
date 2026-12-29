@@ -1,6 +1,10 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.25`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
+**Source preview `0.3.0-preview.26`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
+
+## Review permissions before saving
+
+The [permission table](CONFIG.md#allow-schedule-edits) compares the opening settings of a saved link with the proposed settings. The dashboard tests use a synthetic profile to check the two columns, a narrow layout, three permission saves and four visits without a request to the timer. The table cannot confirm live access, valve state or a program change.
 
 ## Moving from the program reader
 

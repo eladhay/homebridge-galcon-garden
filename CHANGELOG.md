@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.26 · Source preview
+
+- Compare Bluetooth status, manual watering and schedule edits [before saving a linked timer](docs/CONFIG.md#allow-schedule-edits). **When opened** stays fixed while **Proposed** reflects your choices.
+- The installed dashboard tests cover enabling, keeping and removing schedule access on a sample profile. Saving those permissions sends no timer requests.
+
 ## 0.3.0-preview.25 · Source preview
 
 - **Find alternatives** can [preview a return to the first remembered plan](docs/CONFIG.md#preview-the-first-saved-plan) from a supported Weekly or Cyclic program even when its current duration or repeat falls outside the named choices.

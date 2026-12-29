@@ -148,6 +148,8 @@
   function lock(msg){
     if(!current())return
     disable()
+    const summary=$('rights')
+    if(summary)summary.hidden=true
     if(host&&(scopedHost||!hasSaveGuard())&&$('paste')?.dataset?.practice!=='true'){
       if(!/close without saving/i.test(msg))msg+=' Close without saving.'
       msg+=' The host can overwrite settings for the whole bridge.'
@@ -1016,6 +1018,51 @@
     const renewed=()=>!savedGrant||!grantChoice||(
       retain===$('schedule-retain')&&grantAck===$('schedule-ack')&&!retain.hidden&&!grantAck.disabled&&
       grantAck.checked&&accepted.has(grantAck))
+    // Keep the opening snapshot distinct from the form and from actual
+    // permission to dispatch. The server still checks the saved revision.
+    const rights=$('rights')
+    const onOff=flag=>flag?'On':'Off'
+    const atOpen=scheduleEditor&&savedLink&&{
+      status:onOff(prior.enabled),
+      control:onOff(prior.enableControl),
+      edits:!Object.hasOwn(prior,'enableScheduleEdits')||prior.enableScheduleEdits===false?'Off':
+        prior.enableScheduleEdits===true&&!prior.enableControl?'On':'Invalid'
+    }
+    function showPermissions(status,manual){
+      if(!rights)return
+      const note=$('rights-note')
+      const rows=['status','control','edits']
+      const proposed={status:onOff(status),control:onOff(manual),edits:onOff(grantChoice)}
+      const visible=atOpen&&!reopenRequired&&scheduleHost()&&note&&
+        rows.every(id=>$('was-'+id)&&$('next-'+id))
+      rights.hidden=!visible
+      if(!visible)return
+      for(const id of rows){
+        const was=$('was-'+id),next=$('next-'+id)
+        if(was.textContent!==atOpen[id])was.textContent=atOpen[id]
+        if(next.textContent!==proposed[id])next.textContent=proposed[id]
+        next.setAttribute('data-change',atOpen[id]===proposed[id]?'no':'yes')
+      }
+      let text
+      if(atOpen.edits==='Invalid')
+        text='Check the saved edit permission. Only a status-only link with a valid permission can edit schedules.'
+      else if(grantChoice&&!renewed())
+        text='Schedule editing is on. Confirm below to keep it when saving these settings.'
+      else if(grantChoice&&!savedGrant)
+        text='Choose Apply to Homebridge, save and reopen Plugin Config. Apple Home will still show status only.'
+      else if(atOpen.edits==='On'&&!grantChoice)
+        text='Saving turns off schedule edits. The timer keeps its current program.'
+      else if(grantChoice)
+        text='Home shows status only. Schedule changes still require review and Save to timer.'
+      else if(manual)
+        text='Manual watering requires Enable Zone in Home. Schedule editing stays off.'
+      else if(status&&atOpen.control==='On')
+        text='After saving and restarting, Home will show status only. Schedule editing stays off.'
+      else if(status)
+        text='Home shows status only. Schedule editing is off.'
+      else text='Saving turns off Bluetooth status. The timer keeps its current program.'
+      if(note.textContent!==text)note.textContent=text
+    }
     const writeAccess=()=>savedGrant&&grantChoice&&grant.checked&&grantHere()
     const notice=canChange&&(native.alert.textContent||'Saving replaces the program stored on the timer.')
     const changeHere=()=>canChange&&scheduleHost()&&storedReady()&&!reopenRequired&&!copy.planner?.inert&&
@@ -1028,6 +1075,7 @@
     const stopEditing=message=>{
       reopenRequired=true
       if(mounted()){
+        if(rights)rights.hidden=true
         panel.holdAdvice()
         $('intro').textContent=message+' Close without applying changes. Reopen Plugin Config to check the saved settings.'
         say($('intro').textContent,true)
@@ -2941,6 +2989,7 @@
       const rejectSaved=(state='configuration')=>{
         if(mounted()&&!reopenRequired){
           reopenRequired=true
+          if(rights)rights.hidden=true
           const warning='Saved settings could not be confirmed. Close without saving and reopen Plugin Config before applying changes.'
           $('intro').textContent=warning
           say(warning,true)
@@ -3198,6 +3247,7 @@
       reviewedAccess=access
       const manual=$('control').checked
       const status=$('enabled').checked
+      showPermissions(status,manual)
       const mode=manual?'Manual watering allowed':status?'Status only':'Bluetooth status off'
       const detail=(manual?
         'Default '+minutes(Number($('length').value)/60)+' · Maximum per run '+minutes(cap/60)+'. Start also requires Enable Zone.':
