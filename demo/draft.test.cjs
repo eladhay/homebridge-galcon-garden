@@ -1,5 +1,6 @@
 'use strict'
 const test=require('node:test')
+const {Script}=require('node:vm')
 const a=require('node:assert/strict')
 const {encode,decode}=require('./draft')
 const Plan=require('./planner')
@@ -71,6 +72,12 @@ test('reject malformed, oversized, repeated or extraneous JSON keys',()=>{
 
 // Exercise the same panel entry point as the editor, without a browser or real timers.
 const noon=Date.UTC(2027,0,1,12)
+// Compile the editor once. Each preview still gets a fresh JS context, form,
+// mock clock and file reader, including when two imports overlap.
+const panelSource=['common','../homebridge-ui/rain/draft','draft-ui','pause-ui','weekly-ui'].map(name=>
+  require('node:fs').readFileSync(require.resolve('./'+name),'utf8')).join('\n')
+const previewScript=new Script(panelSource+'\nweekly({source:"editor"})',{filename:'draft-preview.js'})
+
 function preview(withTimers=true){
   const fields=new Map()
   class Field{
@@ -112,9 +119,7 @@ function preview(withTimers=true){
       removeEventListener(name,fn){if(name==='pageshow')pages.delete(fn)}
     }
   }
-  const source=['common','../homebridge-ui/rain/draft','draft-ui','pause-ui','weekly-ui'].map(name=>
-    require('node:fs').readFileSync(require.resolve('./'+name),'utf8')).join('\n')
-  const panel=require('node:vm').runInNewContext(source+'\nweekly({source:"editor"})',{
+  const panel=previewScript.runInNewContext({
     Plan,Rain,duration:60,renderTimer:0,performance:{now:()=>elapsed},
     Date:class extends Date{static now(){return at}},
     nodes:{getElementById:$},document,...(withTimers?timers:{}),
@@ -146,6 +151,25 @@ function preview(withTimers=true){
     set(id,value){$(id)[typeof value==='boolean'?'checked':'value']=value;$(id).oninput()}}
 }
 const estimateText='Garden Weekly estimate | Mon Wed Fri | Start 4 | 06:37 | 24 min'
+test('two previews keep independent drafts and pending imports under a shared script',async()=>{
+  const left=preview(),right=preview()
+  left.load(weekly)
+  right.load(cyclic)
+  const before=right.encode()
+  const text=JSON.stringify({...weekly,minutes:25})
+  let finish
+  const importing=left.openDraft({size:text.length,text:()=>new Promise(resolve=>{finish=resolve})})
+  a.equal(left.pending(),true)
+  a.equal(right.pending(),false)
+  right.advance(noon+60000)
+  a.equal(right.encode(),before)
+  finish(text)
+  await importing
+  a.equal(left.pending(),false)
+  a.equal(left.current().minutes,25)
+  a.equal(right.encode(),before)
+  a.equal(right.current().mode,'cyclic')
+})
 test('Store requires the preview to match the current Weekly or Cyclic form',()=>{
   const editor=require('../homebridge-ui/public/editor')
   for(const mode of ['weekly','cyclic']){
