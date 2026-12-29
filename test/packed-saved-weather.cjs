@@ -132,11 +132,11 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
       worker=new Worker(__filename,{execArgv:[],workerData:{
         installed:join(options.publicPath,'..','rain'),file,cyclic,mismatch}})
       closed=once(worker,'exit').catch(()=>{errors.push('Worker error');return [-1]})
-      const state={errors,requests:0,pluginRequests:0,saves:0,lookups:0,saved:exchange(worker,events)}
+      const state={errors,requests:0,pluginRequests:0,saves:0,lookups:0,sampleTime:start,saved:exchange(worker,events)}
       api=await routes(context,options,store,state)
       const page=await context.newPage()
       page.setDefaultTimeout(10000)
-      await page.clock.install({time:new Date(start)})
+      await page.clock.install({time:new Date(state.sampleTime)})
       page.on('pageerror',()=>errors.push('Page error'))
       page.on('crash',()=>errors.push('Renderer crash'))
       const frame=page.frameLocator('iframe')

@@ -78,6 +78,10 @@ SAMPLE_NAMES = set('XXXXXXX AAAAAAA 0000000 ABC1234 BBBBBBB 1234567 ABC1DEF ABC1
 # Pin the bytes seen in visual review. The PNG container alone cannot tell us
 # whether a screenshot shows a real installation. Never refresh these in CI.
 REVIEWED_IMAGES = {
+    'docs/images/receipt-pending.png': 'b9fa328b990fc66310cc346f1ad5ffa647d6820e7acd3586c7be166ddc583f12',
+    'docs/images/receipt-earlier.png': '552b7f20c8533c543d09fc66aef1684fb0dda9ad8151a32d8895873e408ef5ff',
+    'docs/images/receipt-requested.png': '13f16a7ed6e723b4795ca2c4ec016358b34236a2e86b0a737e3766c38a8e629f',
+    'docs/images/receipt-unconfirmed.png': '643fc1c313f8112b8b71017742e13f92d0ce2e659733ed2af50f413813eadaf8',
     'docs/images/schedule-allow.png': '699c027b5b9177371dab54d7461afecbe059ea90f027e7e8b424f73dd8c95cee',
     'docs/images/schedule-keep.png': 'af815a283c83f74e0cd3bdc29080ef91cadb07dbd3182efebd42a96ddea78bbe',
     'docs/images/schedule-off.png': '9be633fff3e086207ac5d2c2f5e8ddcef4c528f5c61772c9622c005f1adfa9b7',
@@ -301,7 +305,7 @@ RAIN_SETUP = {
     'homebridge-ui/rain/advice.cjs': '25dcd9d78aff9257278f2e931bd1421877d327de0135df32f803ebc6efe2dcd3',
     'homebridge-ui/rain/catalog.cjs': 'ed547a970e2d459d72a7271f33e8487dd8b7a8c466b44b0525f3cbdc4bf80685',
     'homebridge-ui/rain/config.cjs': 'c9251bbad71e434d0183ffb108c814eefb91ed73f5e971079bd388a9bdfc3e4b',
-    'homebridge-ui/rain/draft.js': '74d794a3f6062672a2a437d02dd8ec011fce14943af4fdd0a3b321efafcbef06',
+    'homebridge-ui/rain/draft.js': '0b5032665fcf4914fefe84cba945735ec898a1f5c91447e3c5c1eefbe0a7de25',
     'homebridge-ui/rain/planner.js': '5d6e1fd56c331336bedf065e56c6dac02347c9bc39b7d17f78098ee20cb70d65',
     'homebridge-ui/rain/profile.cjs': '07c9bc7a277b6facbf341e9d488949bb805dad2c931fbeabcb6251c41854a2fa',
     'homebridge-ui/rain/rain.js': '1b2c79f8e7d2674d1eda7f1e4f5fd58c68ebe0c57ffa6af1be3f51ae4e38a07d',

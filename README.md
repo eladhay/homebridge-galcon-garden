@@ -60,6 +60,8 @@ The [planner](docs/PROGRAM.md#what-the-planner-supports) can model more schedule
 | Weekly | [Change duration](docs/PROGRAM.md#change-duration-only) or [select weekdays](docs/PROGRAM.md#change-repeat-only) for a compatible plan using Start 4 alone. A daily one-minute plan also supports a [five-minute shift](docs/PROGRAM.md#change-a-one-minute-weekly-start). | Review the days, start and minutes per run. The planner can display extra starts that the editor cannot write. |
 | Cyclic | [Switch from daily Weekly](docs/PROGRAM.md#switch-from-a-one-minute-weekly-plan) to one minute every three days and back. A matching reference can allow [other intervals](docs/PROGRAM.md#change-repeat-only) or a duration change. | Today and tomorrow are projections. A save can reset the first run. Verify **Next irrigation** in Galcon BT. Returning to Weekly leaves the duration at one minute. |
 
+**Lost the reply after saving?** Keep the receipt and [check which program is stored](docs/CONFIG.md#which-program-is-on-the-timer). Even a closed receipt can mean the earlier plan is still active.
+
 **Going back to your first plan?** If just one supported setting changed, [preview the first saved plan](docs/CONFIG.md#preview-the-first-saved-plan). You can compare the two plans with schedule editing off. Saving and checking the result are separate steps.
 
 [Moving from the earlier reader](docs/INSTALL.md#upgrade-from-the-reader)? Resolve interrupted saves on the original editor first. Keep your current bridge and pairing.
@@ -98,7 +100,9 @@ This optional object goes in Homebridge’s `platforms` array. It leaves Bluetoo
 
 The earlier reader (`0.3.0-preview.5`) supports program reads and drafts. This source includes the experimental Weekly and Cyclic editor. [Check the installation](docs/CONFIG.md#check-schedule-editing) before enabling edits. Resolve an [interrupted save](docs/CONFIG.md#verify-an-interrupted-save) with the same editor and profile before any rollback. An older reader may preserve a receipt without being able to resolve it.
 
-For HOOBS, see the [seven basic fields](docs/INSTALL.md#basic-settings-form). Live HOOBS setup and timer saves through this installed UI X build remain unverified. See [compatibility and evidence](docs/RELEASE.md) for the open Apple Home availability issue.
+**Tested on one GL7001A.** The [preview.31 manual checks](docs/RELEASE.md#one-minute-test-on-a-real-timer) covered a falling countdown, early Stop and automatic finish in an isolated Homebridge service. A signed-in [earlier editor](docs/RELEASE.md#weekly-and-cyclic-on-a-real-timer) switched between Weekly and Cyclic and restored the original program. The current editor still needs its own hardware save test. [Apple Home can show No Response](docs/RELEASE.md#apple-home-availability).
+
+For HOOBS, see the [seven basic fields](docs/INSTALL.md#basic-settings-form). The full editor requires Homebridge UI X. Setup through the HOOBS app remains unverified.
 
 For routine help, follow the [contribution guide](CONTRIBUTING.md) and share only minimal, sanitized details. Use the [security policy](SECURITY.md) for private reports. Never post local installation archives, configuration files, pairing codes, timer identifiers, watering plans, save receipts or location data.
 

@@ -342,15 +342,28 @@ Leave the editor open while Save connects. If the first connection drops before 
 **Never repeat an uncertain Save.** The timer may already hold the change. Check the water and use the local shutoff if needed. Preserve the [private records](../SECURITY.md#private-schedule-access). A pending receipt blocks new captures and changes.
 
 1. Reopen Plugin Config on the same installation and account with the original saved **Status only** link. Set the original garden time zone and start hour. Under **Remember a timer program**, choose **Find remembered plans**. Even after a stopped save, check for a receipt. **No pending receipt** tells you nothing about the current program. Read it independently.
-2. For a pending save, wait **nine minutes after the attempt ends**. Choose **Verify an interrupted save**. Check the **From** and **To** programs in that order. Today and tomorrow refer to the original choices. If either program is Cyclic, leave time to finish both checks before midnight in the garden’s time zone. A Cyclic result needs verification on the day of the attempt, even for a cycle due tomorrow.
+2. For a pending save, wait **nine minutes after the attempt ends**. Under **Task**, choose **Verify an interrupted save**. Match **From** to **Plan before this save** and **To** to **Proposed program**. If the editor filled in the plans, check both before continuing. Today and tomorrow refer to the original choices. If either program is Cyclic, leave time to finish both checks before midnight in the garden’s time zone. A Cyclic result needs verification on the day of the attempt, even for a cycle due tomorrow.
 3. Choose **Verify without saving**. Garden checks the timer on two new connections. It normally closes the receipt when the complete **From** or **To** program matches twice. For a calculated one-minute switch, read the extra recovery conditions below before verifying. Check the next start separately. After midnight, a Cyclic result cannot establish the original first day. If the result is unclear or access is blocked, leave the receipt intact and seek [private help](../SECURITY.md#report-a-concern-privately). Never delete records or try another save to diagnose the first one.
 
-**Read the result for this attempt.** Suppose you shortened the schedule to one minute for a test and then asked to restore 15 minutes. If you lost the reply, either of these results can close the receipt.
+### Which program is on the timer?
 
-| What both readings matched | What the timer holds |
+**A closed receipt can mean the earlier plan is still in place.** Read the duration in the result. For example, suppose you shortened a Weekly plan to one minute, then lost the reply when you tried to restore 15 minutes. The two plans in this example come from a simulated timer.
+
+<details>
+<summary>See the two plans before verification</summary>
+
+![Under Verify an interrupted save, Plan before this save shows one minute and Proposed program shows 15 minutes](images/receipt-pending.png)
+
+</details>
+
+| Both readings match the earlier plan | Both readings match the requested plan |
 | --- | --- |
-| Plan from before this save | The one-minute setting is still in place. Check the stored program before reviewing a separate change. |
-| Requested plan | The duration is 15 minutes. Use [Check first saved plan](#check-first-saved-plan) to compare the rest of the program with the first capture. |
+| ![The receipt closed with one minute still stored. The requested duration was 15 minutes.](images/receipt-earlier.png) | ![The receipt closed with 15 minutes stored. The previous duration was one minute.](images/receipt-requested.png) |
+| The timer still holds **one minute**. Check the stored program before reviewing a separate change. | The timer holds **15 minutes**. Use [Check first saved plan](#check-first-saved-plan) to compare the rest of the program with the first capture. |
+
+**Too soon to verify** means the waiting period is still in effect. Wait until nine minutes have passed since the attempt ended. **Unconfirmed** means Garden could not establish which plan is stored. Keep the receipt, check the time zone and start hour, then choose **Find remembered plans** again. Never repeat an uncertain save.
+
+![Unconfirmed result asking you to keep the receipt and check the garden time zone and start hour](images/receipt-unconfirmed.png)
 
 Verification reads the timer without sending another save. It cannot tell you whether water ran.
 

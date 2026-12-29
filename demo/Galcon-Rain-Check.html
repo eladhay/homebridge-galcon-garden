@@ -518,8 +518,8 @@ const GardenDraft=(()=>{
   function decodeWeeklyPair(text,Plan,now){
     return decodePair(text,Plan,now,encodeWeeklyPair)
   }
-  // The labelled day trial varied only Every. Keep this narrower check
-  // separate from ordinary previews, which also support hourly drafts.
+  // For Cyclic schedules in days, the test changed only the Every field.
+  // Ordinary previews also support hourly drafts.
   function cyclicInputs(reference,preview,Plan,now){
     const a=check(reference,Plan,now),b=check(preview,Plan,now)
     if([a,b].some(d=>d.mode!=='cyclic'||d.plan.unit!=='days'||![3,4,6].includes(d.plan.every)))throw Error('interval')

@@ -75,6 +75,10 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
         1658
     ],
     "docs/images/child-switch.png": [766, 41],
+    "docs/images/receipt-pending.png": [676, 1930],
+    "docs/images/receipt-earlier.png": [676, 264],
+    "docs/images/receipt-requested.png": [676, 264],
+    "docs/images/receipt-unconfirmed.png": [1232, 224],
     "docs/images/schedule-allow.png": [616, 92],
     "docs/images/schedule-keep.png": [616, 128],
     "docs/images/schedule-off.png": [616, 92],
@@ -253,6 +257,24 @@ test('the linked timer guide explains which settings change and which stay on th
   }
   assert.ok(guide.includes('images/permission-summary.png'))
   assert.ok(guide.includes('Saving a permission leaves the program on the timer unchanged.'))
+})
+
+test('interrupted saves explain both possible matches and preserve an uncertain receipt',()=>{
+  const guide=text('docs/CONFIG.md').split('## Verify an interrupted save\n')[1].split('\n## ')[0]
+  const editor=text('homebridge-ui/public/editor.js')+text('homebridge-ui/public/index.html')
+  for(const label of ['Find remembered plans','Verify an interrupted save','Plan before this save',
+    'Proposed program','Verify without saving']){
+    assert.ok(guide.includes('**'+label+'**'),label)
+    assert.ok(editor.includes(label),label)
+  }
+  assert.match(guide,/nine minutes after the attempt ends/)
+  assert.match(guide,/earlier plan.*still in place/)
+  assert.match(guide,/Unconfirmed.*Keep the receipt/)
+  assert.match(guide,/Never repeat an uncertain save/i)
+  for(const name of ['pending','earlier','requested','unconfirmed']){
+    assert.ok(guide.includes('images/receipt-'+name+'.png'),name)
+  }
+  assert.ok(text('README.md').includes('docs/CONFIG.md#which-program-is-on-the-timer'))
 })
 
 test('every compatibility result gives its evidence and remaining limitation',()=>{

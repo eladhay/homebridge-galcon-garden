@@ -12,6 +12,15 @@ const {Valve}=require('../valve')
 const cfg={address:Array(6).fill('C2').join(':'),addressType:'public',enableControl:true}
 const defer=async()=>new Promise(r=>setImmediate(r))
 
+// A worker treats any stderr as a failed opening. Resolve the macOS
+// launcher before giving Python the worker's clean environment and open fd.
+function fixturePython(other=process.env.PYTHON||'python3'){
+  if(process.platform!=='darwin')return other
+  const {execFileSync}=require('node:child_process')
+  return execFileSync(process.env.PYTHON||'python3',
+    ['-ISB','-c','import sys;print(sys.executable)'],{encoding:'utf8',timeout:6000}).trim()
+}
+
 // Exercise both Linux identities without changing the test runner's privileges
 // or requiring a root-owned checkout. Never launch a real radio process.
 const file=require.resolve('../transport')
@@ -175,6 +184,7 @@ test('duration cap applies below the Home controls as well',async()=>{
 
 test('the Python worker and JS adapter agree on the manual limit over a real pipe',async()=>{
   const {spawn}=require('node:child_process')
+  const python=fixturePython()
   for(const mode of ['matched','drift']){
     let closed
     const Adapter=linuxAdapter(1000)
@@ -182,7 +192,7 @@ test('the Python worker and JS adapter agree on the manual limit over a real pip
       assert.equal(closed,undefined)
       // Keep the verified descriptor. Replace the worker entry point with
       // the isolated fixture, which refuses socket creation before any I/O.
-      const child=spawn(process.env.PYTHON||'python3',['-ISBu','-c',
+      const child=spawn(python,['-ISBu','-c',
         "import runpy,sys; runpy.run_path(sys.argv[1])['pipe_worker'](sys.argv[2])",
         join(__dirname,'test_transport.py'),mode],{
           ...options,env:{...options.env,PATH:process.env.PATH}
@@ -899,7 +909,7 @@ else:raise AssertionError('descriptor leak')
   const file=require.resolve('../transport.py')
   const fd=fs.openSync(file,'r')
   try{
-    const result=require('node:child_process').spawnSync(process.env.PYTHON||'python3',
+    const result=require('node:child_process').spawnSync(fixturePython(),
       ['-ISB','-c',script,file],{stdio:['pipe','pipe','pipe',fd],input:loader,encoding:'utf8',timeout:5000})
     assert.ifError(result.error)
     assert.equal(result.signal,null)
@@ -1057,11 +1067,8 @@ test('a worker replaced after open cannot redirect an ordinary launch or a later
   }finally{io.close()}
 })
 test('the unprivileged interpreter rejects a change on the open worker before executing it',async t=>{
-  const {spawnSync,execFileSync}=require('node:child_process')
-  // On macOS /usr/bin/python3 can launch Xcode helpers. Use the interpreter
-  // itself so its inherited descriptor and diagnostics belong to Python.
-  const python=process.platform==='darwin'?execFileSync(process.env.PYTHON||'python3',
-    ['-ISB','-c','import sys;print(sys.executable)'],{encoding:'utf8',timeout:6000}).trim():'/usr/bin/python3'
+  const {spawnSync}=require('node:child_process')
+  const python=fixturePython('/usr/bin/python3')
   const root=fs.mkdtempSync(join(require('node:os').tmpdir(),'garden-python-'))
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
   const path=join(root,'transport.py'),bytes=fs.readFileSync(require.resolve('../transport.py'))

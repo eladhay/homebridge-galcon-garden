@@ -20,19 +20,19 @@ const provider='https://api.open-meteo.com'
 const immediateForecasts=['wet','denied','distant','timeout','cancel']
 const forecasts=[...immediateForecasts,'scheduled']
 
-function settings(version){
+function settings(version,now){
   const env={instanceId:'sample',setupWizardComplete:true,lang:'en',platform:'linux',
     homebridgeInstanceName:'Practice',packageName:'homebridge-config-ui-x',packageVersion:version,
     homebridgeVersion:'2.5.1',nodeVersion:'v24.0.0',featureFlags:{},hasInstalledPlugins:true,
     plugins:{hideUpdatesFor:[],showBetasFor:[],hideChildBridgeSetupFor:[]},
     recommendChildBridges:false,disableServerMetricsMonitoring:true}
   return {env,formAuth:false,sessionTimeout:28800,theme:'deep-purple',lightingMode:'light',
-    menuMode:'default',serverTimestamp:new Date().toISOString(),webRoot:''}
+    menuMode:'default',serverTimestamp:new Date(now).toISOString(),webRoot:''}
 }
 
 // Exercise the actual wrapper, response headers and relative URLs. Use
 // only the asset handler on the prototype, never instantiate a UI service.
-async function wrap({ui,pinned,patterns,name,publicPath,version}){
+async function wrap({ui,pinned,patterns,name,publicPath,version},now){
   const file=pinned('modules/custom-plugins/plugins-settings-ui/plugins-settings-ui.service.js',
     '2d1a91f97d7331c3ae8121473660f6841035b73931a8f49c8137b924f1f796bc')
   const body=file.slice(file.indexOf('let PluginsSettingsUiService = class'),
@@ -47,7 +47,7 @@ async function wrap({ui,pinned,patterns,name,publicPath,version}){
   const service=Object.assign(Object.create(prototype),{
     pluginsService:ui,loggerService:{error:assert.fail,warn:assert.fail},
     pluginUiMetadataCache:Object.assign(new Map(),{del:Map.prototype.delete}),pluginUiLastVersionCache:new Map(),
-    configService:{webRoot:'',uiSettings:()=>settings(version),package:{version}}
+    configService:{webRoot:'',uiSettings:()=>settings(version,now),package:{version}}
   })
   const headers={}
   const reply={
@@ -284,10 +284,13 @@ async function routes(context,options,store,state){
   const pluginPath='/api/plugins/settings-ui/'+name+'/'
   const assets=await fs.realpath(join(uiRoot,'public'))
   const channelApi=channel(name,state)
+  // Use the page's sample time for the simulated host as well. A clock
+  // warning from UI X can otherwise cover the result in a narrow editor.
+  const now=state.sampleTime??Date.now()
   // Inert session data for this in-memory origin. No real credentials.
-  const user={instanceId:'sample',admin:true,username:'sample',name:'Sample',exp:Math.floor(Date.now()/1000)+3600}
+  const user={instanceId:'sample',admin:true,username:'sample',name:'Sample',exp:Math.floor(now/1000)+3600}
   const fixture=['{}',JSON.stringify(user),'fixture'].map(x=>Buffer.from(x).toString('base64url')).join('.')
-  const page=await wrap(options)
+  const page=await wrap(options,now)
   await context.route('**/*',async route=>{
     const req=route.request(),url=new URL(req.url()),p=url.pathname
     const json=value=>route.fulfill({json:value})
@@ -300,7 +303,7 @@ async function routes(context,options,store,state){
       if(p==='/socket.io/'){
         return route.fulfill({body:await channelApi.receive(req,url),contentType:'text/plain'})
       }
-      if(p==='/api/auth/settings')return json(settings(options.version))
+      if(p==='/api/auth/settings')return json(settings(options.version,now))
       if(p==='/api/auth/session'||p==='/api/auth/noauth')return json({access_token:fixture})
       if(p==='/api/auth/check')return json(user)
       if(p==='/api/status/homebridge/child-bridges')return json([])

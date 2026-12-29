@@ -38,6 +38,7 @@ module.exports=async function checkReturns({browser,options,contextOptions,route
           'Garden Weekly estimate | Sun Mon Tue Wed Thu Fri Sat | Start 4 | 09:00 | 12 min'
       }})
       const state={errors,requests:0,pluginRequests:0,saves:0,lookups:0,weeklyBinding:peer,reader:device,
+        sampleTime:Date.UTC(2027,0,1,5,30),
         returning(path,body){
           calls.push(path)
           if(path==='/catalog-program'){
@@ -65,7 +66,7 @@ module.exports=async function checkReturns({browser,options,contextOptions,route
       api=await routes(context,options,store,state)
       const page=await context.newPage()
       page.setDefaultTimeout(10000)
-      await page.clock.install({time:new Date(Date.UTC(2027,0,1,5,30))})
+      await page.clock.install({time:new Date(state.sampleTime)})
       page.on('pageerror',()=>errors.push('Page error'))
       page.on('crash',()=>errors.push('Renderer crash'))
       const frame=page.frameLocator('iframe')
@@ -88,12 +89,26 @@ module.exports=async function checkReturns({browser,options,contextOptions,route
         await field('gg-learn-list-result').filter({hasText:/From .*1 min\s+To .*15 min/}).waitFor()
         assert.equal(await field('gg-learn-from-label').textContent(),'Plan before this save')
         const verify=field('gg-learn-action'),note=field('gg-learn-result')
+        assert.equal(await field('gg-learn-task').inputValue(),'recover')
+        assert.equal(await verify.innerText(),'Verify without saving')
+        assert.equal(await field('gg-learn-from').evaluate(el=>el.selectedOptions[0].textContent),
+          'Weekly · Every day · 1 min')
+        assert.equal(await field('gg-learn-to').evaluate(el=>el.selectedOptions[0].textContent),
+          'Weekly · Every day · 15 min')
         await verify.click()
         await note.filter({hasText:'The receipt is closed.'}).waitFor()
         const text=await note.innerText()
         assert.match(text,kind==='original'?/before this save.*1 min per run.*Requested duration was 15 min/:
           /requested plan.*15 min per run.*Previous duration was 1 min/)
         assert.ok(await note.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+        // A toast in the outer dashboard can cover an otherwise valid message.
+        await note.scrollIntoViewIfNeeded()
+        const box=await note.boundingBox()
+        assert.ok(box && box.height>0 && box.width>0)
+        assert.ok(await page.locator('iframe').evaluate((frame,rect)=>
+          [.1,.5,.9].every(x=>[.1,.5,.9].every(y=>document.elementFromPoint(
+            rect.x+x*rect.width,rect.y+y*rect.height)===frame)),box))
+        assert.equal(await page.getByText(/date and time on your Homebridge server/i).count(),0)
         assert.ok(await verify.isDisabled()&&await save.isDisabled())
         assert.deepEqual(calls,['/catalog-program','/recover-program'])
         assert.equal(probes+state.saves+state.lookups,0)
