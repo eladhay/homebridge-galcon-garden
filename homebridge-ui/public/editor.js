@@ -1760,6 +1760,26 @@
       return ' '+(cycle?'Cyclic':'Weekly')+' · '+minutes+' min per run.'+
         (short&&!cycle?' A longer duration requires a separate change.':'')
     }
+    // The receipt compares the two sides of this attempt. Either side can
+    // differ from the first plan remembered for this timer.
+    function verifiedReceipt(request,side){
+      let run=verifiedRun(request,side)
+      if(!run)return ''
+      const {field,current,proposed,hour}=request
+      const prior=side==='original',value=prior?current:proposed
+      const combined=field==='weekly_plan'||field==='cycle_plan'
+      if(['duration','weekly_minutes','cycle_minutes'].includes(field)||
+         (combined&&current%100!==proposed%100)){
+        const other=prior?proposed:current
+        run+=(prior?' Requested':' Previous')+' duration was '+(combined?other%100:other)+' min.'
+      }
+      if(field==='minute')return run+' Start 4 at '+weeklyStart(hour,value)+'.'
+      if(['weekdays','weekly_days','weekly_days_1','weekly_plan'].includes(field))
+        return run+' '+repeatDays(field==='weekly_plan'?Math.floor(value/100):value)+'.'
+      if(['interval','cycle_days','cycle_days_1','cycle_plan'].includes(field))
+        return run+' Every '+(field==='cycle_plan'?Math.floor(value/100):value)+' days.'
+      return run
+    }
     // A composed receipt still describes one change. Reject aliases of an
     // existing direct route as well as attempts to change both settings.
     function composedChange({field,current,proposed,nextDay}){
@@ -1906,14 +1926,14 @@
         referenceOption.disabled=referenceOption.hidden=recover
         if(recover&&from.value===captureOnly)from.value=''
         learn['learn-after'].hidden=!recover
-        learn['learn-from-label'].textContent=recover?'Original program':'Expected program'
+        learn['learn-from-label'].textContent=recover?'Plan before this save':'Expected program'
         intro.textContent=interruptedDirect?
           'Lookup date '+interruptedDirect.date+(interruptedDirect.choice.field==='weekly_start_1'?
             ' · Original start '+weeklyStart(interruptedDirect.hour,interruptedDirect.choice.current):
             ' · Start '+String(interruptedDirect.hour).padStart(2,'0')+':00')+' · '+interruptedDirect.zone+'. '+
           'Wait nine minutes after the attempt ends. Use the original start hour and garden time zone to check the '+interruptedDirect.kind+' change shown below. '+
           'A check never repeats a save.':
-          recover?'Wait nine minutes after the attempt ends. Select the original plan and the intended change in the same order. A check never repeats a save.':captureIntro
+          recover?'Wait nine minutes after the attempt ends. Select the plan from before this save and the requested plan, in that order. A check never repeats a save.':captureIntro
         const recovery=recover&&(interruptedDirect?.choice||route())
         if(involvesCycle(recovery))
           intro.textContent+=' '+cycleDeadline(recovery)+(calculatedField(recovery.field)?'':
@@ -2528,8 +2548,8 @@
         captured:'Program remembered on this server. The timer is unchanged.',
         pending:'A save is still pending. Use Verify an interrupted save before another change.',
         wait:'Too soon to verify. Wait nine minutes after the original attempt ends.',
-        original:'Two new readings match the original program. The receipt is closed.',
-        proposed:'Two new readings match the proposed program. The receipt is closed.',
+        original:'Two new readings match the plan from before this save. The receipt is closed.',
+        proposed:'Two new readings match the requested plan. The receipt is closed.',
         clear:'No pending receipt. Read the stored program separately to check the timer.'
       }
       // Keep the offer bound to the chosen plan and hour, including what the
@@ -2647,7 +2667,7 @@
           }else if(stateOnly&&
             (action==='capture'?['pending','captured']:['original','proposed','clear','pending','wait']).includes(result.state)){
             resolved=['original','proposed','clear'].includes(result.state)
-            message=messages[result.state]+verifiedRun(payload,result.state)+
+            message=messages[result.state]+verifiedReceipt(payload,result.state)+
               (cycleRecovery&&['wait','pending'].includes(result.state)?' '+cycleHelp(payload):'')
           }else if(windowForCopy&&result?.state==='captured'&&Object.keys(result).length===3&&
               validReview(result.copyId)&&sameProgram(captureProjection(payload),program)){

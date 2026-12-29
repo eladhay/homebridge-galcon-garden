@@ -342,8 +342,17 @@ Leave the editor open while Save connects. If the first connection drops before 
 **Never repeat an uncertain Save.** The timer may already hold the change. Check the water and use the local shutoff if needed. Preserve the [private records](../SECURITY.md#private-schedule-access). A pending receipt blocks new captures and changes.
 
 1. Reopen Plugin Config on the same installation and account with the original saved **Status only** link. Set the original garden time zone and start hour. Under **Remember a timer program**, choose **Find remembered plans**. Even after a stopped save, check for a receipt. **No pending receipt** tells you nothing about the current program. Read it independently.
-2. For a pending save, wait **nine minutes after the attempt ends**. Choose **Verify an interrupted save**. Check the original and proposed programs in that order. Today and tomorrow refer to the original choices. If either program is Cyclic, leave time to finish both checks before midnight in the garden’s time zone. A Cyclic result needs verification on the day of the attempt, even for a cycle due tomorrow.
-3. Choose **Verify without saving**. Garden checks the timer on two new connections. It normally closes the receipt when the complete original or proposed program matches twice. For a calculated one-minute switch, read the extra recovery conditions below before verifying. Check the next start separately. After midnight, a Cyclic result cannot establish the original first day. If the result is unclear or access is blocked, leave the receipt intact and seek [private help](../SECURITY.md#report-a-concern-privately). Never delete records or try another save to diagnose the first one.
+2. For a pending save, wait **nine minutes after the attempt ends**. Choose **Verify an interrupted save**. Check the **From** and **To** programs in that order. Today and tomorrow refer to the original choices. If either program is Cyclic, leave time to finish both checks before midnight in the garden’s time zone. A Cyclic result needs verification on the day of the attempt, even for a cycle due tomorrow.
+3. Choose **Verify without saving**. Garden checks the timer on two new connections. It normally closes the receipt when the complete **From** or **To** program matches twice. For a calculated one-minute switch, read the extra recovery conditions below before verifying. Check the next start separately. After midnight, a Cyclic result cannot establish the original first day. If the result is unclear or access is blocked, leave the receipt intact and seek [private help](../SECURITY.md#report-a-concern-privately). Never delete records or try another save to diagnose the first one.
+
+**Read the result for this attempt.** Suppose you shortened the schedule to one minute for a test and then asked to restore 15 minutes. If you lost the reply, either of these results can close the receipt.
+
+| What both readings matched | What the timer holds |
+| --- | --- |
+| Plan from before this save | The one-minute setting is still in place. Check the stored program before reviewing a separate change. |
+| Requested plan | The duration is 15 minutes. Use [Check first saved plan](#check-first-saved-plan) to compare the rest of the program with the first capture. |
+
+Verification reads the timer without sending another save. It cannot tell you whether water ran.
 
 **If midnight passed during a switch**, reopen Plugin Config and use **Find remembered plans** again. The lookup date is the day of your check. A match shows the stored program. It cannot establish which action put it there or whether water ran.
 

@@ -593,7 +593,8 @@ test('a fresh lookup the following day can verify either Weekly side without a n
     await f('learn-action').onclick(trusted)
     const note=f('learn-result').textContent
     if(found){
-      a.ok(note.includes('match the '+side+' program. The receipt is closed. Weekly · 1 min per run.'))
+      const plan=side==='original'?'plan from before this save':'requested plan'
+      a.ok(note.includes('match the '+plan+'. The receipt is closed. Weekly · 1 min per run.'))
       a.match(note,/A longer duration requires a separate change/)
       a.equal(f('learn-action').disabled,true)
     }else{

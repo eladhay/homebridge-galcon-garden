@@ -191,10 +191,10 @@ async function receipt(before,after,mask=1,options={}){
   await f('learn-list').onclick(click)
   return {...ui,verify:()=>f('learn-action').onclick(click)}
 }
-for(const [prefix,current,proposed,kind] of [
+for(const side of ['original','proposed'])for(const [prefix,current,proposed,kind] of [
   ['wp',101,159,'duration'],['wp',12759,6459,'repeat'],
   ['cp',615,601,'duration'],['cp',302,402,'repeat']
-])test(prefix+' '+kind+' receipt describes the actual plan and only offers the original direction',async()=>{
+])test(prefix+' '+kind+' receipt describes the '+side+' plan and only offers the original direction',async()=>{
   const cyclic=prefix==='cp',field=cyclic?'cycle_plan':'weekly_plan'
   const before=prefix+'-'+current,after=prefix+'-'+proposed
   const {field:f,verify,state}=await receipt(before,after,cyclic?256:1)
@@ -209,12 +209,20 @@ for(const [prefix,current,proposed,kind] of [
     a.equal(f('learn-'+id).disabled,true)
     a.ok(f('learn-list-result').textContent.includes(label+' '+text))
   }
-  state.answer=()=>({state:'proposed'})
+  a.equal(f('learn-from-label').textContent,'Plan before this save')
+  state.answer=()=>({state:side})
   await verify()
   a.deepEqual(state.calls,[['/catalog-program',{...context,confirm:'catalog-program'}],
     ['/recover-program',{...context,field,current,proposed,nextDay:cyclic,confirm:'recover-program'}]])
   a.equal(state.writes,0)
-  a.ok(f('learn-result').textContent.includes((cyclic?'Cyclic':'Weekly')+' · '+proposed%100+' min per run.'))
+  const prior=side==='original',value=prior?current:proposed
+  const note=f('learn-result').textContent
+  a.ok(note.includes((cyclic?'Cyclic':'Weekly')+' · '+value%100+' min per run.'))
+  if(kind==='duration')a.ok(note.includes((prior?'Requested':'Previous')+' duration was '+(prior?proposed:current)%100+' min.'))
+  else a.doesNotMatch(note,/duration was/)
+  const repeat=Math.floor(value/100)
+  const matched=cyclic?'Every '+repeat+' days':describe(false,repeat)
+  a.ok(f('learn-result').textContent.includes(matched+'.'))
   a.ok(!f('learn-from').options.some(item=>item.value===before))
   a.ok(!f('learn-to').options.some(item=>item.value===after))
 })

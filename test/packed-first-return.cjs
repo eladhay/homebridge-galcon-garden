@@ -15,8 +15,9 @@ module.exports=async function checkReturns({browser,options,contextOptions,route
   const samples=process.argv.includes('--capture-first-plan')&&process.env.GARDEN_SAMPLES
   if(samples)await fs.mkdir(samples,{mode:0o700})
   const results=[]
-  for(const kind of ['weekly','cyclic','preview-only']){
-    const cyclic=kind==='cyclic',edits=kind!=='preview-only'
+  for(const kind of ['weekly','cyclic','preview-only','original','proposed']){
+    const interrupted=kind==='original'||kind==='proposed'
+    const cyclic=kind==='cyclic',edits=!interrupted&&kind!=='preview-only'
     const block={platform:'GalconGarden',name:'Sample Garden',enabled:true,enableControl:false,
       duration:60,maximumDuration:300,...peer,...edits?{enableScheduleEdits:true}:{}}
     const store=await fileStore(options),file=store.configPath
@@ -41,7 +42,14 @@ module.exports=async function checkReturns({browser,options,contextOptions,route
           calls.push(path)
           if(path==='/catalog-program'){
             assert.deepEqual(body,{...point,confirm:'catalog-program'})
+            if(interrupted)return {state:'catalog',mask:1,before:'wm-1',after:'wm-15'}
             return {state:'catalog',mask:cyclic?8192:1,...cyclic?{seed:13}:{},before:'-',after:'-'}
+          }
+          if(interrupted){
+            assert.equal(path,'/recover-program')
+            assert.deepEqual(body,{...point,field:'weekly_minutes',current:1,proposed:15,
+              nextDay:false,confirm:'recover-program'})
+            return {state:kind}
           }
           assert.ok(edits)
           if(path==='/cancel-change'){
@@ -72,6 +80,27 @@ module.exports=async function checkReturns({browser,options,contextOptions,route
       await save.waitFor()
       await open('gg-programs')
       await field('planZone').selectOption('UTC')
+      if(interrupted){
+        // Check a lost return with editing disabled, in the narrow dashboard.
+        await open('gg-learn')
+        await field('gg-learn-hour').selectOption('9')
+        await field('gg-learn-list').click()
+        await field('gg-learn-list-result').filter({hasText:/From .*1 min\s+To .*15 min/}).waitFor()
+        assert.equal(await field('gg-learn-from-label').textContent(),'Plan before this save')
+        const verify=field('gg-learn-action'),note=field('gg-learn-result')
+        await verify.click()
+        await note.filter({hasText:'The receipt is closed.'}).waitFor()
+        const text=await note.innerText()
+        assert.match(text,kind==='original'?/before this save.*1 min per run.*Requested duration was 15 min/:
+          /requested plan.*15 min per run.*Previous duration was 1 min/)
+        assert.ok(await note.evaluate(el=>el.scrollWidth<=el.clientWidth+1))
+        assert.ok(await verify.isDisabled()&&await save.isDisabled())
+        assert.deepEqual(calls,['/catalog-program','/recover-program'])
+        assert.equal(probes+state.saves+state.lookups,0)
+        assert.equal(await fs.readFile(file,'utf8'),profile)
+        results.push({kind,probes,reviewed:false,saves:0})
+        continue
+      }
       await open('gg-stored')
       // On a narrow page the preview and reader live in separate panels.
       // Bring the newly opened reader into view before the single real click.

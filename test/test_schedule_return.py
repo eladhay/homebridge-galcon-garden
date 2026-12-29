@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_schedule_catalog as catalog
@@ -98,6 +99,84 @@ class ReopenedProgram(unittest.TestCase):
                 self.assertEqual((self.root/'weekly').read_bytes(), original)
                 self.assertEqual((self.root/'weekly-1').read_bytes(), short)
         self.confirm_return(duration, [ONE_WEEK] + [frame for _, frame in steps])
+
+    def test_interrupted_return_checks_the_requested_side_with_editing_off_and_never_replays(self):
+        # Two possible results of the same interrupted return. Even the
+        # earlier plan in this transaction differs from the first capture.
+        duration = self.open_week()
+        original = (self.root/'weekly').read_bytes()
+        self.change(duration, ONE_WEEK)
+        back = reverse(duration)
+        self.change(back, fake.WEEK, lost=True)
+        self.save_edit_permission(False)
+        self.timer.connections.clear()
+        pending = dict(back, action='recover')
+        self.assertEqual(self.first(), 'pending')
+        self.assertEqual(self.panel.invoke(pending), 'wait')
+        self.assertFalse(self.timer.connections)
+        self.timer.pause(520)
+        with self.assertRaises(catalog.BLOCKED):
+            self.panel.invoke(dict(duration, action='recover'))
+        self.assertFalse(self.timer.connections)
+        self.assertEqual(self.panel.invoke(pending), 'proposed')
+        self.assertEqual([link.writes() for link in self.timer.connections], [[fake.REQ], [fake.REQ]])
+        self.assertTrue(all(link.fileno() == -1 for link in self.timer.connections))
+        self.assertEqual((self.root/'weekly').read_bytes(), original)
+        self.confirm_return(duration, (ONE_WEEK, fake.WEEK))
+
+    def test_interrupted_return_still_short_is_the_before_side_not_the_first_capture(self):
+        duration = self.open_week()
+        self.change(duration, ONE_WEEK)
+        back = reverse(duration)
+        self.change(back, fake.WEEK, lost=True)
+        # The test timer received the request but still reports the short
+        # plan. Verify the readings, not delivery of the request.
+        self.timer.program = ONE_WEEK
+        self.save_edit_permission(False)
+        self.timer.connections.clear()
+        self.timer.pause(520)
+        pending = dict(back, action='recover')
+        self.assertEqual(self.panel.invoke(pending), 'original')
+        self.assertEqual([link.writes() for link in self.timer.connections], [[fake.REQ], [fake.REQ]])
+        self.assertTrue(all(link.fileno() == -1 for link in self.timer.connections))
+        self.timer.connections.clear()
+        self.assertEqual(self.panel.invoke(pending), 'clear')
+        with self.assertRaisesRegex(fake.Halt, '^schedule-edits$'):
+            self.panel.invoke(back)
+        self.assertFalse(self.timer.connections)
+        self.assertEqual(self.first(), 'weekly-short')
+        self.assertEqual(self.timer.program, ONE_WEEK)
+        self.assertEqual(self.timer.saves, [b'\x12\r\0' + x for x in (ONE_WEEK, fake.WEEK)])
+        # Only a separately authorized new review may now finish the return.
+        self.save_edit_permission(True)
+        self.change(back, fake.WEEK)
+        self.confirm_return(duration, (ONE_WEEK, fake.WEEK, fake.WEEK))
+
+    def test_interrupted_return_with_conflicting_reads_keeps_the_receipt(self):
+        duration = self.open_week()
+        self.change(duration, ONE_WEEK)
+        back = reverse(duration)
+        self.change(back, fake.WEEK, lost=True)
+        self.save_edit_permission(False)
+        self.timer.pause(520)
+        self.timer.connections.clear()
+        pending = dict(back, action='recover')
+        before = self.api.lookup()
+        with patch.object(self.timer, 'read', side_effect=lambda i: fake.WEEK if i == 0 else ONE_WEEK):
+            with self.assertRaisesRegex(fake.Halt, '^record-mismatch$'):
+                self.panel.invoke(pending)
+        # The second connection fails on its first program read, before
+        # a status request. Neither connection can repeat the save.
+        self.assertEqual([link.writes() for link in self.timer.connections], [[fake.REQ], []])
+        reads = [p for p in self.timer.connections[1].sent if p[0] == 10]
+        self.assertEqual(reads, [b'\n\r\0'])
+        self.assertTrue(all(link.fileno() == -1 for link in self.timer.connections))
+        self.assertEqual(self.api.lookup(), before)
+        self.assertEqual(self.first(), 'pending')
+        self.timer.connections.clear()
+        self.assertEqual(self.panel.invoke(pending), 'proposed')
+        self.assertEqual([link.writes() for link in self.timer.connections], [[fake.REQ], [fake.REQ]])
+        self.confirm_return(duration, (ONE_WEEK, fake.WEEK))
 
     def test_lost_duration_reply_reconciles_read_only_then_needs_a_new_grant_to_restore(self):
         duration = self.open_week()

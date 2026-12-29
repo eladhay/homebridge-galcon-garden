@@ -4,7 +4,7 @@
 
 Bring one **Galcon GL7001A** irrigation timer into **Apple Home** through Homebridge. Check the valve, review a watering plan and see which starts might get rain. If you enable manual watering, Home can also start a timed run and stop it early.
 
-**Source preview 0.3.0-preview.26** · The npm package remains private and `UNLICENSED`.
+**Source preview 0.3.0-preview.27** · The npm package remains private and `UNLICENSED`.
 
 **Before installing**, check that the Linux Homebridge server has a Bluetooth LE adapter within direct range of the timer and a reliable network connection. A phone or home hub cannot relay this Bluetooth connection. To explore the controls without a timer, [try the offline editor](#try-the-editor-offline).
 

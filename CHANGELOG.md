@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.27 · Source preview
+
+- After an interrupted save, Plugin Config distinguishes the plan in effect before that attempt from the requested plan. A match with either one leaves the first remembered plan unchanged.
+- Duration results show both values. Repeat results show the matched Weekly days or Cyclic interval.
+
 ## 0.3.0-preview.26 · Source preview
 
 - Compare Bluetooth status, manual watering and schedule edits [before saving a linked timer](docs/CONFIG.md#allow-schedule-edits). **When opened** stays fixed while **Proposed** reflects your choices.

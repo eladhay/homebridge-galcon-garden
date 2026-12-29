@@ -63,7 +63,7 @@ async function check(tmp) {
     const count=runPythonSuite('test/test_schedule_return.py',{cwd:copy,env:process.env},result=>{
       assert.equal(result.trimEnd().split('\n').pop(),'OK')
     })
-    assert.equal(count,3)
+    assert.equal(count,6)
     console.log('Packed schedule round trips',count)
   }
   stage='settings checks'

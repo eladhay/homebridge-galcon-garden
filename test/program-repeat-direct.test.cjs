@@ -271,6 +271,8 @@ for(const [prefix,field,current,proposed,minutes,nextDay] of [
   a.deepEqual(state.calls,[['/catalog-program',{...context,confirm:'catalog-program'}],
     ['/recover-program',{...context,field,current,proposed,nextDay,confirm:'recover-program'}]])
   a.ok(f('learn-result').textContent.includes((nextDay?'Cyclic':'Weekly')+' · '+minutes+' min per run.'))
+  const matched=nextDay?'Every '+current+' days':names(current)
+  a.ok(f('learn-result').textContent.includes(matched+'.'))
   a.ok(!f('learn-from').options.some(o=>o.value.startsWith(prefix+'-')))
   a.ok(!f('learn-to').options.some(o=>o.value.startsWith(prefix+'-')))
   a.equal(state.writes,0)

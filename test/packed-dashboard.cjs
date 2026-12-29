@@ -95,7 +95,7 @@ function channel(name,state){
         const packet=JSON.parse(item.slice(uiEvent.length))
         const requestId=packet[1]?.requestId
         assert.match(requestId,/^[1-9]\d*-[a-z0-9]+$/)
-        if(state.returning&&['/catalog-program','/review-change','/cancel-change'].includes(packet[1].path)){
+        if(state.returning&&['/catalog-program','/recover-program','/review-change','/cancel-change'].includes(packet[1].path)){
           const {path,body}=packet[1]
           assert.deepEqual(packet,['request',{action:'request',path,body,requestId}])
           const data=state.returning(path,body)

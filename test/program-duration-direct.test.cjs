@@ -166,6 +166,25 @@ for(const [prefix,mask,field,nextDay,extra] of [
   a.ok(!f('learn-to').options.some(item=>item.value===prefix+'-1'))
   a.equal(state.writes,0)
 })
+for(const reply of ['original','proposed'])test('interrupted Weekly return shows the timer duration after verification · '+reply,async()=>{
+  const {state,verify,field:f}=await lookup('wm-1','wm-15')
+  a.match(f('learn-list-result').textContent,/From .*1 min\nTo .*15 min/)
+  state.answer=()=>({state:reply})
+  await verify()
+  const note=f('learn-result').textContent
+  a.doesNotMatch(note,/original program|first captured|Program stored|restored/i)
+  if(reply==='original'){
+    a.match(note,/before this save.*receipt is closed.*Weekly · 1 min per run[.] Requested duration was 15 min[.]/)
+  }else{
+    a.match(note,/requested plan.*receipt is closed.*Weekly · 15 min per run[.] Previous duration was 1 min[.]/)
+  }
+  a.equal(f('learn-action').disabled,true)
+  await verify()
+  a.deepEqual(state.calls,[['/catalog-program',{...context,confirm:'catalog-program'}],
+    ['/recover-program',{...context,field:'weekly_minutes',current:1,proposed:15,nextDay:false,confirm:'recover-program'}]])
+  a.equal(state.writes,0)
+})
+
 test('unknown duration receipts, unremembered anchors and mixed routes produce no recovery',async()=>{
   for(const [before,after,mask] of [
     ['wm-01','wm-2'],['wm-0','wm-1'],['wm-1','wm-60'],['wm-15','wm-15'],['wm-15','weekly-14'],

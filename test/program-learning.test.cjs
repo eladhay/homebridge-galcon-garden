@@ -65,7 +65,10 @@ for(const [before,after,field,current,proposed,nextDay] of [
   state.answer=()=>({state:'original'})
   await run()
   a.deepEqual(state.calls,[['/recover-program',{...shape,field,current,proposed,nextDay,confirm:'recover-program'}]])
-  a.match(message(),/original program/)
+  a.match(message(),/plan from before this save/)
+  a.doesNotMatch(message(),/original program|first captured/)
+  if(field==='minute')a.ok(message().includes('Start 4 at 06:0'+current))
+  if(field==='interval')a.ok(message().includes('Every '+current+' days.'))
   const mode=before.startsWith('weekly')?'Weekly':'Cyclic'
   const minutes=before==='weekly-1'||before==='today-3-short'?1:before==='weekly-14'?14:15
   a.ok(message().includes(mode+' · '+minutes+' min per run.'),message())

@@ -1,6 +1,10 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.26`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
+**Source preview `0.3.0-preview.27`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
+
+## Read an interrupted return
+
+[Verify an interrupted save](CONFIG.md#verify-an-interrupted-save) compares the stored schedule with both sides of the last attempt. If a change back to a longer duration was interrupted, the earlier setting can still be the short test plan. A separate first-plan check compares the complete program with the first capture.
 
 ## Review permissions before saving
 
