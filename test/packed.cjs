@@ -45,6 +45,27 @@ async function check(tmp) {
   const help=execFileSync(process.env.PYTHON||'python3',['-ISB',join(dest,'setup/weekly.py')],{
     encoding:'utf8',cwd:tmp,timeout:10000,stdio:['ignore','pipe','inherit']})
   assert.match(help,/No connection attempted/)
+  if(process.argv.length===2){
+    stage='installed schedule round trips'
+    // Only the test fixtures come from the checkout. Keep them outside the
+    // installation, and let isolated Python resolve all runtime imports from
+    // a private copy of what npm actually installed.
+    const {cpSync,copyFileSync,mkdirSync}=require('node:fs')
+    const {runPythonSuite}=require('./python-suite.cjs')
+    const copy=join(tmp,'schedule-fixture')
+    cpSync(dest,copy,{recursive:true,errorOnExist:true,force:false})
+    mkdirSync(join(copy,'test'))
+    for(const name of ['test_transport','test_schedule_setup','test_schedule_dashboard',
+                       'test_schedule_catalog','test_schedule_first','test_schedule_return']){
+      copyFileSync(join(root,'test',name+'.py'),join(copy,'test',name+'.py'))
+    }
+    copyFileSync(join(root,'diagnostics','test_read.py'),join(copy,'diagnostics','test_read.py'))
+    const count=runPythonSuite('test/test_schedule_return.py',{cwd:copy,env:process.env},result=>{
+      assert.equal(result.trimEnd().split('\n').pop(),'OK')
+    })
+    assert.equal(count,3)
+    console.log('Packed schedule round trips',count)
+  }
   stage='settings checks'
   const weekly=await require('./packed-weekly.cjs')(tmp,dest)
   console.log('Packed settings child',weekly)

@@ -19,3 +19,9 @@ On Node 24, Verify runs the installed dashboard and local registry tests against
 ```
 
 The card tests open the unmodified dashboard with the installed private manifest and two **simulated** registry and directory responses. A private card can show a lone @ in either dashboard. With matching sample registry data, both display the maintainer. In 5.31.0 the handle links to the GitHub profile. Plugin Config must still display the linked author and all three support links. Only the simulated verified listing opens the donation menu. The test checks the icons and destinations without visiting the providers. Recheck the actual card after publication and directory acceptance. This fixture exercises a sample session with child recommendations off. Check sign-in and child creation separately.
+
+## Weekly and Cyclic restoration
+
+Run `node test/packed.cjs` in the same disposable checkout. Each Verify job runs this check after the source tests. It installs the private package offline and copies only the test fixtures alongside a separate copy of that installation. The three tests use the installed Python schedule handlers with a simulated timer and simulated review approval. They cover the Weekly duration, a return through Cyclic and a lost reply after saving. They reopen the same profile, reject stale permission settings and check the complete original record over two independent simulated connections after editing is disabled.
+
+A successful result says nothing about Bluetooth reception, actual water flow or calendar timing. The dashboard checks above cover browser behavior separately.
