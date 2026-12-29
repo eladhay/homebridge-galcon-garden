@@ -1,3 +1,26 @@
+// A list of draft starts is useful even when the timer gives no release time.
+// Do not attach a weather decision to any later start in this list.
+function showDraftCalendar(container,Plan,value,now,latest){
+  container.replaceChildren()
+  let days
+  try{days=Plan.draftCalendar(value,now,latest).days}catch{}
+  container.hidden=false
+  if(!days){
+    const warning=document.createElement('div')
+    warning.textContent='Check both dates in Galcon BT. Garden cannot confirm the timing of every draft start.'
+    container.append(warning)
+    return
+  }
+  days.forEach(({date,times},index)=>{
+    const label=document.createElement('strong'),row=document.createElement('div')
+    label.textContent=(index?'Tomorrow':'Today')+' · '+date
+    row.textContent=times.length?times.length+(times.length===1?' start':' starts')+' · '+times.join(' · '):
+      index?'No draft starts':'No draft starts left today'
+    container.append(label)
+    container.append(row)
+  })
+}
+
 // Use only a local calendar and the page's existing weather assessment.
 // The length is a viewing preference, never a timer setting.
 function pausePanel($,Plan,Rain,refresh){
@@ -14,6 +37,7 @@ function pausePanel($,Plan,Rain,refresh){
     '<div class="pauseBox"><strong id="pauseSummary" role="status"></strong>'+
     '<p id="pauseRain"></p><p id="pauseNote"></p>'+
     '<p role="status"><b id="pauseTiming"></b> <span id="pauseWhen"></span></p>'+
+    '<div id="pauseCalendar" class="draftCalendar" hidden></div>'+
     '<div id="pauseDays"></div><p id="pauseNext"></p></div>'+
     '<div id="pauseCompare" hidden><p id="pauseOffer"></p>'+
     '<button type="button" id="pauseFirst" aria-describedby="pauseOffer">Compare first start only</button></div>'+
@@ -72,6 +96,7 @@ function pausePanel($,Plan,Rain,refresh){
     if(first.utc<=latest)return review('A draft run may already be in progress. Check the timer in Galcon BT.')
     const label=row=>row.date+' at '+row.at
     const following=next&&!next.reason&&next.utc>first.utc
+    showDraftCalendar($('pauseCalendar'),Plan,value,now,latest)
     $('pauseSummary').textContent='Suspension end unknown'
     $('pauseNote').textContent='A day count or an “Until” date without a time cannot tell you which draft starts Rain off would skip.'
     $('pauseNext').textContent='Next draft start · '+label(first)+
@@ -156,6 +181,8 @@ function pausePanel($,Plan,Rain,refresh){
     $('pauseRain').textContent=$('pauseNext').textContent=$('pauseWindow').textContent=''
     $('pauseTiming').textContent=$('pauseWhen').textContent=''
     $('pauseDays').replaceChildren()
+    $('pauseCalendar').hidden=true
+    $('pauseCalendar').replaceChildren()
     offered=undefined
     $('pauseCompare').hidden=true
     $('pauseOffer').textContent=''

@@ -145,12 +145,34 @@ const WeeklyPreview=(()=>{
   function pauseImpact({mode,plan,zone,minutes},now,length){
     const fixed=typeof length==='string'&&!/^\d+$/.test(length)
     if(!['weekly','cyclic'].includes(mode)||(!fixed&&![6,12,24,48,72].includes(length)))throw Error('pause')
-    const generate=mode==='weekly'?weekly:cyclic
     bounds(now,minutes,1,mode==='weekly'?180:1439)
-    const options={...plan,zone,minutes}
     const clock=calendar(zone,now)
-    const start=now,end=fixed?fixedEnd(clock,length):now+length*60*MIN
+    const end=fixed?fixedEnd(clock,length):now+length*60*MIN
     if(!Number.isSafeInteger(end)||end<=now||end-now>3*DAY)return {reason:'expiry'}
+    return startsInRange({mode,plan,zone,minutes},clock,now,end,false)
+  }
+  // A day count has no verified release minute. List two calendar dates in
+  // the garden zone without choosing an expiry or predicting a skipped run.
+  function draftCalendar(value,now,latest=now){
+    const {mode,minutes,zone}=value
+    if(!['weekly','cyclic'].includes(mode))throw Error('draft')
+    bounds(now,minutes,1,mode==='weekly'?180:1439)
+    const clock=calendar(zone,now)
+    const day=clock.local-clock.local%DAY
+    if(!Number.isSafeInteger(latest)||latest<now||latest-now>=DAY||
+        stamp(clock.wall(latest))!==stamp(day))return {reason:'clock'}
+    const end=clock.resolve(day+2*DAY)?.utc
+    if(!end||end<=latest||end>=Date.UTC(2100,0,1))return {reason:'clock'}
+    const range=startsInRange(value,clock,now,end,true)
+    if(range.reason)return range
+    if(range.rows[0]?.utc<=latest)return {reason:'underway'}
+    return {days:[stamp(day),stamp(day+DAY)].map(date=>({
+      date,times:range.rows.filter(r=>r.date===date).map(r=>r.at)
+    }))}
+  }
+  function startsInRange({mode,plan,zone,minutes},clock,now,end,calendarOnly){
+    const generate=mode==='weekly'?weekly:cyclic
+    const options={...plan,zone,minutes}
     // Look back far enough to include any run that may still be underway.
     let cursor=now-minutes*MIN
     const offset=t=>clock.wall(t)-Math.floor(t/MIN)*MIN
@@ -171,14 +193,16 @@ const WeeklyPreview=(()=>{
         }else{
           if(!Number.isSafeInteger(row.utc)||row.utc<=cursor)throw Error('clock')
           if(row.utc<=now)return {reason:'underway'}
-          if(row.utc===endMinute)return {reason:'boundary'}
+          // The next midnight is outside the calendar. An actual pause ending
+          // in a start minute still requires a timing review.
+          if(row.utc===endMinute&&!calendarOnly)return {reason:'boundary'}
           if(row.utc<endMinute){
             rows.push(row)
             cursor=row.utc
             continue
           }
         }
-        return {start,end,rows,totalMinutes:minutes*rows.length,next:row}
+        return {start:now,end,rows,totalMinutes:minutes*rows.length,next:row}
       }
     }
     throw Error('clock')
@@ -211,6 +235,6 @@ const WeeklyPreview=(()=>{
     if(!Number.isSafeInteger(context.observed)||context.observed>context.at||context.at-context.observed>=1500)return 'stale'
     return 'example'
   }
-  return Object.freeze({dates,assess,weekly,cyclic,localDate,firstDay,startInDays,pauseImpact,firstPauseEnd})
+  return Object.freeze({dates,assess,weekly,cyclic,localDate,firstDay,startInDays,pauseImpact,firstPauseEnd,draftCalendar})
 })()
 if(typeof module!=='undefined')module.exports=WeeklyPreview

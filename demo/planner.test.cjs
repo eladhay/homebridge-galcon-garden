@@ -301,3 +301,42 @@ test('an exact pause end must name a single real future minute within 72 hours',
   }
   a.deepEqual(pauseImpact(plan,at('2027-10-31T00:51'),'2027-10-31T02:30'),{reason:'expiry'})
 })
+
+const {draftCalendar}=require('./planner')
+test('day-only advice groups remaining starts by the garden date, independently of UTC',()=>{
+  const value={mode:'weekly',minutes:4,zone:'Asia/Kathmandu',
+    plan:{days:[5,6,0],starts:['23:05','00:00','19:25','10:00']}}
+  const now=at('2027-01-01T19:00')
+  a.deepEqual(draftCalendar(value,now),{days:[
+    {date:'2027-01-02',times:['10:00','19:25','23:05']},
+    {date:'2027-01-03',times:['00:00','10:00','19:25','23:05']}
+  ]})
+  value.plan.days=[1]
+  a.deepEqual(draftCalendar(value,now),{days:[
+    {date:'2027-01-02',times:[]},{date:'2027-01-03',times:[]}
+  ]})
+})
+test('an hourly Cyclic draft shows every remaining start and never includes the next midnight',()=>{
+  const value={mode:'cyclic',minutes:5,zone:'UTC',
+    plan:{first:'2027-01-01',at:'00:00',unit:'hours',every:1}}
+  const {days}=draftCalendar(value,at('2027-01-01T00:06'))
+  a.deepEqual(days.map(d=>d.times.length),[23,24])
+  a.equal(days[0].times[0],'01:00')
+  a.equal(days[1].times[0],'00:00')
+  a.equal(days[1].times[23],'23:00')
+  value.plan={first:'2027-01-02',at:'07:15',unit:'days',every:3}
+  a.deepEqual(draftCalendar(value,at('2027-01-01T23:59')).days.map(d=>d.times),[[],['07:15']])
+})
+test('calendar withholds partial results across starts, date changes, clock conflicts and an active run',()=>{
+  const value={mode:'weekly',minutes:6,zone:'UTC',
+    plan:{days:[0,1,2,3,4,5,6],starts:[null,'08:00',null,null]}}
+  const run=at('2027-01-02T08:00')
+  for(const [now,end] of [[run,run],[run-1,run],[run+359999,run+359999]])
+    a.deepEqual(draftCalendar(value,now,end),{reason:'underway'})
+  a.deepEqual(draftCalendar(value,run+360000).days.map(d=>d.times),[[],['08:00']])
+  const night=at('2027-01-03T00:00')
+  for(const [now,end] of [[night-1,night],[night,night-1],[night,Infinity]])
+    a.deepEqual(draftCalendar(value,now,end),{reason:'clock'})
+  for(const now of ['2027-03-13T18:00','2027-11-06T18:00'])
+    a.deepEqual(draftCalendar({...value,zone:'America/New_York'},at(now)),{reason:'clock'})
+})

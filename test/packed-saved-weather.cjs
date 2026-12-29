@@ -234,8 +234,15 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
           if(!cyclic){
             assert.match(await field('areaDetail').textContent(),/12 mm.*60%.*2 mm/)
             await picture('areaResult','saved-weather-decision')
+            await open('areaDates')
+            const dates=field('areaCalendar')
+            await dates.waitFor()
+            assert.match(await dates.textContent(),/Today.*2027-01-01.*1 start.*07:00.*Tomorrow.*2027-01-02.*No draft starts/)
+            assert(await dates.evaluate(el=>el.scrollWidth<=el.clientWidth))
+            assert.equal(await field('areaVerdict').textContent(),'Rain threshold met')
           }
           if(cyclic){
+            assert(await field('areaDates').isHidden())
             const labels=await field('occurrences').locator('.planRow small').allTextContents()
             assert.deepEqual(labels,['Recheck','Recheck','Review'])
             await picture('occurrences','saved-weather-result')
@@ -252,6 +259,8 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
       }
       assert(await field('areaResult').isHidden())
       assert.equal(await field('areaBasis').textContent(),'')
+      assert(await field('areaDates').isHidden())
+      assert.equal(await field('areaCalendar').textContent(),'')
       assert.deepEqual(events,expected)
       assert.equal(state.lookups,mismatch||changed?0:1)
       assert(await save.isDisabled())

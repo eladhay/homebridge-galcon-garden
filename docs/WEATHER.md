@@ -75,6 +75,8 @@ After a successful timer check, look under **Check weather here**. The result co
 
 **Rain threshold met** in this sample means that 12 mm counted toward a 2 mm target. **No pause sent** means the timer can still water. Before changing anything in Galcon BT, check [Rain off and the next irrigation](#check-pause-coverage). Leave an existing pause in place if you are unsure who set it. **Below rain threshold** gives no assurance that the valve will open.
 
+When the timer matches and the result says **Rain threshold met**, expand **Draft starts today and tomorrow**. Each date lists the remaining starts in the garden time zone. For example, if a Weekly plan starts at 07:00 on both selected dates, you’ll see 07:00 on each row before today’s start. The rain result above the list applies only to the first start. Opening the list makes no extra weather request and sends nothing to the timer.
+
 **Check closer to the start** shows when the two-hour window opens in the garden time zone. Request a new check then if you want updated advice. The message creates no reminder or automatic request. If the first start lacks complete hourly coverage, Garden withholds the comparison even if a later start has data.
 
 A match describes one visit. Editing the plan, starting a different timer check, closing the panel or leaving the page clears it. A Cyclic match also ends when the garden date changes. The forecast can remain available for the draft. To compare again, start a new check.
@@ -116,7 +118,7 @@ If **Read stored program** cannot confirm idle and suggests checking Rain off, *
 
 A pause on a controller can affect several starts. The planner models the timing only. A choice shown here does not establish that the timer offers it or resumes automatically.
 
-If **Rain off** shows a day count or an **Until** date without a time, choose **Check pause coverage → Days or date · no time**. A matching Weekly or Cyclic forecast can still show whether rain meets your threshold. Garden hides the separate one-start example until you choose a timed preview. Garden clears the earlier estimate and lists upcoming draft starts. A date alone cannot tell you which starts will be skipped. Leave **Exact end time** for cases where you know the release time. Do not assume midnight or count 24 hours per day.
+If **Rain off** shows a day count or an **Until** date without a time, choose **Check pause coverage → Days or date · no time**. A matching Weekly or Cyclic forecast can still show whether rain meets your threshold. Garden hides the separate one-start example until you choose a timed preview. Garden lists the remaining starts today and tomorrow, plus the next two draft starts even if they fall later. If a run may already be underway or the clocks change, check the dates in Galcon BT. A date alone cannot tell you which starts will be skipped. Leave **Exact end time** for cases where you know the release time. Do not assume midnight or count 24 hours per day.
 
 To check an existing pause on a GL7001A, follow these steps.
 

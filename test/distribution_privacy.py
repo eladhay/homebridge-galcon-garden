@@ -306,7 +306,7 @@ RAIN_SETUP = {
     'homebridge-ui/rain/catalog.cjs': 'ed547a970e2d459d72a7271f33e8487dd8b7a8c466b44b0525f3cbdc4bf80685',
     'homebridge-ui/rain/config.cjs': 'c9251bbad71e434d0183ffb108c814eefb91ed73f5e971079bd388a9bdfc3e4b',
     'homebridge-ui/rain/draft.js': '0b5032665fcf4914fefe84cba945735ec898a1f5c91447e3c5c1eefbe0a7de25',
-    'homebridge-ui/rain/planner.js': '5d6e1fd56c331336bedf065e56c6dac02347c9bc39b7d17f78098ee20cb70d65',
+    'homebridge-ui/rain/planner.js': 'e5814990a9dc4a288ca2c4b372206dfd83401541d9202e0740098f90edd3f789',
     'homebridge-ui/rain/profile.cjs': '07c9bc7a277b6facbf341e9d488949bb805dad2c931fbeabcb6251c41854a2fa',
     'homebridge-ui/rain/rain.js': '1b2c79f8e7d2674d1eda7f1e4f5fd58c68ebe0c57ffa6af1be3f51ae4e38a07d',
     'homebridge-ui/rain/record.cjs': 'c9b045248e17242b9f3be619e2c3d7538cb2f02c5722825f57ce02b440040624',

@@ -35,3 +35,8 @@
 #areaVerdict{display:block;color:var(--g);font-size:17px;margin:2px 0 4px}
 #areaDetail,#areaStart{font-size:13px}
 #areaGuide{margin-top:9px;padding-top:8px;border-top:1px solid #c5dcd2;font-size:14px}
+#areaDates{margin:0 0 12px;background:#f3f8f5;border:1px solid #cadfd8;border-radius:10px}
+#areaDates[hidden]{display:none}
+#areaDates #areaCalendar{margin:0 12px}
+#areaDates .draftCalendar strong:first-child{border:none;margin:0;padding:0}
+#areaDates p.sub{padding:0 12px;margin-top:8px}

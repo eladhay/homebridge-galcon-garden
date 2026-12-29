@@ -138,7 +138,7 @@ Look for **Weather by Open-Meteo** below the comparison. Garden calculates the r
 
 A mismatch, clock change, stale forecast or missing coverage can prevent a result. The comparison clears after at most five minutes, at the start time or when you leave or edit the plan. It cannot pause a timer.
 
-**If Galcon BT shows an Until date without a time**, choose **Check pause coverage → Days or date · no time**. The forecast stays visible, but the stored program card hides the example end time and the claim that only one start would be skipped. You can still review the next draft starts. [Check the pause in the connected app](WEATHER.md#check-pause-coverage) before relying on the next irrigation.
+**If Galcon BT shows an Until date without a time**, choose **Check pause coverage → Days or date · no time**. The forecast stays visible, but the stored program card hides the example end time and the claim that only one start would be skipped. Review the remaining starts today and tomorrow in the garden time zone. If neither date has a start, the next draft start can still fall later in the week. [Check the pause in the connected app](WEATHER.md#check-pause-coverage) before relying on the next irrigation.
 
 ## Read time left once
 

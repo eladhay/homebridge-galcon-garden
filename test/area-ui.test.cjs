@@ -2271,6 +2271,11 @@ test('a matched forecast names the route, first start and rain rule without prom
     a.equal($('areaVerdict').textContent,'Rain threshold met')
     a.match($('areaDetail').textContent,/12 mm.*60%.*2 mm/)
     a.match($('areaGuide').textContent,/No pause sent.*Rain off.*Next irrigation/)
+    a.equal($('areaDates').hidden,false)
+    a.match($('areaCalendar').children.map(row=>row.textContent).join(' '),/Today.*1 start.*07:00.*Tomorrow/)
+    $('areaDates').open=true
+    $('areaDates').ontoggle()
+    a.equal($('areaResult').hidden,false)
     a.equal(state.writes,0)
     a.equal(state.calls.length,3)
     a.equal(panel.pending(),false)
@@ -2285,6 +2290,7 @@ test('linked checks label a matched draft and never promote an ordinary forecast
     a.equal($('areaResult').hidden,false)
     a.equal($('areaBasis').textContent,'Timer matched this draft')
     a.equal($('areaVerdict').textContent,'Below rain threshold')
+    a.equal($('areaDates').hidden,true)
     a.match($('areaDetail').textContent,/0 mm/)
     a.doesNotMatch($('areaGuide').textContent,/will water|will run|cancel/i)
     a.equal(state.calls.length,1)
@@ -2313,6 +2319,7 @@ test('an early forecast gives the next check time in the garden zone and missing
       a.doesNotMatch($('areaVerdict').textContent||'',/threshold/i)
     }else{
       a.equal($('areaVerdict').textContent,'Check closer to the start')
+      a.equal($('areaDates').hidden,true)
       a.match($('areaGuide').textContent,/05:00.*UTC/)
       a.doesNotMatch($('areaDetail').textContent,/mm/)
     }
@@ -2342,6 +2349,9 @@ test('a weather match cannot follow later starts or survive a new visit, timer c
     if(['clock','hidden','silent'].includes(cause))pageEvents.visibilitychange()
     a.equal($('areaResult').hidden,true,cause)
     a.equal($('areaGuide').textContent,'',cause)
+    a.equal($('areaDates').hidden,true,cause)
+    a.equal($('areaDates').open,false,cause)
+    a.equal($('areaCalendar').children.length,0,cause)
     if(cause==='pause')a.match($('areaStatus').textContent,/pause may be active/i)
     a.equal(state.writes,0)
     a.equal(state.calls.length,3,cause)

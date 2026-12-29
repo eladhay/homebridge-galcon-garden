@@ -20,6 +20,9 @@ __RAIN_WINDOW__
     '<div id="areaResult" role="status" aria-atomic="true" hidden>'+
     '<div id="areaBasis"></div><strong id="areaVerdict"></strong>'+
     '<div id="areaStart"></div><div id="areaDetail"></div><div id="areaGuide"></div></div>'+
+    '<details id="areaDates" hidden><summary>Draft starts today and tomorrow</summary>'+
+    '<div id="areaCalendar" class="draftCalendar"></div>'+
+    '<p class="sub">The rain result above covers the first start only. Check Galcon BT for the end of a pause.</p></details>'+
     '<label class="check"><input id="areaConsent" type="checkbox" autocomplete="off" disabled aria-describedby="areaPrivacy areaStatus">'+
     '<span>Share this rounded area once with Open-Meteo.</span></label>'+
     '<div class="areaActions"><button type="button" id="areaCheck" disabled>Check now</button>'+
@@ -265,19 +268,27 @@ __RAIN_WINDOW__
   // Keep only the route and local comparison, never the request, area or
   // saved-plan ticket. A timer match describes the check that just ended.
   let result
-  const card=$('areaResult')
+  const card=$('areaResult'),dates=$('areaDates'),calendar=$('areaCalendar')
+  // Recheck the local draft and clocks when opening the list after a wait.
+  dates.ontoggle=()=>{if(dates.open)refreshTiming()}
+  function clearDates(){
+    dates.hidden=true
+    dates.open=false
+    calendar.replaceChildren()
+  }
   const fields=['areaBasis','areaVerdict','areaStart','areaDetail','areaGuide']
   const draftOnly='Forecast ready · Draft only. No current timer comparison.'
   function clearMatch(){
     if(result&&result.receipt===source())status.textContent=rainNotice()||draftOnly
     result=undefined
+    clearDates()
     card.hidden=true
     for(const id of fields)if($(id).textContent)$(id).textContent=''
   }
   function showMatch(view,paint){
     if(!result)return
     const {key,day,slot,here,receipt,savedPlan}=result
-    const latest=observedTime(Date.now(),performance.now(),receipt.began,receipt.tick)
+    const now=Date.now(),latest=observedTime(now,performance.now(),receipt.began,receipt.tick)
     if(!view||view.key!==key||view.slot!==slot||receipt!==source()||!receipt.data||
        document.hidden||!here()||latest>=slot||!sameDay(day,view,latest))return clearMatch()
     if(!paint)return
@@ -305,6 +316,10 @@ __RAIN_WINDOW__
     }
     const values=[savedPlan?'Timer matched the saved plan':'Timer matched this draft',verdict,start,detail,guide]
     fields.forEach((id,i)=>{if($(id).textContent!==values[i])$(id).textContent=values[i]})
+    if(!forecast.refreshBeforeStart&&forecast.decision==='skip'){
+      showDraftCalendar(calendar,Plan,view.draft,now,latest)
+      dates.hidden=false
+    }else clearDates()
     card.hidden=false
   }
   function refresh(paint){

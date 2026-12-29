@@ -2,6 +2,7 @@
 
 ## 0.3.0-preview.32 · Source preview
 
+- A [rain check that meets your threshold](docs/WEATHER.md#read-the-first-result) can show the next two garden dates. The same list is available under **Days or date · no time** without a forecast. Neither view sends a pause.
 - A returning HomeKit reader can now receive a [missed fault clearance](docs/RELEASE.md#when-a-controller-misses-an-update) with the activity fields. This uses a verified reading without repeating a valve command. Apple Home recovery still needs a live check.
 - The [recovery guide](docs/RELEASE.md#read-an-interrupted-return) illustrates how to review a schedule after an interrupted save.
 - The [source-only terminal check](docs/WEATHER.md#check-a-saved-plan-with-plugin-config-closed) reviews a saved plan before asking for a city. With separate approval it compares the timer and requests one forecast. Garden leaves watering unchanged.

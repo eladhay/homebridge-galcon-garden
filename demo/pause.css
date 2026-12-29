@@ -23,3 +23,7 @@
 #pauseDays .pauseTime.skip{background:#e3f1fb;border-color:#b3d2e5;color:#154e70}
 #pauseDays .pauseTime.review{background:#fff3db;border-color:#ebcfa2;color:#764813}
 #pauseCheck #pauseNext:not(:empty){padding-top:8px;font-weight:600;color:#204a3c}
+.draftCalendar{color:#204a3c;line-height:1.55;font-size:14px;font-variant-numeric:tabular-nums}
+.draftCalendar[hidden]{display:none}
+.draftCalendar strong{display:block;padding-top:8px;margin-top:8px;border-top:1px solid #cadfd8}
+.draftCalendar div{overflow-wrap:normal;word-break:normal}

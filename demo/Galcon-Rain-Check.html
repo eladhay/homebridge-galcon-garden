@@ -105,6 +105,10 @@ footer{display:block;margin:-6px 0 15px}
 #pauseDays .pauseTime.skip{background:#e3f1fb;border-color:#b3d2e5;color:#154e70}
 #pauseDays .pauseTime.review{background:#fff3db;border-color:#ebcfa2;color:#764813}
 #pauseCheck #pauseNext:not(:empty){padding-top:8px;font-weight:600;color:#204a3c}
+.draftCalendar{color:#204a3c;line-height:1.55;font-size:14px;font-variant-numeric:tabular-nums}
+.draftCalendar[hidden]{display:none}
+.draftCalendar strong{display:block;padding-top:8px;margin-top:8px;border-top:1px solid #cadfd8}
+.draftCalendar div{overflow-wrap:normal;word-break:normal}
 </style>
 </head>
 <body>
@@ -335,12 +339,34 @@ const WeeklyPreview=(()=>{
   function pauseImpact({mode,plan,zone,minutes},now,length){
     const fixed=typeof length==='string'&&!/^\d+$/.test(length)
     if(!['weekly','cyclic'].includes(mode)||(!fixed&&![6,12,24,48,72].includes(length)))throw Error('pause')
-    const generate=mode==='weekly'?weekly:cyclic
     bounds(now,minutes,1,mode==='weekly'?180:1439)
-    const options={...plan,zone,minutes}
     const clock=calendar(zone,now)
-    const start=now,end=fixed?fixedEnd(clock,length):now+length*60*MIN
+    const end=fixed?fixedEnd(clock,length):now+length*60*MIN
     if(!Number.isSafeInteger(end)||end<=now||end-now>3*DAY)return {reason:'expiry'}
+    return startsInRange({mode,plan,zone,minutes},clock,now,end,false)
+  }
+  // A day count has no verified release minute. List two calendar dates in
+  // the garden zone without choosing an expiry or predicting a skipped run.
+  function draftCalendar(value,now,latest=now){
+    const {mode,minutes,zone}=value
+    if(!['weekly','cyclic'].includes(mode))throw Error('draft')
+    bounds(now,minutes,1,mode==='weekly'?180:1439)
+    const clock=calendar(zone,now)
+    const day=clock.local-clock.local%DAY
+    if(!Number.isSafeInteger(latest)||latest<now||latest-now>=DAY||
+        stamp(clock.wall(latest))!==stamp(day))return {reason:'clock'}
+    const end=clock.resolve(day+2*DAY)?.utc
+    if(!end||end<=latest||end>=Date.UTC(2100,0,1))return {reason:'clock'}
+    const range=startsInRange(value,clock,now,end,true)
+    if(range.reason)return range
+    if(range.rows[0]?.utc<=latest)return {reason:'underway'}
+    return {days:[stamp(day),stamp(day+DAY)].map(date=>({
+      date,times:range.rows.filter(r=>r.date===date).map(r=>r.at)
+    }))}
+  }
+  function startsInRange({mode,plan,zone,minutes},clock,now,end,calendarOnly){
+    const generate=mode==='weekly'?weekly:cyclic
+    const options={...plan,zone,minutes}
     // Look back far enough to include any run that may still be underway.
     let cursor=now-minutes*MIN
     const offset=t=>clock.wall(t)-Math.floor(t/MIN)*MIN
@@ -361,14 +387,16 @@ const WeeklyPreview=(()=>{
         }else{
           if(!Number.isSafeInteger(row.utc)||row.utc<=cursor)throw Error('clock')
           if(row.utc<=now)return {reason:'underway'}
-          if(row.utc===endMinute)return {reason:'boundary'}
+          // The next midnight is outside the calendar. An actual pause ending
+          // in a start minute still requires a timing review.
+          if(row.utc===endMinute&&!calendarOnly)return {reason:'boundary'}
           if(row.utc<endMinute){
             rows.push(row)
             cursor=row.utc
             continue
           }
         }
-        return {start,end,rows,totalMinutes:minutes*rows.length,next:row}
+        return {start:now,end,rows,totalMinutes:minutes*rows.length,next:row}
       }
     }
     throw Error('clock')
@@ -401,7 +429,7 @@ const WeeklyPreview=(()=>{
     if(!Number.isSafeInteger(context.observed)||context.observed>context.at||context.at-context.observed>=1500)return 'stale'
     return 'example'
   }
-  return Object.freeze({dates,assess,weekly,cyclic,localDate,firstDay,startInDays,pauseImpact,firstPauseEnd})
+  return Object.freeze({dates,assess,weekly,cyclic,localDate,firstDay,startInDays,pauseImpact,firstPauseEnd,draftCalendar})
 })()
 if(typeof module!=='undefined')module.exports=WeeklyPreview
 
@@ -905,6 +933,29 @@ function makeRainWindow(Plan,Draft,Rain,Provider) {
 if(typeof module!=='undefined')module.exports=makeRainWindow
 
 return module.exports})()
+// A list of draft starts is useful even when the timer gives no release time.
+// Do not attach a weather decision to any later start in this list.
+function showDraftCalendar(container,Plan,value,now,latest){
+  container.replaceChildren()
+  let days
+  try{days=Plan.draftCalendar(value,now,latest).days}catch{}
+  container.hidden=false
+  if(!days){
+    const warning=document.createElement('div')
+    warning.textContent='Check both dates in Galcon BT. Garden cannot confirm the timing of every draft start.'
+    container.append(warning)
+    return
+  }
+  days.forEach(({date,times},index)=>{
+    const label=document.createElement('strong'),row=document.createElement('div')
+    label.textContent=(index?'Tomorrow':'Today')+' · '+date
+    row.textContent=times.length?times.length+(times.length===1?' start':' starts')+' · '+times.join(' · '):
+      index?'No draft starts':'No draft starts left today'
+    container.append(label)
+    container.append(row)
+  })
+}
+
 // Use only a local calendar and the page's existing weather assessment.
 // The length is a viewing preference, never a timer setting.
 function pausePanel($,Plan,Rain,refresh){
@@ -921,6 +972,7 @@ function pausePanel($,Plan,Rain,refresh){
     '<div class="pauseBox"><strong id="pauseSummary" role="status"></strong>'+
     '<p id="pauseRain"></p><p id="pauseNote"></p>'+
     '<p role="status"><b id="pauseTiming"></b> <span id="pauseWhen"></span></p>'+
+    '<div id="pauseCalendar" class="draftCalendar" hidden></div>'+
     '<div id="pauseDays"></div><p id="pauseNext"></p></div>'+
     '<div id="pauseCompare" hidden><p id="pauseOffer"></p>'+
     '<button type="button" id="pauseFirst" aria-describedby="pauseOffer">Compare first start only</button></div>'+
@@ -979,6 +1031,7 @@ function pausePanel($,Plan,Rain,refresh){
     if(first.utc<=latest)return review('A draft run may already be in progress. Check the timer in Galcon BT.')
     const label=row=>row.date+' at '+row.at
     const following=next&&!next.reason&&next.utc>first.utc
+    showDraftCalendar($('pauseCalendar'),Plan,value,now,latest)
     $('pauseSummary').textContent='Suspension end unknown'
     $('pauseNote').textContent='A day count or an “Until” date without a time cannot tell you which draft starts Rain off would skip.'
     $('pauseNext').textContent='Next draft start · '+label(first)+
@@ -1063,6 +1116,8 @@ function pausePanel($,Plan,Rain,refresh){
     $('pauseRain').textContent=$('pauseNext').textContent=$('pauseWindow').textContent=''
     $('pauseTiming').textContent=$('pauseWhen').textContent=''
     $('pauseDays').replaceChildren()
+    $('pauseCalendar').hidden=true
+    $('pauseCalendar').replaceChildren()
     offered=undefined
     $('pauseCompare').hidden=true
     $('pauseOffer').textContent=''

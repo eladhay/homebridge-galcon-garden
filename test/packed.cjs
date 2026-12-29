@@ -19,7 +19,7 @@ let stage='Homebridge API'
 const dashboardSteps=new Set([
   'settings draft','browser startup','plugin cards','first program','saved weather',
   'dialogs','setup','rain consent','stored drafts','timer link','forecast comparison',
-  'timer reads','Cyclic interval','Weekly return','schedule permissions','saved boots','reopen count'
+  'timer reads','draft calendar','Cyclic interval','Weekly return','schedule permissions','saved boots','reopen count'
 ])
 function markDashboard(step){
   if(!dashboardSteps.has(step))throw new TypeError()
