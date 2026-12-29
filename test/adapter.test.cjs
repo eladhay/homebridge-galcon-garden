@@ -1121,7 +1121,7 @@ async function visitWorker(run,virtualTime=false,displayLimit,schedule=setTimeou
   const file=['dist/api.js','lib/api.js'].map(p=>join(base,p)).find(fs.existsSync)
   const {HomebridgeAPI}=await import(pathToFileURL(file))
   const api=new HomebridgeAPI()
-  const trace=[],warnings=[]
+  const trace=[],warnings=[],debug=[]
   let fault,mode='idle',end=0,Type,accessory
   let clock=0
   const time={now:()=>clock}
@@ -1179,7 +1179,7 @@ async function visitWorker(run,virtualTime=false,displayLimit,schedule=setTimeou
     io.sample=async (...args)=>{ const result=await original(...args);result.at+=clock;return result }
     require('../platform').register(api,()=>io,()=>performance.now()+clock)
   }
-  const p=new Type({warn(m){warnings.push(m)},error(){throw Error('setup')}},{name:'Garden'})
+  const p=new Type({debug(m){debug.push(m)},warn(m){warnings.push(m)},error(){throw Error('setup')}},{name:'Garden'})
   api.emit('didFinishLaunching')
   const ch=k=>accessory.getService(api.hap.Service.Valve).getCharacteristic(api.hap.Characteristic[k])
   try {
@@ -1192,13 +1192,83 @@ async function visitWorker(run,virtualTime=false,displayLimit,schedule=setTimeou
     const {SERVICE_COMMUNICATION_FAILURE:failure}=api.hap.HAPStatus
     await run({
       hap:accessory._associatedHAPAccessory,Connection:api.hap.HAPConnection,
-      trace,warnings,io,v:p.valve,failure,busy:api.hap.HAPStatus.RESOURCE_BUSY,ch,set:v=>ch('Active').handleSetRequest(v),
+      trace,warnings,debug,io,v:p.valve,failure,busy:api.hap.HAPStatus.RESOURCE_BUSY,ch,set:v=>ch('Active').handleSetRequest(v),
       get:k=>ch(k).handleGetRequest().catch(e=>e),
       arm(kind,at='sample',skip=0){fault={kind,at,skip}},
       manual(){mode='manual';end=clock+30000},advance(ms){clock+=ms}
     })
   } finally { api.emit('shutdown') }
 }
+
+// Use the actual opening path and a synthetic worker. The same payload
+// after ready, a malformed line or a different error cannot name a stage.
+test('a cold display reports only a confirmed opening failure in the shared debug line',async()=>{
+  const cases=[
+    ['connect-lost','Connection failed before discovery.'],
+    ['pending-connect-lost','Connection failed before discovery.'],
+    ['connect-timeout','Connection deadline reached.'],
+    ['service-mismatch','Bluetooth profile mismatch.'],
+    ['characteristic-mismatch','Bluetooth profile mismatch.'],
+    ['layout','Bluetooth profile mismatch.'],
+    ['att-denied','Profile read refused.'],
+    ['account','Worker account check failed.'],
+    ['capabilities','Worker account check failed.'],
+    ['transport',''],['link-transient',''],['private message',''],
+    ['{"error":"private message","error":"att-denied"}',''],
+    ['{"error":"service-mismatch","detail":"private message"}',''],
+    ['{"error": "account"}',''],
+  ]
+  for(const [input,label] of cases)await visitWorker(async({io,get,trace,debug,arm,advance,failure})=>{
+    io.release(io.child)
+    arm('stall','prepare')
+    const values=Promise.all(['Active','InUse','StatusFault'].map(get))
+    await defer();await defer()
+    advance(5000)
+    io.child.stdout.write((input.startsWith('{')?input:JSON.stringify({error:input}))+'\n')
+    assert.deepEqual(await values,[failure,failure,1],input)
+    await defer()
+    assert.deepEqual(trace,['prepare'])
+    assert.deepEqual(debug,['Garden display. Worker unavailable. Result unavailable at 5000 ms.'+
+      (label?' '+label:'')],input)
+  },true)
+})
+
+test('opening failure detail belongs to the last attempt and respects the existing log limit',async()=>{
+  await visitWorker(async({io,get,trace,debug,arm,advance,failure})=>{
+    io.release(io.child)
+    arm('unconnected','prepare')
+    const opening=get('Active')
+    await defer();await defer()
+    arm('refused','prepare')
+    assert.equal(await opening,failure)
+    await defer()
+    assert.deepEqual(trace,['prepare','prepare'])
+    const first='Garden display. Worker unavailable. Result unavailable at 0 ms. Profile read refused.'
+    assert.deepEqual(debug,[first])
+    advance(59999)
+    arm('refused','prepare')
+    assert.equal(await get('Active'),failure)
+    await defer()
+    assert.deepEqual(debug,[first])
+    advance(1)
+    arm('generic','prepare')
+    assert.equal(await get('Active'),failure)
+    await defer()
+    assert.deepEqual(debug,[first,'Garden display. Worker unavailable. Result unavailable at 0 ms.'])
+    assert.deepEqual(trace,['prepare','prepare','prepare','prepare'])
+  },true)
+})
+
+test('a refused sample after ready cannot be labeled as a discovery failure',async()=>{
+  await visitWorker(async({io,get,trace,debug,arm,failure})=>{
+    io.release(io.child)
+    arm('refused','sample')
+    assert.equal(await get('Active'),failure)
+    await defer()
+    assert.deepEqual(trace,['prepare','sample'])
+    assert.deepEqual(debug,['Garden display. Worker ready at 0 ms. Result unavailable at 0 ms.'])
+  },true)
+})
 
 // A Python process can load the verified worker without knowing which
 // timer to contact. Its first stdin line is the authority to open a link.
@@ -1747,6 +1817,36 @@ async function pendingVisit(run){
       revoke(){auth=false},leave(){listening=false},listen(){listening=true}})
   },true,undefined,schedule,cancel)
 }
+
+test('a late opening error leaves the original Home deadline and valve state alone',async()=>{
+  await pendingVisit(async x=>{
+    await x.open()
+    assert.deepEqual(x.debug,[])
+    x.advance(750)
+    await x.lose('connect-timeout')
+    await defer()
+    assert.equal(x.v.snapshot(),null)
+    assert.equal(x.v.displayIdle(),null)
+    assert.deepEqual(x.trace,['prepare'])
+    assert.deepEqual(x.debug,['Garden display. Worker unavailable. Result unavailable at 9500 ms.'+
+      ' No earlier cold setting read recorded on this connection.'+
+      ' Connection deadline reached. First display budget elapsed.'])
+  })
+})
+
+test('unexpected diagnostic results stay private and cannot change a failed Home read',async()=>{
+  for(const override of [()=>{throw Error('private')},()=> 'private',undefined]){
+    await visitWorker(async({io,get,trace,debug,arm,failure})=>{
+      io.openingIssue=override
+      io.release(io.child)
+      arm('refused','prepare')
+      assert.equal(await get('Active'),failure)
+      await defer()
+      assert.deepEqual(trace,['prepare'])
+      assert.deepEqual(debug,['Garden display. Worker unavailable. Result unavailable at 0 ms.'])
+    },true)
+  }
+})
 
 test('an early alarm keeps the first deadline and the next reader can still recover',async()=>{
   await pendingVisit(async x=>{

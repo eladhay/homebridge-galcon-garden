@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.30`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
+**Source preview `0.3.0-preview.31`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
 
 ## Read an interrupted return
 

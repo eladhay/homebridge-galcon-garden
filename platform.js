@@ -27,6 +27,21 @@ function statusIssue(read) {
   return ''
 }
 
+// Only the adapter can identify a failed opening. Never infer a stage
+// from an exception message, elapsed time, or the absence of a reply.
+function openingIssue(io,error) {
+  try {
+    switch (io.openingIssue?.(error)) {
+      case 'connect': return 'Connection failed before discovery.'
+      case 'deadline': return 'Connection deadline reached.'
+      case 'denied': return 'Profile read refused.'
+      case 'profile': return 'Bluetooth profile mismatch.'
+      case 'account': return 'Worker account check failed.'
+    }
+  } catch { /* Optional diagnostics must not affect the read. */ }
+  return ''
+}
+
 function diagnostics(log,valve) {
   // Only fixed categories, local to this valve. No history of devices,
   // readings or errors. Never use this state to answer Home or allow a tap.
@@ -595,7 +610,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
     // single recovery. Its deadline cannot be extended by a join.
     if (activity) activityWaiting=true
     if (!cold) {
-      let readyMs,stages,reading,failed=false
+      let readyMs,stages,reading,failed=false,openingFailure=''
       const measure=!previous && lead!==undefined && !io.opening && !io.child && io.ready===false
       settingTimes=undefined
       const before=lastTap,prior=published
@@ -655,6 +670,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
         return reply
       },mayReopen,canNotify,stillWaiting).catch(error=>{
         failed=true
+        if (readyMs===undefined) openingFailure=openingIssue(io,error)
         // A concurrent Stop may already have confirmed a newer result.
         if (readyMs===undefined && published===prior && !valve.closed &&
             !valve.pending && !valve.stopWaiting) changed(null)
@@ -673,7 +689,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
           const worker=readyMs===undefined?'unavailable':'ready at '+readyMs+' ms'
           const outcome=failed?'unavailable':late?'verified after a timeout':'verified'
           if (!messages.due(outcome)) return
-          const issue=failed && statusIssue(reading)
+          const issue=openingFailure || (failed && statusIssue(reading))
           const total=Math.ceil(valve.clock()-measuredFrom)
           setImmediate(async()=>{
             if (valve.closed) return

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.31 · Source preview
+
+The [Home troubleshooting guide](docs/INSTALL.md#when-home-shows-no-response) explains five messages that can appear in the existing debug line when a Bluetooth check fails. Garden reports only what the worker confirmed on the last attempt. This update leaves connection attempts, deadlines and watering controls unchanged.
+
 ## 0.3.0-preview.30 · Source preview
 
 On hosts that reject directory flushes, [rain history setup](docs/WEATHER.md#local-rain-history) now stops before creating an empty folder. After the storage issue is resolved, reopen the editor and check saved history. Setup still requires a fresh decision. The plugin preserves existing records, including incomplete ones.

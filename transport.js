@@ -136,6 +136,7 @@ class Adapter {
   #manualProfile
   #paused
   #openingRead
+  #openingIssues=new WeakMap()
   constructor(config, start = spawn) {
     this.binding = normalize(config)
     this.maximumDuration = durationSettings(config).maximumDuration
@@ -181,6 +182,29 @@ class Adapter {
     const op=this.operations.get(signal)
     if (op?.sent && this.lastSample?.mode==='countdown' && this.ownsSample(signal))
       this.detach(new Error('Not confirmed'),op.child)
+  }
+  // Classify the exact opening reply only. A later sample can report
+  // the same error. Neither arbitrary text nor the last worker's issue
+  // should travel to a different read, even when two callers overlap.
+  openingIssue(error) {
+    return this.#openingIssues.get(error)
+  }
+  #rejectReply(error,child,line) {
+    if (!this.ready && child===this.child && this.homeSession) {
+      let issue
+      if (error instanceof ConnectLost) issue='connect'
+      else switch (line) {
+        case '{"error":"connect-timeout"}\n': issue='deadline'; break
+        case '{"error":"att-denied"}\n': issue='denied'; break
+        case '{"error":"service-mismatch"}\n':
+        case '{"error":"characteristic-mismatch"}\n':
+        case '{"error":"layout"}\n': issue='profile'; break
+        case '{"error":"account"}\n':
+        case '{"error":"capabilities"}\n': issue='account'; break
+      }
+      if (issue) this.#openingIssues.set(error,issue)
+    }
+    this.detach(error,child)
   }
   detach(error = new Error('Link unavailable'), child = this.child) {
     if (!child || child !== this.child) return
@@ -269,10 +293,10 @@ class Adapter {
       // Only the pinned worker's exact pre-profile error may reopen.
       // JSON.parse alone would discard duplicate keys.
       if (!this.ready && pending==='{"error":"connect-lost"}\n') {
-        return this.detach(new ConnectLost('connect-lost'),c)
+        return this.#rejectReply(new ConnectLost('connect-lost'),c,pending)
       }
       if (!this.ready && pending==='{"error":"pending-connect-lost"}\n') {
-        return this.detach(new PendingConnectLost('pending-connect-lost'),c)
+        return this.#rejectReply(new PendingConnectLost('pending-connect-lost'),c,pending)
       }
       let result
       try { result=JSON.parse(pending) } catch {return fail()}
@@ -280,13 +304,14 @@ class Adapter {
       // authorize Start. A duplicate JSON key must never select a limit.
       if (!this.ready && result?.ready===true && Object.hasOwn(result,'manualLimit') &&
           JSON.stringify(result)+'\n'===pending) manualLimit=result.manualLimit
+      const line=pending
       pending=''
       if (!result || result.error) {
         const reason=['connect-timeout','link-transient','att-denied','service-mismatch',
           'characteristic-mismatch','unknown-state','account','capabilities','stale',
           'status-format','check-rain','busy','ack','start-unconfirmed','stop-unconfirmed'].includes(result?.error)
           ? result.error : 'transport'
-        return this.detach(new Error(reason),c)
+        return this.#rejectReply(new Error(reason),c,line)
       }
       const p = this.wait
       this.wait=undefined

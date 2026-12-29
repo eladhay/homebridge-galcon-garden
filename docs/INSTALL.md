@@ -23,7 +23,7 @@ Place the Linux host in a sheltered spot with stable power, a network connection
 
 ### Install from source for UI X
 
-These steps build `0.3.0-preview.30` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
+These steps build `0.3.0-preview.31` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
 
 From the root of a reviewed source copy, the following commands build and install a local archive under your home directory. Use the account that runs the test processes. If a command fails, stop and inspect the error.
 
@@ -305,7 +305,17 @@ Check actual flow first. A warning can persist even after the bridge receives a 
 | **Timer status malformed** | The reply failed a format check. Verify the model and current state in Galcon BT. If this recurs, report the message and software versions privately. |
 | **Check Bluetooth range** | Garden lacks a verified reading. Close Galcon BT, then check reception from the Linux bridge itself. A nearby phone can have a different signal. |
 
-Disconnect Galcon BT after checking. In Homebridge debug mode, a **Garden display** line can include a status reason and **First display budget elapsed** when both apply. The timing describes the bridge’s work. It cannot show whether Home received an update. Repeated messages are limited, so a missing line proves little. Keep logs private.
+Disconnect Galcon BT after checking. In Homebridge debug mode, look for **Garden display**. One line can cover several fields that Home requested together. If the worker failed to open, the line can identify what happened on the last attempt.
+
+| Debug message | Next step |
+| --- | --- |
+| **Connection failed before discovery** | The bridge could not establish the link. Close Galcon BT and check the bridge’s Bluetooth range. |
+| **Connection deadline reached** | The connection took too long. Check the adapter and placement before testing again. |
+| **Profile read refused** | The connected device returned an error during profile discovery. Check the saved timer and model. Leave pairing in place. |
+| **Bluetooth profile mismatch** | The timer’s services or characteristics did not match the supported model. Check compatibility before enabling control. |
+| **Worker account check failed** | Verify that the service runs under an ordinary account without effective or permitted Linux capabilities. Do not run the bridge as root. |
+
+**First display budget elapsed** means the first request ran out of time. A message can appear later if the worker was still busy. **Unavailable** alone does not identify a cause. The timing describes the bridge’s work and cannot show whether Home received an update. Repeated messages are limited, so a missing line proves little. Keep logs private.
 
 ### Restore an earlier version
 
