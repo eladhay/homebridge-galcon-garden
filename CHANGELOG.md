@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.30 · Source preview
+
+On hosts that reject directory flushes, [rain history setup](docs/WEATHER.md#local-rain-history) now stops before creating an empty folder. After the storage issue is resolved, reopen the editor and check saved history. Setup still requires a fresh decision. The plugin preserves existing records, including incomplete ones.
+
 ## 0.3.0-preview.29 · Source preview
 
 The [compatibility guide](docs/RELEASE.md#what-has-been-checked) now separates the simulated return preview from the checks still needed on a timer. The manual Start limit check belongs to the newer code. The earlier reader’s version alone cannot tell you whether that check is present. The plugin runs the same code as preview.28.

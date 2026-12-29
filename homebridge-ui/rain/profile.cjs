@@ -72,8 +72,12 @@ function provision(root,file,peer,seed,guard){
   const key=randomBytes(16),bytes=encode(key,file,peer,seedId(seed))
   const parent=dirname(file),owner=join(root,'rain-owner')
   guard()
-  // Exclusive creation comes first. Even a partial setup consumes the
-  // slot. Nothing here deletes or recreates damaged or missing records.
+  // Some hosts allow mkdir but deny directory flushes. Check before
+  // claiming first use, then revalidate the plan and consent.
+  sync(parent)
+  guard()
+  // Even a partial creation consumes the slot. The new entry still
+  // needs its own flush. Never delete or recreate incomplete records.
   fs.mkdirSync(root,{mode:0o700})
   const id=directory(root,true)
   sync(parent)

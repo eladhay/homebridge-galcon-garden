@@ -20,6 +20,8 @@ This optional setup links an empty local record to one saved timer. The record c
 4. Only on a genuine first visit, read both choices. Select **Cancel setup** to leave without creating anything, or check both boxes and choose **Create local history**. Creation takes effect immediately. The Homebridge Save button is separate.
 5. Reopen the editor and check again. If a visit ended unexpectedly, inspect the result before taking any other action. A timeout can leave a record on disk. Preserve the profile if the check fails.
 
+If **Create local history** fails, reopen the editor and choose **Check saved history**. If the check fails or shows no record, ask the server administrator to check storage and permissions before trying again. Some hosts allow Homebridge to create folders but prevent it from confirming that changes reached storage. The editor checks for this restriction before it creates the history folder. A later failure can still leave a partial record.
+
 The examples below use two independent sample profiles and the same fictional timer address.
 
 | Weekly example before creation | Cyclic example after checking again |

@@ -78,6 +78,55 @@ test('first use needs its own fresh decision, does not read Bluetooth or share a
   assert.equal(stale.enroll(stale.summary,allow).state,'blocked')
   assert.equal(fs.existsSync(s.dir),false)
 })
+test('a refused directory flush leaves first use available for a fresh decision',async t=>{
+  const s=base(t),p=await s.open()
+  const contents=fs.readFileSync(s.file)
+  let attempts=0,folder
+  const flush=t.mock.method(fs,'fsyncSync',fd=>{
+    attempts++
+    folder=fs.fstatSync(fd).ino
+    throw Object.assign(Error('Flush refused'),{code:'ERR_ACCESS_DENIED'})
+  })
+  assert.deepEqual(p.enroll(p.summary,allow),{state:'blocked'})
+  assert.equal(attempts,1)
+  assert.equal(folder,fs.statSync(s.root).ino)
+  assert.deepEqual(fs.readdirSync(s.root),['config.json'])
+  assert.deepEqual(fs.readFileSync(s.file),contents)
+  flush.mock.restore()
+  assert.deepEqual(p.enroll(p.summary,allow),{state:'blocked'})
+  await s.enroll()
+  assert.equal((await s.open()).state,'linked')
+  assert.ok(s.calls.every(c=>c==='catalog'))
+})
+test('a changed plan during the initial flush stops setup before creation',async t=>{
+  const s=base(t),p=await s.open()
+  const flush=fs.fsyncSync
+  t.mock.method(fs,'fsyncSync',fd=>{
+    flush(fd)
+    s.draft.minutes++
+    s.save()
+  },{times:1})
+  assert.deepEqual(p.enroll(p.summary,allow),{state:'blocked'})
+  assert.equal(s.draft.minutes,10)
+  assert.deepEqual(fs.readdirSync(s.root),['config.json'])
+  assert.deepEqual(s.calls,['catalog'])
+})
+test('a failure flushing the new entry still preserves the incomplete profile',async t=>{
+  const s=base(t),p=await s.open()
+  const flush=fs.fsyncSync,attempts=[]
+  t.mock.method(fs,'fsyncSync',fd=>{
+    attempts.push([fs.fstatSync(fd).ino,fs.existsSync(s.dir)])
+    if(attempts.length===2)throw Error('Storage error')
+    flush(fd)
+  })
+  assert.deepEqual(p.enroll(p.summary,allow),{state:'blocked'})
+  const parent=fs.statSync(s.root).ino
+  assert.deepEqual(attempts,[[parent,false],[parent,true]])
+  assert.deepEqual(fs.readdirSync(s.dir),[])
+  await assert.rejects(s.open(),/unavailable/i)
+  assert.deepEqual(fs.readdirSync(s.dir),[])
+  assert.ok(s.calls.every(c=>c==='catalog'))
+})
 test('one private link survives reopening and switching access, never stores timer or area in plaintext',async t=>{
   const s=base(t)
   const a=await s.open(),b=await s.open()
