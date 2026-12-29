@@ -1,0 +1,214 @@
+'use strict'
+const test=require('node:test')
+const assert=require('node:assert/strict')
+const {EventEmitter}=require('node:events')
+const {PassThrough}=require('node:stream')
+const fs=require('node:fs')
+const {tmpdir}=require('node:os')
+const {join}=require('node:path')
+const {spawnSync}=require('node:child_process')
+const {savedCheck}=require('../tools/saved-rain.cjs')
+const {localReader}=require('../tools/rain-reader.cjs')
+const {parseArea,describe,show}=require('../tools/check-saved-rain.cjs')
+const {openLocalProfile}=require('../homebridge-ui/rain/profile.cjs')
+const Rain=require('../homebridge-ui/rain/rain')
+const minute=60000,slot=Date.UTC(2027,0,1,7)
+const peer={address:'C2:01:02:03:04:05',addressType:'random'}
+const weekly='Garden Weekly estimate | Sun Tue Fri | Start 3 | 07:00 | 9 min\n'
+const cyclic='Garden Cyclic estimate | 3 days | Delay 0 | 07:00 | 9 min\n'
+
+async function fixture(t,mode='weekly'){
+  const root=fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'saved-rain-')))
+  t.after(()=>fs.rmSync(root,{force:true,recursive:true}))
+  const file=join(root,'config.json'),folder=join(root,'.galcon-rain')
+  const draft={version:1,mode,zone:'UTC',minutes:9,rain:{enabled:true,minimum:2,chance:60},
+    plan:mode==='weekly'?{days:[0,2,5],starts:[null,null,'07:00',null]}:
+      {first:'2027-01-01',at:'07:00',unit:'days',every:3}}
+  const record={name:'Sample',platform:'GalconGarden',enabled:true,enableControl:false,...peer}
+  const controller=new AbortController(),events=[]
+  const s={file,folder,record,draft,controller,events,at:slot-2*3600000,tick:4000,sky:'rain',
+    reply:mode==='weekly'?weekly:cyclic,code:0,advance(n){s.at+=n;s.tick+=n},
+    save(){fs.writeFileSync(file,JSON.stringify({platforms:[{...record,programDraft:JSON.stringify(draft)}]}),{mode:0o600})}}
+  s.save()
+  t.mock.method(Date,'now',()=>s.at)
+  t.mock.method(performance,'now',()=>s.tick)
+  const network=t.mock.method(globalThis,'fetch',async()=>{throw Error('Unexpected forecast')})
+  t.after(()=>assert.equal(network.mock.callCount(),0))
+  const readerOptions={allowed:()=>true,launch(path,msg){
+    events.push(msg.action)
+    assert.equal(msg.action,'catalog')
+    assert.equal(path,file)
+    return {done:Promise.resolve(s.catalog??'catalog:0:-:-'),cancel(){}}
+  },start(cmd,args,options,permit){
+    s.duringInstall?.()
+    assert.equal(permit(),true)
+    events.push('timer')
+    s.command=args.slice(-2)
+    const child=Object.assign(new EventEmitter(),{exitCode:null,signalCode:null,
+      stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough(),
+      kill(signal){s.killed=signal;return true}})
+    s.input=''
+    child.stdin.on('data',data=>{s.input+=data})
+    setImmediate(()=>{
+      s.advance(s.readMs??2700)
+      s.duringRead?.()
+      if(s.reply)child.stdout.write(s.reply)
+      child.emit('close',s.code,null)
+    })
+    return child
+  }}
+  const signal=controller.signal
+  const link=await openLocalProfile({file,signal},readerOptions)
+  assert.deepEqual(link.enroll(link.summary,{firstUse:true,linkHistory:true}),{state:'linked'})
+  events.length=0
+  const owner=join(folder,'rain-owner')
+  const head=join(folder,fs.readdirSync(folder).find(p=>/^rain-[a-f0-9]{64}$/.test(p)),'head')
+  const before=[file,owner,head].map(p=>fs.readFileSync(p))
+  s.unchanged=()=>assert.deepEqual([file,owner,head].map(p=>fs.readFileSync(p)),before)
+  s.options={file,signal,readerOptions,latitude:51.5,longitude:-0.1,
+    confirm(p){events.push('prompt');s.proposal=p;return true},
+    async wait(ms){events.push('wait');s.advance(ms);s.onWake?.()},
+    async get(url,options){
+      events.push('provider')
+      s.request={url,options}
+      s.duringFetch?.()
+      const {payload}=Rain.example(slot,s.sky)
+      return Response.json({...payload,latitude:51.5,longitude:-0.1,...s.extra})
+    }}
+  s.run=()=>savedCheck(s.options)
+  return s
+}
+
+for(const mode of ['weekly','cyclic'])test(mode+' compares once with the editor closed',async t=>{
+  const s=await fixture(t,mode)
+  if(mode==='cyclic')s.sky='dry'
+  const result=await s.run()
+  assert.equal(result.state,'advice',JSON.stringify(result))
+  assert.equal(result.wet,mode==='weekly')
+  assert.deepEqual(s.events,['catalog','prompt','wait','catalog','timer','provider'])
+  assert.equal(s.proposal.due,slot-30*minute)
+  assert.equal(s.proposal.area,'51.5, -0.1')
+  assert.equal(s.proposal.slot,slot)
+  assert.equal(s.command[1],'--program-status')
+  assert.equal(s.input,JSON.stringify(peer)+'\n')
+  const {url,options}=s.request
+  assert.equal(url.origin,'https://api.open-meteo.com')
+  assert.equal(url.searchParams.get('latitude'),'51.5')
+  assert.equal(url.searchParams.get('longitude'),'-0.1')
+  assert.equal(options.credentials,'omit')
+  assert.equal(options.redirect,'error')
+  assert.equal(options.referrerPolicy,'no-referrer')
+  assert.doesNotMatch(url.href,/C2:01|Sample|UTC|2027|weekly|cyclic|config\.json/i)
+  assert.doesNotMatch(describe(result)+JSON.stringify(result),/C2:|config\.json|51\.5|Sample|rain-owner/)
+  assert.match(show(s.proposal),/CHECK ONCE/)
+  assert.match(describe(result),/Open-Meteo/)
+  s.unchanged()
+})
+test('a check close to the start is immediate and honors the saved threshold',async t=>{
+  const s=await fixture(t)
+  s.at=slot-15*minute
+  s.draft.rain.minimum=5
+  s.save()
+  const reply=await s.run()
+  assert.deepEqual(reply,{state:'advice',wet:false,mm:3.2,peak:80,sent:true})
+  assert.equal(s.events.includes('wait'),false)
+})
+
+for(const [why,arrange] of [
+  ['explicit refusal',s=>s.options.confirm=()=>false],
+  ['unrecognized approval',s=>s.options.confirm=()=>'yes'],
+  ['expired approval',s=>s.options.confirm=()=>{s.advance(minute);return true}],
+  ['too close',s=>s.at=slot-4*minute],
+  ['tomorrow',s=>s.at=slot-8*3600000],
+  ['manual watering enabled',s=>{s.record.enableControl=true;s.save()}],
+  ['rain disabled',s=>{s.draft.rain.enabled=false;s.save()}],
+  ['aborted',s=>s.controller.abort()],
+  ['missing history',s=>fs.renameSync(s.folder,join(s.folder,'..','backup'))],
+  ['pending receipt',s=>s.catalog='catalog:1:weekly:weekly-14'],
+  ['terminal closed',s=>s.onWake=()=>s.controller.abort()],
+  ['plan replaced',s=>s.onWake=()=>{s.draft.minutes=10;s.save()}],
+  ['same plan copied back',s=>s.onWake=()=>{fs.renameSync(s.file,s.file+'.old');s.save()}],
+  ['new catalog',s=>s.onWake=()=>fs.mkdirSync(join(s.folder,'..','.galcon-program'),{mode:0o700})],
+  ['new owner marker',s=>s.onWake=()=>{const p=join(s.folder,'rain-owner')
+    fs.renameSync(p,p+'.old');fs.copyFileSync(p+'.old',p);fs.unlinkSync(p+'.old')}],
+  ['clock jump',s=>s.onWake=()=>s.at+=3000],
+  ['missed minute',s=>s.onWake=()=>s.advance(minute)],
+  ['too late for the required samples',s=>s.onWake=()=>s.advance(59000)],
+  ['less than 2.6 seconds to compare',s=>s.duringInstall=()=>s.advance(47400)],
+  ['expired reader during verification',s=>s.duringInstall=()=>s.advance(50000)],
+  ['slow installed file check',s=>s.duringInstall=()=>s.advance(52400)],
+  ['cancel during installed file check',s=>s.duringInstall=()=>s.controller.abort()],
+  ['peer changed during installed file check',s=>s.duringInstall=()=>{
+    s.record.address='C2:01:02:03:04:06';s.save()
+  }],
+  ['early wake',s=>s.options.wait=async()=>{}]
+])test(why+' prevents all radio and provider activity',async t=>{
+  const s=await fixture(t)
+  arrange(s)
+  const reply=await s.run()
+  assert.ok(['blocked','cancelled'].includes(reply.state))
+  assert.equal(reply.sent,false)
+  assert.equal(s.events.includes('timer'),false)
+  assert.equal(s.events.includes('provider'),false)
+})
+
+for(const [why,arrange,expected='blocked'] of [
+  ['possible existing pause',s=>{s.code=77;s.reply=''},'possible-pause'],
+  ['wrong stored schedule',s=>s.reply=weekly.replace('9 min','8 min')],
+  ['connection lost',s=>{s.code=76;s.reply=''}],
+  ['late reply',s=>s.readMs=50000],
+  ['interrupted read',s=>s.duringRead=()=>s.controller.abort(),'cancelled'],
+  ['saved config changed',s=>s.duringRead=()=>{s.record.enabled=false;s.save()}]
+])test(why+' stops after one status comparison',async t=>{
+  const s=await fixture(t)
+  arrange(s)
+  assert.deepEqual((await s.run()).state,expected)
+  assert.deepEqual(s.events.slice(4),['timer'])
+})
+
+for(const [why,arrange] of [
+  ['unavailable',s=>s.options.get=async()=>{s.events.push('provider');throw Error('private')}],
+  ['wrong area',s=>s.extra={latitude:0}],
+  ['invalid units',s=>s.extra={hourly_units:{}}],
+  ['slow',s=>s.duringFetch=()=>s.advance(8000)],
+  ['revoked',s=>s.duringFetch=()=>{s.record.enabled=false;s.save()}],
+  ['cancelled',s=>s.duringFetch=()=>s.controller.abort()]
+])test(why+' forecast cannot produce advice or a second dispatch',async t=>{
+  const s=await fixture(t)
+  arrange(s)
+  const result=await s.run()
+  assert.ok(['blocked','cancelled'].includes(result.state))
+  assert.equal(result.sent,true)
+  assert.deepEqual(s.events.slice(4),['timer','provider'])
+  assert.doesNotMatch(describe(result),/private|No forecast request sent/)
+})
+
+for(const [mode,change] of [['cyclic',{every:4}],['cyclic',{every:6}],
+  ['cyclic',{at:'07:05'}],['cyclic',{first:'2026-12-29'}],['cyclic',null],['weekly',null]]){
+  test(mode+' '+JSON.stringify(change)+' cannot be compared and must stop before consent',async t=>{
+    const s=await fixture(t,mode)
+    if(change)Object.assign(s.draft.plan,change)
+    else s.draft.minutes=60
+    s.save()
+    assert.equal((await s.run()).sent,false)
+    assert.deepEqual(s.events,['catalog'])
+  })
+}
+
+test('console accepts only an approximate area, interactive review and fixed reader operations',()=>{
+  assert.deepEqual(parseArea('51.5, -0.1'),{latitude:51.5,longitude:-0.1})
+  assert.throws(()=>parseArea('51.51, -0.12'))
+  const cli=join(__dirname,'..','tools','check-saved-rain.cjs')
+  for(const args of [[],['--saved-once','test'],['--save'],['--saved-once','test','51.5,-0.1']]){
+    const reply=spawnSync(process.execPath,[cli,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']})
+    assert.equal(reply.status,args.length?1:0)
+    assert.equal(reply.signal,null)
+    assert.equal(reply.stderr,'')
+    assert.match(reply.stdout,/ordinary Linux user/)
+  }
+  const reader=localReader('none','none',new AbortController().signal)
+  for(const action of ['capture','open','recover','check_first','view_catalog']){
+    assert.throws(()=>reader.launch('none',{action}))
+  }
+  assert.throws(()=>reader.start('other',['--save']))
+})
