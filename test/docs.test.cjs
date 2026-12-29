@@ -254,3 +254,26 @@ test('the linked timer guide explains which settings change and which stay on th
   assert.ok(guide.includes('images/permission-summary.png'))
   assert.ok(guide.includes('Saving a permission leaves the program on the timer unchanged.'))
 })
+
+test('every compatibility result gives its evidence and remaining limitation',()=>{
+  const guide=text('docs/RELEASE.md').split('## What has been checked\n')[1]
+  const table=guide.trimStart().split('\n\n')[0].split('\n')
+  const [titles,separator,...rows]=table
+  assert.equal(titles,'| Area | Evidence | Remaining limit |')
+  assert.equal(separator,'| --- | --- | --- |')
+  assert.ok(rows.length>0)
+  for(const row of rows){
+    assert.match(row,/^\|[^|]+\|[^|]+\|[^|]+\|$/)
+    assert.ok(row.split('|').slice(1,-1).every(cell=>cell.trim()))
+  }
+})
+
+test('the earlier program reader does not promise a worker limit check',()=>{
+  const notes=text('CHANGELOG.md')
+  const reader=notes.split('## 0.3.0-preview.5 · Earlier reader')[1].split('\n## ')[0]
+  assert.doesNotMatch(reader,/worker to confirm the configured|worker must agree on the maximum/i)
+  const checks=text('docs/RELEASE.md').split('## Moving from the program reader')[1].split('\n## ')[0]
+  assert.match(checks,/Bluetooth worker must agree on the maximum run time/)
+  assert.match(checks,/63d9977.*lacks.*limit check/)
+  assert.match(checks,/db6bc68.*added it without changing the version/)
+})

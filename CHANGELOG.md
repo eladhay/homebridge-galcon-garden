@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.29 · Source preview
+
+The [compatibility guide](docs/RELEASE.md#what-has-been-checked) now separates the simulated return preview from the checks still needed on a timer. The manual Start limit check belongs to the newer code. The earlier reader’s version alone cannot tell you whether that check is present. The plugin runs the same code as preview.28.
+
 ## 0.3.0-preview.28 · Source preview
 
 - Plugin Config identifies which plan matched the timer before a weather check. The first start shows the rain total or the local time to request a fresh forecast.
@@ -53,8 +57,6 @@ The npm package remains private and `UNLICENSED`. This preview adds an experimen
 This earlier build offered read-only program estimates and draft storage on a Linux Homebridge host. It could not save a program to the timer.
 
 ### Included
-
-- Manual Start now requires the current Bluetooth worker to confirm the configured [maximum per run](docs/CONFIG.md#enable-manual-watering). A missing or different limit blocks Start without an extra Bluetooth request.
 
 - Plugin Config now flags a [missing Homebridge version](docs/INSTALL.md#if-saving-the-child-bridge-fails) when you stage an unlinked draft. You can save the draft and defer the separate child bridge setup.
 

@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.28`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
+**Source preview `0.3.0-preview.29`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
 
 ## Read an interrupted return
 
@@ -13,6 +13,8 @@ The [permission table](CONFIG.md#allow-schedule-edits) compares the opening sett
 ## Moving from the program reader
 
 The earlier reader (`0.3.0-preview.5`) could read a program and store a draft. This source adds an installed editor that can replace a supported program. Follow the [upgrade checks](INSTALL.md#upgrade-from-the-reader) before changing an existing installation.
+
+Check the source revision if your reader reports preview.5. Revision `63d9977` lacks the manual limit check with the active Bluetooth worker. Revision `db6bc68` added it without changing the version.
 
 - **Start and Stop** in Home require manual access. Before Start, the valve, adapter and current Bluetooth worker must agree on the maximum run time. Disagreement blocks Start. Early Stop has its own checks. [Check manual control](CONFIG.md#enable-manual-watering).
 - **Save to timer** requires a saved **Status only** link, a separate [permission](CONFIG.md#allow-schedule-edits) and review. Home loses Start and Stop in this mode. Check idle and actual shutoff before switching. Reinstalling the editor can restore a previous grant.
@@ -31,7 +33,7 @@ A separate test used a sample profile to grant, keep and remove schedule permiss
 
 | Area | Evidence | Remaining limit |
 | --- | --- | --- |
-| Preview a return to the first saved plan | In the installed dashboard, use simulated readings to compare a Weekly duration and a Cyclic repeat. Check each review, cancel it and verify that no save reached the server. Repeat the preview with editing disabled. Confirm a real save and return independently on hardware before claiming a successful round trip. |
+| Preview a return to the first saved plan | The installed dashboard compared a Weekly duration and a Cyclic repeat using simulated timer readings. Both reviews were cancelled without sending a save. The preview also worked with editing disabled. | These checks establish preview and cancellation only. A real save and return need independent readings from the timer. |
 | Saved-plan weather review | The installed dashboard test links a local history in each isolated profile. Weekly and Cyclic matches each make one intercepted forecast request after consent. A duration mismatch and a profile saved again after matching each make zero. The review leaves the linked record intact and never saves settings. | Simulated timer and forecast. The [first result](WEATHER.md#read-the-first-result) describes the comparison made before sharing the area. It cannot skip a run or establish that a pause ended. |
 | Local rain history | In an earlier isolated trial, two sample accounts in Homebridge UI X each cancelled once, created one record and reopened it after a fresh login. The saved configuration stayed unchanged. | The local record cannot confirm that a real pause belongs to this bridge. There is no automatic rain control. |
 | First dashboard setup | On Linux, Homebridge UI X 5.31.0 saved a draft but failed to create the child bridge in standalone mode while offline. The [same profile under the Homebridge service](INSTALL.md#if-saving-the-child-bridge-fails) kept the account and draft. Homebridge 2.6.0 started a single unpaired child twice with the same identity. | This test used a local archive without a timer. It did not test a registry install, radio access or Apple Home pairing. |
