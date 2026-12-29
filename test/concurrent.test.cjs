@@ -1889,11 +1889,17 @@ test('a first listener reserves batching time for a missed reading, including wo
 test('a late listener gets only the missed field on its first subscription transition',async()=>{
   // A sole late subscriber also exercises the first-listener transition.
   for(const mode of ['sole','join','rejoin']){
+    const {schedule,advance}=subscriptionClock()
     await withClients(true,async({x,gate,get,listen,flush,clients,keys,failure})=>{
       const brief=['Active','StatusFault']
       if(mode==='rejoin')await listen(0,brief)
       if(mode!=='sole')await listen(1)
-      const result=await get(0,brief)
+      // Let only the first GET expire. The delivered sample and the later
+      // refresh must not race a short wall-clock timeout on a busy runner.
+      const first=get(0,brief)
+      await tick()
+      advance(x,8750)
+      const result=await first
       assert.deepEqual(result.map(r=>r.value??r.status),[failure,1])
       if(mode==='rejoin')await listen(0,brief,false)
       flush()
@@ -1910,14 +1916,14 @@ test('a late listener gets only the missed field on its first subscription trans
       // These unauthenticated test sockets cannot receive a directed event.
       assert.deepEqual(clients[0],mode==='sole'?[['Active',0]]:[])
       clients[0].length=0
-      x.advance(16000)
+      advance(x,8750+16000)
       assert.deepEqual((await get(1)).map(r=>r.value),keys.map(()=>0))
       flush()
       // A different reading must not repeat the old correction.
       assert.deepEqual(clients[0],[])
       assert.deepEqual((await get(0,brief)).map(r=>r.value),[0,0])
       assert.equal(x.reads(),3)
-    })
+    },{coldDisplayLimit:8750,matchedClock:true,timers:schedule})
   }
 })
 test('a failed Start alone does not force Home to emit a duplicate Off event',async()=>{
