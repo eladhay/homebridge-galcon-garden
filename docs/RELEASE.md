@@ -89,6 +89,10 @@ The [short countdown check](CONFIG.md#if-homebridge-restarts-during-watering) us
 
 An isolated host test with simulated Bluetooth reproduced an old form restoring manual permission after the bridge had seen it revoked. The updated plugin kept **Enable Zone** off on reload, refused Start and still accepted Stop for a simulated manual run with permission. This did not prevent the host from saving the stale form. If the bridge never saw revocation, it could not distinguish the old form from an ordinary restart. See [cache limitations](../SECURITY.md#old-settings-windows). A paired hardware check remains open.
 
+### A saved plan from the terminal
+
+The [source-only terminal check](WEATHER.md#check-a-saved-plan-with-plugin-config-closed) supports one saved start with the dashboard closed. The local review precedes any city entry. Approval covers a Bluetooth comparison and one forecast. Automated tests use fictional plans and simulated timer and forecast replies. They cannot show that a real start was skipped or that watering resumed.
+
 ### Rain off comparison
 
 On one GL7001A, the connected Galcon BT app showed a day picker before a pause. During a one-day pause, it displayed an **Until** date without a time and a **Cancel Rain Off** button. The owner used that button and reported that the picker returned to zero and the expected next irrigation reappeared.

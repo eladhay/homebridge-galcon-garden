@@ -110,6 +110,10 @@ The installed dashboard also runs `test/packed-first-return.cjs`. It uses fictio
 
 Keep the vendor notice with the UI library. Review any upstream library update separately and compare it to the corresponding browser helper. Use synthetic plans and forecast input across multiple time zones. Test missing data, an offset change, stale forecasts, changes to the selected period and loss of consent. The [weather guide](docs/WEATHER.md) describes what leaves the browser when a person explicitly asks for live data.
 
+### Check the saved-plan prompts offline
+
+Run `node --test test/saved-rain.test.cjs` to exercise the [source-only terminal check](docs/WEATHER.md#check-a-saved-plan-with-plugin-config-closed) with synthetic settings, a simulated timer and a local forecast. A review must stop before city entry when the profile is ineligible. Cancelling either prompt must stop before a timer comparison or a forecast request. Keep the console adapter out of the installed package. The test never needs local Homebridge storage or Bluetooth.
+
 ### Compare simulated readings around a proposed rain hold
 
 Run `node --test test/rain-following.test.cjs` and `python3 -ISB diagnostics/test_rain_following.py` from the source checkout. Both use fictional inputs. The plugin has no rain hold command.

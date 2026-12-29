@@ -224,6 +224,20 @@ test('saved weather instructions use the installed controls and recovery message
   for(const step of ['review','match','result'])assert.ok(guide.includes('images/saved-weather-'+step+'.png'))
 })
 
+test('the saved-plan command is separate from an exported draft and the installed editor',()=>{
+  const guide=text('docs/WEATHER.md').split('### Check a saved plan with Plugin Config closed\n')[1].split('\n### ')[0]
+  const tool='tools/check-saved-rain.cjs'
+  const command='node /path/to/source/'+tool+' --saved-once /path/to/node_modules/'+pkg.name
+  assert.ok(text(tool).includes(command)&&guide.includes(command))
+  for(const path of [tool,'tools/saved-rain.cjs','tools/rain-reader.cjs','tools/forecast-client.js']){
+    assert.ok(!shipped.has(path),path)
+  }
+  for(const phrase of ['source-only','Status only','Press Return','CHECK ONCE','Control+C','Open-Meteo','network address']){
+    assert.ok(guide.includes(phrase),phrase)
+  }
+  assert.doesNotMatch(guide,/--draft|--save-forecast/)
+})
+
 test('the first forecast result distinguishes both timer comparisons from a draft',()=>{
   const guide=text('docs/WEATHER.md').split('## Read the first result')[1].split('\n## ')[0]
   const editor=text('homebridge-ui/public/index.html')

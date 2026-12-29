@@ -39,7 +39,7 @@ function revisions(file){
   return marks
 }
 
-async function savedCheck({file,latitude,longitude,confirm,signal,readerOptions,
+async function savedCheck({file,chooseArea,confirm,signal,readerOptions,
   get=globalThis.fetch,wait=ms=>sleep(ms,null,{signal})}){
   let phase='setup',sent=false,api,first,last,day,zone,slot,original
   const stop=()=>api?.close()
@@ -77,6 +77,7 @@ async function savedCheck({file,latitude,longitude,confirm,signal,readerOptions,
     zone=plan.zone
     day=Plan.localDate(zone,first.at)
     slot=plan.slot
+    phase='start'
     check(Plan.localDate(zone,slot)===day)
     phase='unsupported'
     check(plan.minutes>=1&&plan.minutes<=59)
@@ -84,15 +85,27 @@ async function savedCheck({file,latitude,longitude,confirm,signal,readerOptions,
       check(plan.plan.unit==='days'&&plan.plan.every===3&&plan.plan.first===day&&
         !plan.plan.at.startsWith('00:')&&plan.plan.at.endsWith(':00'))
     }
-    phase='setup'
-    const shown=validate()
-    check(slot-shown.latest>=5*minute)
-    const due=Math.max(shown.at,slot-30*minute)
+    // Check eligibility with local data before asking for a location. Do
+    // not expose the full peer, day pattern, bundled catalog or review token.
+    phase='start'
+    const previewed=validate()
+    check(slot-previewed.latest>=5*minute)
+    const {ending,mode,minutes,chance,minimum}=plan
+    const preview=Object.freeze({ending,mode,minutes,chance,minimum,zone,slot})
+    phase='area'
+    const choice=await chooseArea(preview)
+    if(choice===null)return {state:'cancelled',sent}
+    const {latitude,longitude}=choice
     // Construct the rounded preview locally. The URL stays private to this call.
     const request=Provider.forecastUrl({latitude,longitude,consent:true},true)
     const area=['latitude','longitude'].map(n=>request.searchParams.get(n)).join(', ')
-    const {ending,mode,minutes,chance,minimum}=plan
-    const proposal=Object.freeze({area,ending,mode,minutes,chance,minimum,zone,slot,due})
+    phase='review'
+    const shown=validate()
+    check(shown.latest-previewed.earliest<minute)
+    phase='start'
+    check(slot-shown.latest>=5*minute)
+    const due=Math.max(shown.at,slot-30*minute)
+    const proposal=Object.freeze({...preview,area,due})
     phase='approval'
     if(await confirm(proposal)!==true)return {state:'cancelled',sent}
     const accepted=validate()

@@ -9,7 +9,7 @@ const {join}=require('node:path')
 const {spawnSync}=require('node:child_process')
 const {savedCheck}=require('../tools/saved-rain.cjs')
 const {localReader}=require('../tools/rain-reader.cjs')
-const {parseArea,describe,show}=require('../tools/check-saved-rain.cjs')
+const {parseArea,cityPrompt,describe,show}=require('../tools/check-saved-rain.cjs')
 const {openLocalProfile}=require('../homebridge-ui/rain/profile.cjs')
 const Rain=require('../homebridge-ui/rain/rain')
 const minute=60000,slot=Date.UTC(2027,0,1,7)
@@ -65,7 +65,8 @@ async function fixture(t,mode='weekly'){
   const head=join(folder,fs.readdirSync(folder).find(p=>/^rain-[a-f0-9]{64}$/.test(p)),'head')
   const before=[file,owner,head].map(p=>fs.readFileSync(p))
   s.unchanged=()=>assert.deepEqual([file,owner,head].map(p=>fs.readFileSync(p)),before)
-  s.options={file,signal,readerOptions,latitude:51.5,longitude:-0.1,
+  s.options={file,signal,readerOptions,
+    chooseArea(p){s.preview=p;events.push('city');return {latitude:51.5,longitude:-0.1}},
     confirm(p){events.push('prompt');s.proposal=p;return true},
     async wait(ms){events.push('wait');s.advance(ms);s.onWake?.()},
     async get(url,options){
@@ -85,7 +86,11 @@ for(const mode of ['weekly','cyclic'])test(mode+' compares once with the editor 
   const result=await s.run()
   assert.equal(result.state,'advice',JSON.stringify(result))
   assert.equal(result.wet,mode==='weekly')
-  assert.deepEqual(s.events,['catalog','prompt','wait','catalog','timer','provider'])
+  assert.deepEqual(s.events,['catalog','city','prompt','wait','catalog','timer','provider'])
+  assert.deepEqual(s.preview,{ending:'04:05',mode,zone:'UTC',slot,minutes:9,chance:60,minimum:2})
+  assert.ok(Object.isFrozen(s.preview))
+  assert.match(cityPrompt(s.preview),/Local review only/)
+  assert.doesNotMatch(cityPrompt(s.preview),/51\.5|C2:|CHECK ONCE|Sample|config\.json|rain-owner/)
   assert.equal(s.proposal.due,slot-30*minute)
   assert.equal(s.proposal.area,'51.5, -0.1')
   assert.equal(s.proposal.slot,slot)
@@ -104,6 +109,51 @@ for(const mode of ['weekly','cyclic'])test(mode+' compares once with the editor 
   assert.match(describe(result),/Open-Meteo/)
   s.unchanged()
 })
+for(const [why,arrange] of [
+  ['missing rain history',s=>fs.renameSync(s.folder,join(s.folder,'..','backup'))],
+  ['outstanding receipt',s=>s.catalog='catalog:1:weekly:weekly-14'],
+  ['manual access',s=>{s.record.enableControl=true;s.save()}],
+  ['rain advice off',s=>{s.draft.rain.enabled=false;s.save()}],
+  ['more than one start',s=>{s.draft.plan.starts[0]='04:45';s.save()}],
+  ['unsupported first hour',s=>{s.at=slot-7*60*minute;s.draft.plan.starts[2]='00:30';s.save()}],
+  ['too close',s=>s.at=slot-4*minute],
+  ['tomorrow',s=>s.at=slot-8*3600000]
+])test(why+' stops before a city is requested',async t=>{
+  const s=await fixture(t)
+  arrange(s)
+  const result=await s.run()
+  assert.equal(result.state,'blocked')
+  assert.equal(result.sent,false)
+  assert.ok(s.events.every(e=>e==='catalog'))
+  assert.equal(s.preview,undefined)
+  assert.doesNotMatch(describe(result),/51\.5|C2:|config\.json|rain-owner|Sample/)
+})
+
+for(const [why,choose,phase] of [
+  ['review only',()=>null],
+  ['cancel during review',s=>s.controller.abort()],
+  ['expired review',s=>s.advance(minute),'review'],
+  ['late start',s=>s.advance(16000),'start'],
+  ['settings changed',s=>{s.draft.minutes=7;s.save()},'review'],
+  ['clock change',s=>{s.at+=3000},'review'],
+  ['invalid city',()=>({latitude:91,longitude:0}),'area'],
+  ['too precise',()=>parseArea('51.55, -0.1'),'area']
+])test(why+' never reaches the forecast consent prompt',async t=>{
+  const s=await fixture(t)
+  if(why==='late start')s.at=slot-5*minute-15000
+  const input=s.options.chooseArea
+  s.options.chooseArea=p=>{
+    const area=input(p)
+    const answer=choose(s)
+    return answer===undefined?area:answer
+  }
+  const result=await s.run()
+  assert.deepEqual(result,phase?{state:'blocked',phase,sent:false}:{state:'cancelled',sent:false})
+  assert.deepEqual(s.events,['catalog','city'])
+  assert.match(describe(result),/No forecast request sent/)
+  if(why!=='settings changed')s.unchanged()
+})
+
 test('a check close to the start is immediate and honors the saved threshold',async t=>{
   const s=await fixture(t)
   s.at=slot-15*minute
@@ -118,13 +168,7 @@ for(const [why,arrange] of [
   ['explicit refusal',s=>s.options.confirm=()=>false],
   ['unrecognized approval',s=>s.options.confirm=()=>'yes'],
   ['expired approval',s=>s.options.confirm=()=>{s.advance(minute);return true}],
-  ['too close',s=>s.at=slot-4*minute],
-  ['tomorrow',s=>s.at=slot-8*3600000],
-  ['manual watering enabled',s=>{s.record.enableControl=true;s.save()}],
-  ['rain disabled',s=>{s.draft.rain.enabled=false;s.save()}],
   ['aborted',s=>s.controller.abort()],
-  ['missing history',s=>fs.renameSync(s.folder,join(s.folder,'..','backup'))],
-  ['pending receipt',s=>s.catalog='catalog:1:weekly:weekly-14'],
   ['terminal closed',s=>s.onWake=()=>s.controller.abort()],
   ['plan replaced',s=>s.onWake=()=>{s.draft.minutes=10;s.save()}],
   ['same plan copied back',s=>s.onWake=()=>{fs.renameSync(s.file,s.file+'.old');s.save()}],
@@ -163,7 +207,7 @@ for(const [why,arrange,expected='blocked'] of [
   const s=await fixture(t)
   arrange(s)
   assert.deepEqual((await s.run()).state,expected)
-  assert.deepEqual(s.events.slice(4),['timer'])
+  assert.deepEqual(s.events.slice(5),['timer'])
 })
 
 for(const [why,arrange] of [
@@ -179,7 +223,7 @@ for(const [why,arrange] of [
   const result=await s.run()
   assert.ok(['blocked','cancelled'].includes(result.state))
   assert.equal(result.sent,true)
-  assert.deepEqual(s.events.slice(4),['timer','provider'])
+  assert.deepEqual(s.events.slice(5),['timer','provider'])
   assert.doesNotMatch(describe(result),/private|No forecast request sent/)
 })
 

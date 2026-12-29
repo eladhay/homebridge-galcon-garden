@@ -116,6 +116,8 @@ Replacing the preview resets both planner tabs, copies only the selected program
 
 ### Compare a forecast with the stored program
 
+**Need to close Plugin Config?** The [Linux terminal check](WEATHER.md#check-a-saved-plan-with-plugin-config-closed) uses the saved plan and a separate source checkout. It requires **Status only**. If you use manual control, keep the editor open and use the steps below.
+
 **Before sharing an area**, you can choose [Check timer, then weather](WEATHER.md#check-the-linked-timer-first) in the installed editor. This optional Bluetooth check requires a matching program and idle readings before the forecast request. For a forecast already in the editor, use the steps below.
 
 Match the draft to the timer’s active program, including the time zone and numbered start. Choose **Ready and idle**, enable **Rain advice** and [request or open a forecast](WEATHER.md#check-a-real-forecast-once). While idle, select **Read stored program**. The comparison applies to the first estimated start and uses the forecast already in this window.

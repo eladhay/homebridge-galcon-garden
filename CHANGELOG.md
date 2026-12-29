@@ -4,7 +4,7 @@
 
 - A returning HomeKit reader can now receive a [missed fault clearance](docs/RELEASE.md#when-a-controller-misses-an-update) with the activity fields. This uses a verified reading without repeating a valve command. Apple Home recovery still needs a live check.
 - The [recovery guide](docs/RELEASE.md#read-an-interrupted-return) illustrates how to review a schedule after an interrupted save.
-- The [forecast tool](docs/WEATHER.md) can check one saved plan from the Homebridge host after a prompt. Advice alone cannot pause watering.
+- The [source-only terminal check](docs/WEATHER.md#check-a-saved-plan-with-plugin-config-closed) reviews a saved plan before asking for a city. With separate approval it compares the timer and requests one forecast. Garden leaves watering unchanged.
 
 ## 0.3.0-preview.31 · Source preview
 

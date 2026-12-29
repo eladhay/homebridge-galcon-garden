@@ -8,7 +8,8 @@ const help=[
   'Run in your Homebridge storage directory as its ordinary Linux user.',
   'node /path/to/source/tools/check-saved-rain.cjs --saved-once /path/to/node_modules/homebridge-galcon-garden',
   'Requires the matching installed package, Status only, a linked rain history,',
-  'and one saved start later today. This check cannot change watering.'
+  'and one saved start later today. Review the plan before entering a city.',
+  'Press Return at either prompt to cancel. This check cannot change watering.'
 ].join('\n')
 
 function parseArea(line){
@@ -17,13 +18,33 @@ function parseArea(line){
   return {latitude:Number(parts[0]),longitude:Number(parts[1])}
 }
 
-function show(p){
-  const time=new Intl.DateTimeFormat('en-GB',{timeZone:p.zone,hourCycle:'h23',
+function localTime(p){
+  return new Intl.DateTimeFormat('en-GB',{timeZone:p.zone,hourCycle:'h23',
     hour:'numeric',minute:'2-digit',second:'2-digit',day:'numeric',month:'short'})
+}
+
+function summary(p){
   return [
     'Saved '+p.mode+' plan · timer ending '+p.ending+' · '+p.zone,
-    'Start '+time.format(p.slot)+' · '+p.minutes+' min',
-    'Check '+time.format(p.due)+' · '+p.minimum+' mm at '+p.chance+'% or higher',
+    'Start '+localTime(p).format(p.slot)+' · '+p.minutes+' min',
+    'Rain threshold '+p.minimum+' mm at '+p.chance+'% or higher'
+  ]
+}
+
+function cityPrompt(p){
+  return [
+    ...summary(p),
+    'Local review only. Garden has not checked the timer or requested weather.',
+    'Choose a nearby city. This terminal may keep what you type in scrollback.',
+    'The next step shows the area to share with Open-Meteo before you decide.',
+    'Press Return to finish here, or enter latitude, longitude within one minute (one decimal place) > '
+  ].join('\n')
+}
+
+function show(p){
+  return [
+    ...summary(p),
+    'Check '+localTime(p).format(p.due),
     'Once only. Garden will compare the timer, then send the area '+p.area+' to Open-Meteo.',
     'The provider sees your IP address. No timer or plan is sent. Personal use only.',
     'This is advice only. Check the plan and time zone. Keep Galcon BT closed.',
@@ -39,7 +60,10 @@ function describe(result){
       credit].join('\n')
   }
   const message={
-    setup:'Check the matching installation, saved plan, linked rain history and Status only. Allow at least five minutes before a start today.',
+    setup:'Check the matching installation, Status only, saved plan, Rain advice and linked rain history.',
+    start:'Choose a start today at least five minutes away in the garden time zone.',
+    area:'City entry expired or invalid. Use latitude, longitude with at most one decimal place.',
+    review:'The local review expired or the saved settings changed.',
     unsupported:'Choose a single weekly start or a three-day cycle starting today on the hour. Duration must be 1–59 minutes.',
     approval:'Approval expired or the saved settings changed.',
     timing:'The check missed its window or the local state changed.',
@@ -68,9 +92,13 @@ async function main(args){
   for(const event of events)process.on(event,stop)
   terminal.once('SIGINT',stop).once('close',stop)
   try{
-    const input=await terminal.question('Nearby city latitude, longitude (one decimal place) > ',{signal})
-    const result=await savedCheck({file,signal,...parseArea(input),
+    const result=await savedCheck({file,signal,
       readerOptions:localReader(args[1],file,signal),
+      async chooseArea(plan){
+        const prompt=AbortSignal.any([signal,AbortSignal.timeout(60000)])
+        const input=await terminal.question(cityPrompt(plan),{signal:prompt})
+        return input.trim()===''?null:parseArea(input)
+      },
       async confirm(plan){
         const prompt=AbortSignal.any([signal,AbortSignal.timeout(60000)])
         const yes=await terminal.question(show(plan),{signal:prompt})==='CHECK ONCE'
@@ -90,4 +118,4 @@ if(require.main===module)main(process.argv.slice(2)).then(code=>{process.exitCod
   process.exitCode=1
 }).finally(()=>console.log('Garden sent no watering, pause or program changes.'))
 
-module.exports={parseArea,show,describe}
+module.exports={parseArea,cityPrompt,show,describe}
