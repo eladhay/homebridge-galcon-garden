@@ -114,6 +114,7 @@ def build(stage):
         for path, data in runtime(ROOT / 'tools/paired/node_modules', 'hap-controller', '0.10.2'):
             add('client/' + path, data)
         add('run.cjs', Path('test/linux-linked.cjs').read_bytes())
+        add('receipt.py', Path('test/linux-receipt.py').read_bytes())
     # Stage-only and container runs verify exactly the same input stream.
     assert 'host/node_modules/homebridge/bin/homebridge.js' in seen
     assert 'client/node_modules/hap-controller/lib/transport/ip/http-client.js' in seen

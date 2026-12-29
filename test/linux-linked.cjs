@@ -115,6 +115,19 @@ async function exercise(versions,profile) {
     a.equal(items[0].aid+'.'+items[0].iid,refs[n])
     a.equal(items[0].status??0,0)
   }
+  // Keep the synthetic review well ahead of the test start hour, even on
+  // runners near midnight. The zone is part of the enrollment across boots.
+  const zoneId=new Date().getUTCHours()<15?'UTC':'Pacific/Honolulu'
+  const history=path.join(store,'.galcon-program')
+  let pending
+  function receipt(action){
+    const probe=spawnSync('/usr/bin/python3',['-ISB','receipt.py',profile,action,zoneId],
+      {timeout:15000,encoding:'utf8'})
+    a.equal(probe.status,0)
+    a.equal(probe.signal,null)
+    a.equal(probe.stderr,'')
+    a.equal(probe.stdout,'pending\n')
+  }
   for(const [index,version] of versions.entries()){
     stage='install '+index
     const tgz=root+'/'+(version===prev?id+'-'+prev+'.tgz':version+'.tgz')
@@ -125,6 +138,18 @@ async function exercise(versions,profile) {
     a.equal(parse(plugin+'/package.json').version,version)
     a.equal(parse(plugin+'/package.json').private,true)
     a.equal(read(store+'/config.json','utf8'),settings)
+    if(profile!=='child' && index===1){
+      a.equal(version,next)
+      stage='create pending receipt'
+      receipt('seed')
+      pending=filesIn(history)
+    }
+    if(pending){
+      stage='receipt after install '+index
+      a.deepEqual(filesIn(history),pending)
+      if(version===next)receipt('check')
+      a.deepEqual(filesIn(history),pending)
+    }
     stage='starting '+index
     const child=spawn(process.execPath,[hw+'/bin/homebridge.js','-Q','-T','-U',store,'-P',site+'/node_modules','--strict-plugin-resolution'],{stdio:['ignore','pipe','pipe']})
     const closed=once(child,'close')
@@ -259,7 +284,12 @@ async function exercise(versions,profile) {
     console.log('One Bluetooth warning. Fault present. Activity and remaining time unavailable.')
     a.equal(read(store+'/config.json','utf8'),settings)
     a.deepEqual(filesIn(plugin),exp[version].files)
+    if(pending)a.deepEqual(filesIn(history),pending)
     exited++
+  }
+  if(profile!=='child'){
+    a.ok(pending)
+    console.log('Pending',profile==='main'?'Weekly':'Cyclic','save survived rollback. Editing stayed disabled.')
   }
   a.equal(paired,1)
   a.equal(exited,versions.length)
