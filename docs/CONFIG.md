@@ -180,7 +180,7 @@ If the cached reading is inconclusive, confirm idle independently and open **Req
 
 ### Check weather here
 
-For a saved draft with Rain advice enabled, you can [check local rain history](WEATHER.md#local-rain-history). This step is optional and independent of forecast requests. With linked history, [review the saved plan](WEATHER.md#review-the-saved-plan-before-sharing-weather) to compare the timer first and decide about sharing an approximate area afterward.
+After comparing a forecast with the timer, [read the first result](WEATHER.md#read-the-first-result) to see which plan matched and when to check again. For a saved draft with Rain advice enabled, you can [check local rain history](WEATHER.md#local-rain-history). This step is optional and independent of forecast requests. With linked history, [review the saved plan](WEATHER.md#review-the-saved-plan-before-sharing-weather) to compare the timer first and decide about sharing an approximate area afterward.
 
 The full installed dashboard can make [one approved area forecast request](WEATHER.md#in-homebridge-ui-x). For offline practice, choose **Ready and idle → Rain advice → Mixed week** under the sample forecast. Review [pause coverage](WEATHER.md#check-pause-coverage) before treating one recommendation as relevant to another start.
 

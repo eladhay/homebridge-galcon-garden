@@ -223,6 +223,18 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
           await field('forecastMessage').filter({hasText:'One-time forecast'}).waitFor()
           assert(checked)
           assert.equal(await field('occurrences').locator('.planRow').count(),3)
+          const result=field('areaResult')
+          await result.waitFor()
+          assert.equal(await field('areaBasis').textContent(),'Timer matched the saved plan')
+          assert.equal(await field('areaVerdict').textContent(),cyclic?'Check closer to the start':'Rain threshold met')
+          assert.match(await field('areaStart').textContent(),cyclic?/Assumed first start.*2027-01-02 at 07:00 · UTC/:/Estimated start.*2027-01-01 at 07:00 · UTC/)
+          assert.match(await field('areaGuide').textContent(),cyclic?/05:00.*UTC/:/No pause sent.*Rain off.*Next irrigation/)
+          assert.equal(await result.locator('button,input,a').count(),0)
+          assert(await result.evaluate(el=>el.scrollWidth<=el.clientWidth))
+          if(!cyclic){
+            assert.match(await field('areaDetail').textContent(),/12 mm.*60%.*2 mm/)
+            await picture('areaResult','saved-weather-decision')
+          }
           if(cyclic){
             const labels=await field('occurrences').locator('.planRow small').allTextContents()
             assert.deepEqual(labels,['Recheck','Recheck','Review'])
@@ -231,7 +243,15 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
         }
         assert(!await consent.isChecked()&&await check.isDisabled())
         assert.equal(await field('areaLat').inputValue()+await field('areaLon').inputValue(),'')
+        if(!changed){
+          await field('areaPanel').locator('summary').first().click()
+          await field('areaResult').filter({hasText:'Timer matched'}).waitFor({state:'detached'})
+          await open('areaPanel')
+          await field('areaStatus').filter({hasText:'Draft only'}).waitFor()
+        }
       }
+      assert(await field('areaResult').isHidden())
+      assert.equal(await field('areaBasis').textContent(),'')
       assert.deepEqual(events,expected)
       assert.equal(state.lookups,mismatch||changed?0:1)
       assert(await save.isDisabled())

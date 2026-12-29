@@ -89,6 +89,7 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
     "docs/images/saved-weather-review.png": [1060, 470],
     "docs/images/saved-weather-match.png": [1112, 1454],
     "docs/images/saved-weather-result.png": [1108, 468],
+    "docs/images/saved-weather-decision.png": [1060, 348],
     "docs/images/history-linked.png": [1232, 430],
     "docs/images/cyclic-tomorrow.png": [374, 649],
     "docs/images/cyclic-delay-today.png": [374, 688],
@@ -217,6 +218,17 @@ test('saved weather instructions use the installed controls and recovery message
     assert.ok(guide.includes('**'+label+'**'),label)
   }
   for(const step of ['review','match','result'])assert.ok(guide.includes('images/saved-weather-'+step+'.png'))
+})
+
+test('the first forecast result distinguishes both timer comparisons from a draft',()=>{
+  const guide=text('docs/WEATHER.md').split('## Read the first result')[1].split('\n## ')[0]
+  const editor=text('homebridge-ui/public/index.html')
+  for(const label of ['Timer matched the saved plan','Timer matched this draft','Draft only',
+                     'Check closer to the start','Rain threshold met','Below rain threshold','No pause sent']){
+    assert.ok(editor.includes(label),label)
+    assert.ok(guide.includes('**'+label+'**'),label)
+  }
+  assert.ok(guide.includes('images/saved-weather-decision.png'))
 })
 
 test('the first saved plan guide distinguishes preview, review and checking the stored result',()=>{

@@ -59,6 +59,24 @@ If **Could not confirm idle** appears, the review has ended. Check **Rain off** 
 
 The match expires. Close the panel to abandon the review. A cancelled request cannot retract an area already sent. A failed check never selects a draft forecast for you. Normal draft checks remain separate. No history entry, pause, schedule change or watering command results from this review.
 
+## Read the first result
+
+After a successful timer check, look under **Check weather here**. The result covers the first start shown for that check. Compare its date, time and garden time zone with **Status → Next irrigation** in Galcon BT. The date for Cyclic assumes the stored delay counts from the day of the check.
+
+| Label | What Garden checked |
+| --- | --- |
+| **Timer matched the saved plan** | You chose **Review saved plan**. The stored program matched, and Homebridge rechecked the saved settings before the weather request. |
+| **Timer matched this draft** | You chose **Check timer, then weather** or **Schedule with timer check**. The program matched the draft at the time of the check. |
+| **Draft only** | The forecast is available for planning. There is no current comparison with the timer. |
+
+![The saved Weekly plan matched. Twelve millimetres counted toward a two-millimetre threshold. The timer has received no pause.](images/saved-weather-decision.png)
+
+**Rain threshold met** in this sample means that 12 mm counted toward a 2 mm target. **No pause sent** means the timer can still water. Before changing anything in Galcon BT, check [Rain off and the next irrigation](#check-pause-coverage). Leave an existing pause in place if you are unsure who set it. **Below rain threshold** gives no assurance that the valve will open.
+
+**Check closer to the start** shows when the two-hour window opens in the garden time zone. Request a new check then if you want updated advice. The message creates no reminder or automatic request. If the first start lacks complete hourly coverage, Garden withholds the comparison even if a later start has data.
+
+A match describes one visit. Editing the plan, starting a different timer check, closing the panel or leaving the page clears it. A Cyclic match also ends when the garden date changes. The forecast can remain available for the draft. To compare again, start a new check.
+
 ## How the rain rule works
 
 By default, an hour counts when precipitation probability is at least 60%. Garden adds rain and showers for qualifying hours. A total of 2 mm or more meets the sample threshold. Snow is excluded. You can change the thresholds.

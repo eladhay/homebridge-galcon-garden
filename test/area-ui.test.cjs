@@ -2031,15 +2031,15 @@ test('changing a linked action label before click spends consent without sharing
 })
 
 // Saved reviews and browser-only forecasts have independent lifetimes.
-async function savedWeather({manual=false,cyclic=false}={}){
-  const plan=cyclic?{first:'2027-01-01',at:'07:00',every:3,unit:'days'}:
+async function savedWeather({manual=false,cyclic=false,tomorrow=false}={}){
+  const plan=cyclic?{first:tomorrow?'2027-01-02':'2027-01-01',at:tomorrow?'01:00':'07:00',every:3,unit:'days'}:
     {days:[1,3,5],starts:['07:00',null,null,null]}
   const mode=cyclic?'cyclic':'weekly'
   const draft={version:1,mode,minutes:1,zone:'UTC',plan,rain:{enabled:true,minimum:2,chance:60}}
   const pageEvents={}
   const ui=await editor({integrated:true,pageEvents,blocks:[{...saved,enableControl:manual,programDraft:JSON.stringify(draft)}]})
   const {$,state}=ui
-  const ready={state:'ready',visit:'3'.repeat(32),slot:Date.UTC(2027,0,1,7),mode,zone:'UTC',manual,ending:'C2:C2',
+  const ready={state:'ready',visit:'3'.repeat(32),slot:tomorrow?Date.UTC(2027,0,2,1):Date.UTC(2027,0,1,7),mode,zone:'UTC',manual,ending:'C2:C2',
     plan,chance:60,minimum:2,minutes:1}
   const match='4'.repeat(32)
   const responses={
@@ -2235,5 +2235,178 @@ test('saved weather keeps expiry and malformed replies distinct from a timer war
     a.doesNotMatch($('areaStatus').textContent,/Rain off|Read stored program/)
     a.equal(ui.sent.length,0)
     a.equal(ui.state.writes,0)
+  }
+})
+
+async function checkedForecast({cyclic=false,manual=false,delayed=false,savedPlan=true,when=due,
+    change=()=>{}}={}){
+  const ui=await savedWeather({cyclic,manual})
+  const {$,state}=ui
+  if(when)await ui.advance(when)
+  if(savedPlan){
+    await ui.review()
+    await ui.compare()
+  }else{
+    state.answer=()=>cyclic?storedCycle:storedWeek
+    if(delayed)ui.delay()
+  }
+  ui.approve()
+  $(savedPlan?'areaCheck':'areaLinked').onclick(trusted)
+  if(delayed)await ui.advance(due)
+  await settle()
+  ui.wired().send()
+  a.equal(ui.sent.length,1)
+  const payload=hourly()
+  change(payload.hourly)
+  ui.sent[0].port.onmessage({data:payload})
+  return ui
+}
+
+test('a matched forecast names the route, first start and rain rule without promising a pause',async()=>{
+  for(const cyclic of [false,true])for(const manual of [false,true]){
+    const {$,state,panel}=await checkedForecast({cyclic,manual})
+    a.equal($('areaResult').hidden,false)
+    a.match($('areaBasis').textContent,/Timer matched the saved plan/)
+    a.match($('areaStart').textContent,cyclic?/Cyclic · Assumed first start.*2027-01-01 at 07:00 · UTC/:/Weekly · Estimated start.*2027-01-01 at 07:00 · UTC/)
+    a.equal($('areaVerdict').textContent,'Rain threshold met')
+    a.match($('areaDetail').textContent,/12 mm.*60%.*2 mm/)
+    a.match($('areaGuide').textContent,/No pause sent.*Rain off.*Next irrigation/)
+    a.equal(state.writes,0)
+    a.equal(state.calls.length,3)
+    a.equal(panel.pending(),false)
+  }
+})
+
+test('linked checks label a matched draft and never promote an ordinary forecast',async()=>{
+  for(const delayed of [false,true]){
+    const ui=await checkedForecast({when:delayed?0:due,savedPlan:false,delayed,
+      change:h=>h.precipitation_probability.fill(1)})
+    const {$,state}=ui
+    a.equal($('areaResult').hidden,false)
+    a.equal($('areaBasis').textContent,'Timer matched this draft')
+    a.equal($('areaVerdict').textContent,'Below rain threshold')
+    a.match($('areaDetail').textContent,/0 mm/)
+    a.doesNotMatch($('areaGuide').textContent,/will water|will run|cancel/i)
+    a.equal(state.calls.length,1)
+    if(delayed){
+      $('areaLater').checked=false
+      $('areaLater').onchange(trusted)
+    }
+    const {send}=ui.begin()
+    send()
+    ui.sent.at(-1).port.onmessage({data:hourly()})
+    a.equal($('areaResult').hidden,true)
+    a.equal($('areaBasis').textContent,'')
+    a.match($('areaStatus').textContent,/Forecast ready.*Draft only/)
+    a.equal(state.calls.length,1)
+    a.equal(state.writes,0)
+  }
+})
+
+test('an early forecast gives the next check time in the garden zone and missing hours never borrow a later result',async()=>{
+  for(const bad of [false,true]){
+    const {$,state}=await checkedForecast({when:bad?due:0,change:h=>{
+      if(bad)for(const list of Object.values(h))list.splice(10,1)
+    }})
+    if(bad){
+      a.equal($('areaResult').hidden,true)
+      a.doesNotMatch($('areaVerdict').textContent||'',/threshold/i)
+    }else{
+      a.equal($('areaVerdict').textContent,'Check closer to the start')
+      a.match($('areaGuide').textContent,/05:00.*UTC/)
+      a.doesNotMatch($('areaDetail').textContent,/mm/)
+    }
+    a.equal(state.writes,0)
+  }
+})
+
+test('a weather match cannot follow later starts or survive a new visit, timer check or changed plan',async()=>{
+  for(const cause of ['start','plan','threshold','program','pause','hidden','panel','silent','clock']){
+    const ui=await checkedForecast(),{$,state,document,pageEvents,panel}=ui
+    a.equal($('areaResult').hidden,false,cause)
+    if(cause==='start')await ui.advance(1800000)
+    if(cause==='clock')await ui.advance(600000,true)
+    if(cause==='plan'||cause==='threshold'){
+      const f=$(cause==='plan'?'planMinutes':'amount'),old=f.value
+      f.value=cause==='plan'?'2':'5 mm';f.oninput()
+      f.value=old;f.oninput()
+    }
+    if(cause==='program')panel.retireTimerReview()
+    if(cause==='pause')panel.focusedReading(null,'rain-indicator')
+    if(cause==='hidden')document.hidden=true
+    if(cause==='silent')$('chance').value='30%'
+    if(cause==='panel'){
+      $('areaPanel').open=false;$('areaPanel').ontoggle()
+      $('areaPanel').open=true;$('areaPanel').ontoggle()
+    }
+    if(['clock','hidden','silent'].includes(cause))pageEvents.visibilitychange()
+    a.equal($('areaResult').hidden,true,cause)
+    a.equal($('areaGuide').textContent,'',cause)
+    if(cause==='pause')a.match($('areaStatus').textContent,/pause may be active/i)
+    a.equal(state.writes,0)
+    a.equal(state.calls.length,3,cause)
+    a.equal(ui.sent.length,1)
+  }
+})
+
+test('a matched Cyclic delay is tied to both clocks on the garden day of the comparison',async()=>{
+  for(const phase of ['review','forecast','result'])for(const skew of [-500,0,500]){
+    const ui=await savedWeather({cyclic:true,tomorrow:true})
+    const {$,state}=ui
+    await ui.advance(86400000-5000)
+    await ui.review()
+    await ui.compare()
+    if(phase!=='review'){
+      ui.approve()
+      $('areaCheck').onclick(trusted)
+      await settle()
+      ui.wired().send()
+      if(phase==='result'){
+        ui.sent[0].port.onmessage({data:hourly()})
+        a.equal($('areaResult').hidden,false)
+        a.equal($('startIn').value,'1')
+      }
+    }
+    await ui.advance(skew,true)
+    await ui.advance(skew>0?4500:5000)
+    if(phase==='forecast')ui.sent[0].port.onmessage({data:hourly()})
+    $('recalculate').onclick()
+    a.equal($('areaResult').hidden,true,phase+' · '+skew)
+    a.equal($('areaBasis').textContent||'','')
+    a.equal(ui.sent.length,phase==='review'?0:1)
+    a.doesNotMatch($('savedWeatherInfo').textContent,/program matched/)
+    a.equal(state.writes,0)
+  }
+})
+
+test('closing the stored program or starting a focused read retires the weather comparison immediately',async()=>{
+  for(const cause of ['close','busy','unavailable','cycle']){
+    const ui=await checkedForecast({cyclic:cause==='cycle'})
+    const {$,field,state,pageEvents}=ui
+    a.equal($('areaResult').hidden,false)
+    if(cause==='close'){
+      field('stored').open=true
+      field('stored').open=false
+      pageEvents.stored([{attributeName:'open',oldValue:''}])
+      field('stored').ontoggle()
+    }else{
+      const gate=deferred()
+      state.answer=()=>gate.promise
+      if(cause==='cycle'){
+        $('confirmCycleDays').checked=true
+        $('confirmCycleDays').oninput()
+      }
+      const task=cause==='cycle'?$('readCycleDays').onclick():ui.read()
+      await settle()
+      a.equal($('areaResult').hidden,true,'during '+cause)
+      gate.resolve({state:cause==='cycle'?'busy':cause})
+      await task
+      a.equal(state.calls.length,4,cause)
+    }
+    a.equal($('areaResult').hidden,true,cause)
+    a.equal($('areaBasis').textContent,'')
+    a.doesNotMatch($('areaStatus').textContent,/Forecast ready\. See Next three times/)
+    a.equal(ui.sent.length,1)
+    a.equal(state.writes,0)
   }
 })

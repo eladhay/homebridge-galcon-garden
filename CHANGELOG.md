@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.28 · Source preview
+
+- Plugin Config identifies which plan matched the timer before a weather check. The first start shows the rain total or the local time to request a fresh forecast.
+- A different start, a new timer check or a change of day for Cyclic retires the match. Forecasts remain advisory. Garden sends no pause or resume command.
+
 ## 0.3.0-preview.27 · Source preview
 
 - After an interrupted save, Plugin Config distinguishes the plan in effect before that attempt from the requested plan. A match with either one leaves the first remembered plan unchanged.

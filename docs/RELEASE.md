@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.27`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
+**Source preview `0.3.0-preview.28`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. No certification or live test of this exact build is claimed.
 
 ## Read an interrupted return
 
@@ -32,7 +32,7 @@ A separate test used a sample profile to grant, keep and remove schedule permiss
 | Area | Evidence | Remaining limit |
 | --- | --- | --- |
 | Preview a return to the first saved plan | In the installed dashboard, use simulated readings to compare a Weekly duration and a Cyclic repeat. Check each review, cancel it and verify that no save reached the server. Repeat the preview with editing disabled. Confirm a real save and return independently on hardware before claiming a successful round trip. |
-| Saved-plan weather review | The installed dashboard test links a local history in each isolated profile. Weekly and Cyclic matches each make one intercepted forecast request after consent. A duration mismatch and a profile saved again after matching each make zero. The review leaves the linked record intact and never saves settings. | Simulated timer and forecast. Advice cannot skip a run. |
+| Saved-plan weather review | The installed dashboard test links a local history in each isolated profile. Weekly and Cyclic matches each make one intercepted forecast request after consent. A duration mismatch and a profile saved again after matching each make zero. The review leaves the linked record intact and never saves settings. | Simulated timer and forecast. The [first result](WEATHER.md#read-the-first-result) describes the comparison made before sharing the area. It cannot skip a run or establish that a pause ended. |
 | Local rain history | In an earlier isolated trial, two sample accounts in Homebridge UI X each cancelled once, created one record and reopened it after a fresh login. The saved configuration stayed unchanged. | The local record cannot confirm that a real pause belongs to this bridge. There is no automatic rain control. |
 | First dashboard setup | On Linux, Homebridge UI X 5.31.0 saved a draft but failed to create the child bridge in standalone mode while offline. The [same profile under the Homebridge service](INSTALL.md#if-saving-the-child-bridge-fails) kept the account and draft. Homebridge 2.6.0 started a single unpaired child twice with the same identity. | This test used a local archive without a timer. It did not test a registry install, radio access or Apple Home pairing. |
 | Copy a remembered program | An earlier editor copied the program from a real timer into a draft during a signed-in visit. The separate follow-up connection failed. A later check confirmed the original program. Simulated checks covered Cancel, a Rain off warning and conflicting readings. | Repeat the copy on this build with an independent readback. A draft copy cannot confirm a timer save. |

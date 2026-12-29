@@ -757,6 +757,7 @@ function weekly(snapshot){
   // superseded reply cannot establish a new match on either tab. Keep
   // independent pasted warnings and leave draft-only tabs alone.
   function focusedReading(pattern,refusal){
+    area?.clearMatch()
     if(refusal==='rain-indicator'||refusal==='check-rain'){
       // A refused program read reports no indicator value. Preserve any
       // earlier explicit warning without inferring that a pause is active.
@@ -1323,6 +1324,7 @@ function weekly(snapshot){
     return Object.freeze({date,hour,zone,current,project,comparison})
   }
   function interruptedStored(){
+    area?.clearMatch()
     observedProgram=undefined
     for(const type of ['weekly','cyclic']){
       comparisons[type].set('Stored',{interrupted:true})
@@ -1542,11 +1544,12 @@ function weekly(snapshot){
       reviewedRain=enabled
     }
     else if(shown!==renderedDraft)renderedDraft=undefined
-    area?.refresh()
     // Share the exact decision already shown for this row, including
     // every warning and age check above. No sample data enters covered.
-    if(!conflict&&!restored&&covered.length&&covered[0].utc===planned[0].utc)
-      return {...covered[0],chance,minimum}
+    const first=!conflict&&!restored&&covered.length&&covered[0].utc===planned[0].utc?
+      {...covered[0],chance,minimum}:undefined
+    area?.refresh({first})
+    return first
   }
   days.forEach((day,i)=>$('day'+i).onclick=()=>{
     planEdits++
@@ -1876,6 +1879,7 @@ function weekly(snapshot){
     updateDaysButton()
   }
   function retireTimerReview(){
+    area?.clearMatch()
     observedProgram=undefined
     // A pasted line is independent of the bridge. Neither source's warning
     // about a conflicting program should be cleared by a loss of access.
@@ -1895,6 +1899,7 @@ function weekly(snapshot){
     updateDaysButton()
   }
   function busyReader(busy){
+    if(busy)area?.clearMatch()
     reading=readButton.disabled=$('refreshWeekly').disabled=busy
     $('compareEstimate').disabled=$('discardCheck').disabled=busy
     updateDaysButton()
@@ -2078,7 +2083,8 @@ function weekly(snapshot){
   if(snapshot?.source==='editor'){
     example()
     return Object.freeze(fullEditor?{...files,pending,pendingMessage,holdAdvice,setWeeklyReader,retireTimerReview,
-      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,programChange,programDuration,programRepeat,programStart,copiedProgram,firstPlanReturn,enableWeather,cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
+      observeStored,interruptedStored,focusedReading,rainReview,hasRainHold:()=>Boolean(rainAlert),programZone,programChange,programDuration,programRepeat,programStart,copiedProgram,firstPlanReturn,enableWeather,
+      retireWeatherMatch:()=>area?.clearMatch(),cancelWeather:()=>area?.stop()}:{...files,pending,holdAdvice})
   }
   $('bottom').innerHTML='<span class="sub">Preview only</span><button id="next" class="primary">Return to setup'+icon.next+'</button>'
   $('next').onclick=()=>{stopPreviewClock?.();clearTimer();summary.remove();welcome();window.scrollTo(0,0);$('plan').focus({preventScroll:true})}

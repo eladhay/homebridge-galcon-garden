@@ -23,7 +23,7 @@ Place the Linux host in a sheltered spot with stable power, a network connection
 
 ### Install from source for UI X
 
-These steps build `0.3.0-preview.27` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
+These steps build `0.3.0-preview.28` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
 
 From the root of a reviewed source copy, the following commands build and install a local archive under your home directory. Use the account that runs the test processes. If a command fails, stop and inspect the error.
 

@@ -719,6 +719,7 @@
     }
     function leaveRain(){
       rainVisit++
+      panel?.retireWeatherMatch?.()
       if(showRain)showRain.hidden=true
       retireRemember()
       alternatives?.clear()

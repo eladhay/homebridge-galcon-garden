@@ -91,6 +91,7 @@ REVIEWED_IMAGES = {
     'docs/images/saved-weather-review.png': 'c7a1a540f1527d6196a6d058dd78d15501e0b327a174e2acf2a0a9e48e080a08',
     'docs/images/saved-weather-match.png': 'be6810045df21aaa41400f805dc1717a156f8a4598b0fd470067d6ae1d51d97b',
     'docs/images/saved-weather-result.png': 'a6c496e1319114314ab80b5d359e4ef9cc91324e3e0103627a0e015b64f3eac3',
+    'docs/images/saved-weather-decision.png': 'df7a17df2a48c1c46d7a76c18681a11ac042726f59f02de02c894b66e35bc9c2',
     'docs/images/history-linked.png': '451843b75d631998bb4627e96bac87c23a4be68074578d3719a161261321d6d5',
     'demo/scene.svg': '755b93750aa540ee616f2d5660e902053151a6ed0db3db246bec0ca49367a651',
     'docs/images/cyclic-draft.png': '6baddd2fbcf315346c04e4072ce79c000ed279336ec87a1d51458ed863f626d1',

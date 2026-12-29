@@ -103,7 +103,7 @@ node test/upgrade.cjs --registry "$UI_ROOT"
 
 The installed dashboard check creates a fresh rain history for each fictional profile. It uses the packaged history and advice handlers with a simulated timer and intercepts weather requests in the browser. A Weekly match and a Cyclic match must each request weather once with explicit consent. A different duration or a profile saved again after the match must send no request.
 
-To refresh the five [rain guide](docs/WEATHER.md) images, set `GARDEN_SAMPLES` to a new directory outside the checkout and append `--capture-saved-weather` to the dashboard command. Use the same isolated fixtures. Review the captures for private data, text and cropping before replacing the images and updating their dimensions and privacy checksums. A normal run saves no screenshots.
+To refresh the six [rain guide](docs/WEATHER.md) images, set `GARDEN_SAMPLES` to a new directory outside the checkout and append `--capture-saved-weather` to the dashboard command. Use the same isolated fixtures. Review the captures for private data, text and cropping before replacing the images and updating their dimensions and privacy checksums. A normal run saves no screenshots.
 
 The installed dashboard also runs `test/packed-first-return.cjs`. It uses fictional plans to check a Weekly duration and Cyclic repeat through review and cancellation, plus a narrow preview with editing off. It checks the single program read, request sequence, unchanged configuration and absence of any save. For the two [return examples](docs/CONFIG.md#preview-the-first-saved-plan), set `GARDEN_SAMPLES` to a new directory and append `--capture-first-plan` to the dashboard command. Inspect both images, dimensions and privacy digests before replacing the guide images.
 
@@ -139,7 +139,7 @@ The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` co
 
 ```sh
 npm pack --offline --ignore-scripts --pack-destination "$scratch"
-archive="$scratch/homebridge-galcon-garden-0.3.0-preview.27.tgz"
+archive="$scratch/homebridge-galcon-garden-0.3.0-preview.28.tgz"
 python3 -ISB tools/stage_package.py --check "$archive"
 ```
 

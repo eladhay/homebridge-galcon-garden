@@ -17,6 +17,9 @@ __RAIN_WINDOW__
     '<select id="areaLead" autocomplete="off" aria-describedby="areaTiming" disabled></select></label>'+
     '<p id="areaTiming" class="sub">Leave this editor open and the computer awake for a delayed check. Closing the panel cancels it.</p>'+
     '<p id="areaStatus" role="status"></p>'+
+    '<div id="areaResult" role="status" aria-atomic="true" hidden>'+
+    '<div id="areaBasis"></div><strong id="areaVerdict"></strong>'+
+    '<div id="areaStart"></div><div id="areaDetail"></div><div id="areaGuide"></div></div>'+
     '<label class="check"><input id="areaConsent" type="checkbox" autocomplete="off" disabled aria-describedby="areaPrivacy areaStatus">'+
     '<span>Share this rounded area once with Open-Meteo.</span></label>'+
     '<div class="areaActions"><button type="button" id="areaCheck" disabled>Check now</button>'+
@@ -68,7 +71,8 @@ __RAIN_WINDOW__
       if(!t||t!==item||t.dead||!view||view.at!==undefined||t.key!==view.key||t.slot!==view.slot||
          t.text!==info.textContent||!visible()||!t.here())return false
       const wall=Date.now(),tick=performance.now()
-      return Rain.clockOK(t.began,t.tick,wall,tick)&&
+      const latest=Math.max(observedTime(wall,tick,t.began,t.tick),t.began+Math.ceil(tick-t.tick))
+      return sameDay(t.day,view,latest+slack)&&Rain.clockOK(t.began,t.tick,wall,tick)&&
         Math.max(wall-t.began,tick-t.tick)+slack<t.limit&&
         Math.max(wall,t.began+Math.ceil(tick-t.tick))+slack<t.slot
     }
@@ -180,6 +184,7 @@ __RAIN_WINDOW__
       // Bind even the hidden selector so silent form restoration cannot
       // carry an earlier approval through a change of check time.
       return {draft,key:JSON.stringify([draft,edits,later.checked,lead.value]),slot:first.utc,at,when,minutes,
+        day:draft.mode==='cyclic'?Plan.localDate(draft.zone,now):undefined,
         label:first.date+' at '+first.at+' · '+draft.zone}
     }catch{}
   }
@@ -192,6 +197,12 @@ __RAIN_WINDOW__
     // A previously scheduled check has its own dispatch window.
     return view.at>Math.max(limit,observedTime(now,performance.now()))&&view.at-now<=86400000
   }
+  // The saved Cyclic delay counts from the day of the comparison. Its
+  // projected start may stay the same when the delay changes overnight.
+  function sameDay(day,view,latest){
+    if(view.draft.mode!=='cyclic')return true
+    return day===view.day&&day===Plan.localDate(view.draft.zone,latest)
+  }
   function valid(item,view=preview(),slack=0){
     if(!item||!view||view.key!==item.key||view.slot!==item.slot||view.at!==item.at||item.source!==source())return false
     if(item.proof){
@@ -203,7 +214,8 @@ __RAIN_WINDOW__
     item.last=now
     // An approval must still be in the future on both clocks. Only an
     // already scheduled job can use the one-minute dispatch window.
-    return (item!==approval||available(view,latest))&&
+    return (!item.checking||sameDay(item.day,view,latest+slack))&&
+      (item!==approval||available(view,latest))&&
       latest+slack<Math.min(item.began+item.limit,item.slot)&&
       (!item.sentAt||Math.max(now-item.sentAt,elapsed-item.sentTick)+slack<9000)
   }
@@ -219,6 +231,7 @@ __RAIN_WINDOW__
     forget()
   }
   function release(message=cancelled){
+    clearMatch()
     const job=active
     active=undefined
     saved?.retire()
@@ -249,7 +262,52 @@ __RAIN_WINDOW__
       guard===$('areaLinked')&&hint===$('areaLinkedHelp')&&guard.isConnected!==false&&
       !guard.hidden&&!hint.hidden&&hint.textContent===explanation&&(!later.checked||!linked?.manual)
   }
-  function refresh(){
+  // Keep only the route and local comparison, never the request, area or
+  // saved-plan ticket. A timer match describes the check that just ended.
+  let result
+  const card=$('areaResult')
+  const fields=['areaBasis','areaVerdict','areaStart','areaDetail','areaGuide']
+  const draftOnly='Forecast ready · Draft only. No current timer comparison.'
+  function clearMatch(){
+    if(result&&result.receipt===source())status.textContent=rainNotice()||draftOnly
+    result=undefined
+    card.hidden=true
+    for(const id of fields)if($(id).textContent)$(id).textContent=''
+  }
+  function showMatch(view,paint){
+    if(!result)return
+    const {key,day,slot,here,receipt,savedPlan}=result
+    const latest=observedTime(Date.now(),performance.now(),receipt.began,receipt.tick)
+    if(!view||view.key!==key||view.slot!==slot||receipt!==source()||!receipt.data||
+       document.hidden||!here()||latest>=slot||!sameDay(day,view,latest))return clearMatch()
+    if(!paint)return
+    // Never substitute a later row if this one lacks full coverage.
+    const row=paint.first
+    if(!row||row.utc!==slot)return clearMatch()
+    const {forecast,chance,minimum}=row
+    const cyclic=view.draft.mode==='cyclic'
+    const start=(cyclic?'Cyclic · Assumed first start':'Weekly · Estimated start')+' · '+view.label
+    let verdict,detail,guide
+    if(forecast.refreshBeforeStart){
+      const zone=view.draft.zone
+      const when=new Intl.DateTimeFormat('en-GB',{timeZone:zone,
+        day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',
+        hourCycle:'h23',timeZoneName:'shortOffset'}).format(slot-Rain.maxAge)
+      verdict='Check closer to the start'
+      detail='This forecast expires before the planned start.'
+      guide='Check again from '+when+' · '+zone+'. No pause sent.'
+    }else{
+      const wet=forecast.decision==='skip'
+      verdict=wet?'Rain threshold met':'Below rain threshold'
+      detail=forecast.mm+' mm counted at '+chance+'% or higher · Target '+minimum+' mm'
+      guide=wet?'No pause sent. Check Rain off and Status → Next irrigation in Galcon BT before deciding. A pause can affect several starts.':
+        'Watering settings are unchanged. Check the next irrigation in Galcon BT.'
+    }
+    const values=[savedPlan?'Timer matched the saved plan':'Timer matched this draft',verdict,start,detail,guide]
+    fields.forEach((id,i)=>{if($(id).textContent!==values[i])$(id).textContent=values[i]})
+    card.hidden=false
+  }
+  function refresh(paint){
     // Restored fields can change without input events. Never display a
     // previous area's forecast alongside silently replaced coordinates.
     if(source()?.online&&source().data&&(lat.value||lon.value)){
@@ -260,6 +318,7 @@ __RAIN_WINDOW__
     lead.disabled=!!active||!later.checked
     const view=preview(),coords=area()
     if(active&&!valid(active,view))return stop()
+    showMatch(view,paint)
     const notice=rainNotice()
     const reviewing=saved?.paint(view,notice)
     const match=saved?.match()
@@ -282,7 +341,7 @@ __RAIN_WINDOW__
     const message=active?active.source.message:notice?notice:
       leadMinutes()===null?'Choose how many minutes before the start to check.':
       !view?'Choose Ready and idle and review a valid start within the forecast window.':
-      source()?.online&&source().data?'Forecast ready. See Next three times below.':
+      source()?.online&&source().data?(result?'Forecast ready. See Next three times below.':draftOnly):
       reviewing&&!match?'Weather sharing is off. Finish or cancel the saved plan review.':
       !available(view)?windowMessage(view.minutes):
       !coords?'Use decimal degrees with a dot. Negative values mean south or west.':
@@ -312,7 +371,10 @@ __RAIN_WINDOW__
     const ok=!lat.value&&!lon.value&&valid(job)
     release()
     if(source()!==job.source)return
-    if(ok&&data)job.source.data=data
+    if(ok&&data){
+      job.source.data=data
+      if(job.bound)result={key:job.key,day:job.day,slot:job.slot,here:job.bound,receipt:job.source,savedPlan:!!job.proof}
+    }
     else if(ok)job.source.message=failed
     redraw()
   }
@@ -388,6 +450,9 @@ __RAIN_WINDOW__
         release(expired)
         return redraw()
       }
+      // A delayed draft check belongs to the day we actually ask the
+      // timer. A saved-plan review is bound to the earlier comparison.
+      job.day=job.proof?job.proof.day:preview()?.day
       job.checking=true
       job.source.message=checking
       redraw()
@@ -445,7 +510,7 @@ __RAIN_WINDOW__
     }).observe(panel,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
   }
   document.addEventListener?.('visibilitychange',()=>{
-    if(document.hidden&&(saved?.busy()||active?.bound||approval?.canCheck))stop()
+    if(document.hidden&&(result||saved?.busy()||active?.bound||approval?.canCheck))stop()
   })
   refresh()
   function tick(){
@@ -458,5 +523,9 @@ __RAIN_WINDOW__
       }
     }else if(panel.open)refresh()
   }
-  return {review,refresh,release,stop,tick,leadMinutes,changeSource(){if(active)release();else forget()}}
+  return {review,refresh,release,stop,tick,leadMinutes,clearMatch,changeSource(){
+    clearMatch()
+    if(active)release()
+    else forget()
+  }}
 }
