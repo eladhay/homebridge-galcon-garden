@@ -14,6 +14,28 @@ const hb = process.env.HOMEBRIDGE_ROOT || '/usr/local/lib/node_modules/homebridg
 
 // Keep filenames, assertion diffs, settings and command output out of failure labels.
 let stage='Homebridge API'
+// Limit failure output to known test steps and categories. The last step
+// helps locate an interruption, including assertions raised during cleanup.
+const dashboardSteps=new Set([
+  'settings draft','browser startup','plugin cards','first program','saved weather',
+  'dialogs','setup','rain consent','stored drafts','timer link','forecast comparison',
+  'timer reads','Cyclic interval','Weekly return','schedule permissions','saved boots','reopen count'
+])
+function markDashboard(step){
+  if(!dashboardSteps.has(step))throw new TypeError()
+  stage='UI X '+step
+}
+function failureLabel(error){
+  if(!stage.startsWith('UI X '))return stage
+  let category='other'
+  try{
+    const name=error?.name
+    if(name==='AssertionError')category='assertion'
+    if(name==='TimeoutError')category='timeout'
+    if(name==='TypeError')category='type'
+  }catch{}
+  return stage+' ('+category+')'
+}
 async function check(tmp) {
   const {HomebridgeAPI} = await import(pathToFileURL(
     ['dist/api.js','lib/api.js'].map(k=>join(hb,k)).find(existsSync)))
@@ -118,10 +140,11 @@ async function check(tmp) {
   const saved=[]
   let ui
   if(uiFlag!==-1){
-    stage='UI X dashboard'
+    stage='UI X discovery'
     const uiRoot=process.argv[uiFlag+1]
     assert.ok(uiRoot&&!uiRoot.startsWith('--'),'Pass a reviewed UI X package directory after --check-ui')
-    ui=await require('./packed-ui.cjs')(uiRoot,local,manifest.name,block=>saved.push(block))
+    ui=await require('./packed-ui.cjs')(uiRoot,local,manifest.name,block=>saved.push(block),markDashboard)
+    markDashboard('reopen count')
     assert.equal(saved.length,dashboard?5:2)
   }
   stage='platform registration'
@@ -175,7 +198,7 @@ async function check(tmp) {
 const tmp=mkdtempSync(join(tmpdir(),'galcon-pack-'))
 // An unfinished promise must never produce an exit-0 package verification.
 process.exitCode=1
-check(tmp).finally(()=>rmSync(tmp,{recursive:true,force:true})).then(()=>{process.exitCode=0}).catch(()=>{
-  console.error('Package verification failed during '+stage)
+check(tmp).finally(()=>rmSync(tmp,{recursive:true,force:true})).then(()=>{process.exitCode=0}).catch(error=>{
+  console.error('Package verification failed during '+failureLabel(error))
   process.exitCode=1
 })

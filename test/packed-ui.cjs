@@ -51,7 +51,7 @@ function loadUi(uiRoot, tmp) {
   return {prototype,patterns,pinned,version}
 }
 
-module.exports=async function checkUi(uiRoot, modules, name, onReopen) {
+module.exports=async function checkUi(uiRoot, modules, name, onReopen, mark=()=>{}) {
   const tmp=dirname(modules)
   const {prototype,patterns,pinned,version}=loadUi(uiRoot,tmp)
   async function discover(customPluginPath) {
@@ -90,10 +90,11 @@ module.exports=async function checkUi(uiRoot, modules, name, onReopen) {
   assert.match(await readFile(join(publicPath,'index.html'),'utf8'),/<script src="editor\.js"><\/script>/)
   assert.ok((await readFile(join(publicPath,'editor.js'))).length)
   const options={tmp,ui,name,schema,publicPath,patterns,pinned,onReopen,version}
+  mark('settings draft')
   const draft=await require('./packed-ui-save.cjs')(options)
   const result={version,packageRootMatches,moduleDirectoryMatches,customUi:schema.customUi,draft}
   if(process.argv.includes('--check-dashboard')){
-    result.dashboard=await require('./packed-dashboard.cjs')({...options,uiRoot})
+    result.dashboard=await require('./packed-dashboard.cjs')({...options,uiRoot,mark})
   }
   return result
 }

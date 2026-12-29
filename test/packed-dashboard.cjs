@@ -738,8 +738,10 @@ async function walkthrough(page,state,store,onReopen,downloads){
     assert.ok(await save.isDisabled() && await field('gg-apply').isDisabled())
     assert.equal(page.context().pages().length,1)
   }finally{await file.delete()}
+  state.mark('rain consent')
   await checkArea({page,field,save,state,configPath})
   await field('rainOpt').uncheck()
+  state.mark('stored drafts')
   await commit('weekly')
   await open()
   assert.equal(await field('planMinutes').inputValue(),'10')
@@ -766,6 +768,7 @@ async function walkthrough(page,state,store,onReopen,downloads){
   assert.equal(state.requests,5)
   assert.equal(state.saves,3)
   assert.equal((await fs.readdir(store.folder)).length,4)
+  state.mark('timer link')
   return linkedVisits({field,open,close,save,store,state})
 }
 
@@ -896,6 +899,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   await commit('restart',{...limits,enableControl:true})
 
   // Use a Friday before the stored sample start with both clocks moving.
+  state.mark('forecast comparison')
   const day=await page.evaluate(()=>Date.now())
   const received=Date.UTC(2027,0,1,6,10)
   await page.clock.setSystemTime(received)
@@ -1104,6 +1108,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   const before=await fs.readFile(store.configPath)
   // A separate file lets us change the saved timer while the unmodified
   // host still serves its original modal. Use the installed reader.
+  state.mark('timer reads')
   await fs.writeFile(state.reviewFile,before,{flag:'wx',mode:0o600})
   state.reader=state.openReader()
   const {address,addressType}=steps.resumed
@@ -1247,6 +1252,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.ok(await field('useEstimate').isDisabled() && await save.isDisabled())
   // A different private read compares only days. It must never apply or
   // import them and must not share the earlier Weekly review.
+  state.mark('Cyclic interval')
   await field('cyclicMode').click()
   assert.ok(await field('weeklyMatch').isHidden())
   await field('cycleRead > summary').click()
@@ -1308,6 +1314,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.ok(!await field('rainOpt').isChecked() && await save.isDisabled())
   assert.deepEqual(await fs.readFile(store.configPath),before)
   // Do this last. Rejection also suspends rain advice for the stale modal.
+  state.mark('Weekly return')
   await field('weeklyMode').click()
   if(!await read.isVisible())await field('weekImport > summary').click()
   await field('planMinutes').selectOption('23')
@@ -1334,6 +1341,7 @@ async function linkedVisits({field,open,close,save,store,state}){
   assert.equal(state.requests,11)
   assert.equal(state.saves,8)
   assert.equal((await fs.readdir(store.folder)).length,9)
+  state.mark('schedule permissions')
   state.permission=await checkSchedulePermission({field,open,close,save,store,state,block:steps.resumed})
   assert.equal(state.requests,15)
   assert.equal(state.saves,11)
@@ -1469,7 +1477,8 @@ async function checkSchedulePermission({field,open,close,save,store,state,block}
 }
 
 module.exports=async function dashboard(options){
-  const {tmp,ui,onReopen}=options
+  const {tmp,ui,onReopen,mark}=options
+  mark('browser startup')
   const store=await fileStore(options)
   const doc={bridge:store.bridge,accessories:[],platforms:[]}
   await fs.writeFile(store.configPath,JSON.stringify(doc),{flag:'wx',mode:0o600})
@@ -1486,6 +1495,7 @@ module.exports=async function dashboard(options){
   state.reviewFile=join(tmp,'weekly-review.json')
   state.probes=[]
   const installed=require(join(options.publicPath,'..','weekly.js'))
+  state.mark=mark
   state.openReader=(path=state.reviewFile)=>installed.reader(path,{
     allowed:()=>true,
     probe:async(binding,signal,kind)=>{
@@ -1530,6 +1540,7 @@ module.exports=async function dashboard(options){
     const contextOptions={viewport:{width:1150,height:960},locale:'en-US',
       deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown','--capture-permissions'].includes(flag))?2:1,
       offline:true,serviceWorkers:'block',acceptDownloads:true,timezoneId:'UTC'}
+    mark('plugin cards')
     cards=await checkCards(options,async(card,check)=>{
       const context=await browser.newContext(contextOptions)
       const probe={card,errors:[],requests:0,pluginRequests:0,saves:0}
@@ -1549,7 +1560,9 @@ module.exports=async function dashboard(options){
         assert.deepEqual(probe.errors,[])
       }
     })
+    mark('first program')
     firstPlan=await require('./packed-first-return.cjs')({browser,options,contextOptions,routes,fileStore,origin})
+    mark('saved weather')
     savedWeather=await require('./packed-saved-weather.cjs')({
       browser,options,contextOptions,routes,fileStore,attachForecast,origin})
     const context=await browser.newContext(contextOptions)
@@ -1562,9 +1575,11 @@ module.exports=async function dashboard(options){
       page.setDefaultTimeout(12000)
       page.on('crash',()=>state.errors.push('Renderer crashed'))
       page.on('pageerror',e=>state.errors.push(e.message))
+      mark('dialogs')
       await checkOverlappingDialogs(page)
       const downloads=[]
       page.on('download',file=>downloads.push(file.suggestedFilename()))
+      mark('setup')
       linked=await walkthrough(page,state,store,onReopen,downloads)
       assert.deepEqual(downloads,['Galcon-Rain-Check.html'])
       assert.equal(state.lookups,forecasts.length)
@@ -1575,6 +1590,7 @@ module.exports=async function dashboard(options){
     }
   }finally{state.reader?.close();await browser.close()}
   const hb=process.env.HOMEBRIDGE_ROOT||'/usr/local/lib/node_modules/homebridge'
+  mark('saved boots')
   const boots=require('./boot.cjs').checkDashboardBoot(tmp,hb,linked)
   return {cards,savedWeather,firstPlan,visits:state.requests,forecastChecks:forecasts,missingScriptBlocked:true,drafts:['weekly','cyclic'],removed:true,
     backups:state.saves,guidedLink:true,schedulePermission:state.permission,boots}
