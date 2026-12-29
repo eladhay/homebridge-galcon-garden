@@ -109,7 +109,7 @@ function suite(flag,failAt,expected,visits,host=modern,node='22.12.0') {
     assert.equal(modes.length,visits+setup)
     const pending=['pending-yes','pending-listener-yes','pending-event-yes','pending-recovery-yes','pending-second-yes']
     const elapsed=['late-yes','resident-yes','resident-manual-yes','returning-yes','monitor-yes',
-      'shared-yes','separate-yes','shared-no','separate-no']
+      'shared-yes','separate-yes','shared-no','separate-no','fault-return-no']
     const matrix={'--pending':pending,'--elapsed':elapsed,'--controls':['controls-no'],
       default:['controls-no',...pending,'race-yes',...elapsed]}
     assert.deepEqual(scenarios,setup?['setup-no',...matrix[flag[0]??'default'].slice(0,visits)]:[])
@@ -124,7 +124,7 @@ function suite(flag,failAt,expected,visits,host=modern,node='22.12.0') {
 test('one setup per invocation and a pristine private copy per scenario',()=>{
   suite(['--controls'],null,null,1,legacy,'20.20.2')
   suite(['--controls'],null,null,1,{version:'2.6.0'},'26.0.0')
-  for (const [flag,count] of [[[],16],[['--controls'],1],[['--pending'],5],[['--elapsed'],9]]) {
+  for (const [flag,count] of [[[],17],[['--controls'],1],[['--pending'],5],[['--elapsed'],10]]) {
     suite(flag,null,null,count)
   }
 })
@@ -151,7 +151,7 @@ test('a missing Homebridge directory reports only the fixed startup code',()=>{
 })
 
 test('each paired child failure reports its scenario, never its own output or status',()=>{
-  for (let index=0;index<=16;index++){
+  for (let index=0;index<=17;index++){
     const result={status:99,stdout:privateText,stderr:notice}
     suite([],{index,result},index===0?22:50+index,index)
   }

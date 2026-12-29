@@ -4447,3 +4447,122 @@ test('a warm possible-pause refusal gets a specific warning once, even after idl
     assert.deepEqual(x.writes,[])
   }finally{x.close()}
 })
+
+// The reader gets a fault before discovery finishes. HAP can resume this
+// connection without another GET or another first-subscriber callback.
+// Only this reader may receive the missed clearance.
+async function faultReturn(mode) {
+  const {schedule,timers,advance}=subscriptionClock()
+  await withClients(true,async({x,gate,get,listen,flush,clients,connections,keys,failure})=>{
+    const full=mode==='full'||mode==='reverse'
+    const fields=full?(mode==='full'?keys:[...keys].reverse()):['StatusFault']
+    const resident=mode!=='alone'
+    const events=fields=>fields.map(f=>[f,0]).sort()
+    const reader=connections[0]
+    const overlap=mode.startsWith('overlap')
+    const stalled=overlap||mode.startsWith('stalled')
+    for(const c of connections)c.isAuthenticated=()=>true
+    if(mode==='absent')reader.isAuthenticated=()=>false
+    x.io.child={}
+    x.io.sampledWorker=true
+    if(mode.endsWith('prior fault'))x.ch('StatusFault').updateValue(1)
+    const countdown=mode.includes('countdown')
+    if(countdown){
+      const sample=x.io.sample.bind(x.io),worker=x.io.child,signals=[]
+      x.io.ownsSample=signal=>worker===x.io.child && signal===signals.at(-1)
+      x.io.pinWorker=signal=>worker===x.io.child && signal===signals[0]
+      x.io.sample=async signal=>{
+        signals.push(signal)
+        x.advance(1400)
+        const seconds=signals.length===1||mode==='flat countdown'?37:35
+        return {...await sample(signal),active:true,mode:'countdown',seconds}
+      }
+    }else if(mode.includes('manual')){
+      const sample=x.io.sample.bind(x.io)
+      x.io.sample=async signal=>({...await sample(signal),active:true,mode:'manual',seconds:55})
+    }
+    if(resident)await listen(1,fields)
+    if(!stalled)await listen(0,fields)
+    const first=get(0,fields)
+    await tick()
+    const expect=full?[failure,failure,failure,1]:[1]
+    let second
+    if(stalled){
+      x.advance(5600)
+      if(overlap){second=get(2,['StatusFault']);await tick()}
+      x.advance(3800)
+    }else{
+      advance(x,8750)
+      assert.deepEqual((await first).map(c=>c.value??c.status),expect,mode)
+      if(mode!=='continuous'&&mode!=='batch')await listen(0,fields,false)
+      flush()
+      for(const c of clients)c.length=0
+      advance(x,9400)
+    }
+    if(mode==='lost')x.io.broken=true
+    x.io.holdUntil=x.valve.clock()+120000
+    gate.release()
+    assert.deepEqual((await first).map(c=>c.value??c.status),expect,mode)
+    if(second)assert.equal((await second)[0].value,0)
+    await tick();await tick()
+    const at=t=>advance(x,stalled?t:9400+t)
+    if(mode==='batch'){
+      at(175)
+      await listen(0,fields,false)
+    }
+    at(250)
+    flush()
+    const invalid=mode==='lost'||mode==='flat countdown'
+    assert.equal(x.ch('StatusFault').value,invalid?1:0)
+    if(countdown && !invalid)assert.equal(x.valve.snapshot()?.mode,'countdown')
+    assert.deepEqual(clients[0],mode==='continuous'?events(fields):[],mode)
+    if(resident && !stalled && !invalid)assert.deepEqual(clients[1].sort(),events(fields),mode)
+    for(const c of clients)c.length=0
+    at(450)
+    if(mode==='stale')x.advance(2100)
+    if(mode==='new read')assert.equal((await get(0,['StatusFault']))[0].value,0)
+    if(mode==='revoked')reader.isAuthenticated=()=>false
+    if(mode==='absent')reader.isAuthenticated=()=>true
+    if(mode==='different worker')x.io.child={}
+    if(mode==='disconnected')x.io.ready=false
+    if(mode==='changed')x.ch('StatusFault').updateValue(1)
+    if(mode==='shutdown')x.close()
+    if(mode==='start'||mode==='stop'){
+      x.io.binding={control:false}
+      await assert.rejects(x.set(Number(mode==='start')))
+    }
+    const later=mode.startsWith('refresh')
+    if(later)at(4000)
+    if(mode!=='continuous'&&mode!=='absent peer')await listen(0,fields)
+    if(mode==='absent peer')await listen(2,fields)
+    reader.handlingRequest=mode==='busy'
+    await tick()
+    if(later){
+      flush()
+      assert.deepEqual(clients,[[],[],[]])
+      const refresh=x.valve.watcher._onTimeout
+      clearTimeout(x.valve.watcher)
+      at(9500)
+      if(mode==='refresh lost')x.io.broken=true
+      if(mode==='refresh replaced')x.io.child={}
+      reader.handlingRequest=false
+      refresh()
+      await tick()
+    }else at(2100)
+    flush()
+    const expected=['full','reverse','alone','resident','manual','stalled manual','stalled manual prior fault',
+    'countdown','stalled countdown prior fault','stalled prior fault',
+      'overlap','overlap prior fault','refresh','batch'].includes(mode)
+    assert.deepEqual(clients[0].filter(c=>c[1]===0).sort(),expected?events(fields):[],mode)
+    for(const c of clients.slice(1))assert.deepEqual(c.filter(e=>e[1]===0),[],mode)
+    assert.equal(x.reads(),later||countdown?3:2,mode)
+    assert.equal(timers.size,0,mode)
+  },{coldDisplayLimit:8750,matchedClock:true,timers:schedule})
+}
+for(const mode of ['full','reverse','alone','resident','manual','stalled manual','stalled manual prior fault',
+    'countdown','stalled countdown prior fault','stalled prior fault',
+    'overlap','overlap prior fault','refresh','batch','continuous','new read','absent','revoked','lost',
+    'stale','different worker','disconnected','changed','shutdown','start','stop','absent peer','busy',
+    'refresh lost','refresh replaced','flat countdown']){
+  test('a returning reader and its missed fault clearance, '+mode,()=>faultReturn(mode))
+}

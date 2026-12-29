@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.32 · Source preview
+
+- A returning HomeKit reader can now receive a [missed fault clearance](docs/RELEASE.md#when-a-controller-misses-an-update) with the activity fields. This uses a verified reading without repeating a valve command. Apple Home recovery still needs a live check.
+- The [recovery guide](docs/RELEASE.md#read-an-interrupted-return) illustrates how to review a schedule after an interrupted save.
+- The [forecast tool](docs/WEATHER.md) can check one saved plan from the Homebridge host after a prompt. Advice alone cannot pause watering.
+
 ## 0.3.0-preview.31 · Source preview
 
 The [Home troubleshooting guide](docs/INSTALL.md#when-home-shows-no-response) explains five messages that can appear in the existing debug line when a Bluetooth check fails. Garden reports only what the worker confirmed on the last attempt. This update leaves connection attempts, deadlines and watering controls unchanged.

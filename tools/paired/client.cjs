@@ -21,7 +21,7 @@ async function run() {
   process.umask(0o077)
   const storage = process.env.HOME
   const setup=process.env.SOCKET_MODE==='setup'
-  assert.ok(setup || ['shared','separate','controls','race','late','resident','resident-manual','returning','monitor','pending','pending-listener','pending-event','pending-recovery','pending-second'].includes(process.env.SOCKET_MODE))
+  assert.ok(setup || ['shared','separate','controls','race','late','resident','resident-manual','returning','monitor','fault-return','pending','pending-listener','pending-event','pending-recovery','pending-second'].includes(process.env.SOCKET_MODE))
   const second=process.env.SOCKET_MODE==='pending-second'
   const recovery=second || process.env.SOCKET_MODE==='pending-recovery'
   const pendingEvent=process.env.SOCKET_MODE==='pending-event'
@@ -30,7 +30,8 @@ async function run() {
   const manualReader=process.env.SOCKET_MODE==='resident-manual'
   const returning=process.env.SOCKET_MODE==='returning'
   const monitor=process.env.SOCKET_MODE==='monitor'
-  const resident=monitor || returning || manualReader || process.env.SOCKET_MODE==='resident'
+  const faultReturn=process.env.SOCKET_MODE==='fault-return'
+  const resident=faultReturn || monitor || returning || manualReader || process.env.SOCKET_MODE==='resident'
   const late=resident || process.env.SOCKET_MODE==='late'
   const controls=process.env.SOCKET_MODE==='controls'
   assert.ok(['yes','no'].includes(process.env.OVERVIEW_ONLY))
@@ -75,7 +76,7 @@ async function run() {
   let offset=0,mode='idle',delay=0,reads=0,opens=0,writes=0
   const now=()=>controls || race || manualReader ? offset : Math.floor(performance.now()+offset)
   const elapsed = process.env.TIMING==='elapsed'
-  assert.ok(!late || overviewOnly)
+  assert.ok(!late || overviewOnly!==faultReturn)
   // In the overlap case advance both plugin clocks together without
   // delaying any host timer or changing Homebridge's own clock.
   const limit = elapsed || race ? 8750 : 1000
@@ -102,8 +103,8 @@ async function run() {
       if (waitForRead) await waitForRead
       else await sleep(delay)
       this.ready=true
+      if (faultReturn || monitor) this.child={}
       if (monitor) {
-        this.child={}
         this.holdUntil=now()+120000
       }
       return read()
@@ -459,7 +460,7 @@ async function run() {
     const service=device.getService(h.Service.Valve)
     const ids=keys.map(key=>a.aid+'.'+service.getCharacteristic(h.Characteristic[key]).iid)
     assert.equal(new Set(ids).size,4)
-    const view=ids.slice(0,3)
+    const view=faultReturn?ids:ids.slice(0,3)
     const events=[]
     const batches=[]
     let beforeVisit
@@ -484,12 +485,16 @@ async function run() {
     subscriptions=overviewOnly?view:ids
 
     // All three overview fields must arrive together, with neither a
-    // missing field nor a cached value attached to an error.
+    // missing field nor a cached value attached to an error. The fault
+    // GET returns a valid GENERAL_FAULT alongside these three errors.
     async function checkRead(failed, running=false, fresh=false) {
       const {characteristics}=await client.getCharacteristics(view)
-      assert.deepEqual(characteristics.map(index).sort(),[0,1,2])
+      assert.deepEqual(characteristics.map(index).sort(),faultReturn?[0,1,2,3]:[0,1,2])
       for (const c of characteristics) {
-        if (failed) {
+        if (faultReturn && index(c)===3) {
+          assert.equal(c.status??0,0)
+          assert.equal(c.value,h.Characteristic.StatusFault.GENERAL_FAULT)
+        } else if (failed) {
           assert.equal(c.status,h.HAPStatus.SERVICE_COMMUNICATION_FAILURE)
           assert.ok(!('value' in c))
         } else {
@@ -596,9 +601,9 @@ async function run() {
         assert.deepEqual([...reader.getRegisteredEvents()].sort(),view.slice().sort())
         phase='delivery'
         const until=performance.now()+(monitor?9000:3500)
-        while (events.length<3 && performance.now()<until) await sleep(25)
+        while (events.length<view.length && performance.now()<until) await sleep(25)
         await sleep(400)
-        const expected=seconds=>manualReader?[[0,seconds],[1,1],[2,1]]:[[0,0],[1,0],[2,0]]
+        const expected=seconds=>manualReader?[[0,seconds],[1,1],[2,1]]:view.map((_,i)=>[i,0])
         if (monitor) {
           // The first sample was already stale at subscription. Only the
           // first ordinary refresh can supply this reader with a correction.
@@ -611,11 +616,19 @@ async function run() {
           assert.equal(batches.length,1)
         }
         assert.deepEqual(events.slice().sort(),expected(57))
-        if (resident) assert.deepEqual(observed.sort(),expected(58))
+        if (faultReturn) {
+          // The hub may also see the original GET's fault. Neither the
+          // corrected hub nor the late reader should get a duplicate zero.
+          const errors=observed.filter(([field,value])=>field===3 && value===1)
+          assert.ok(errors.length<=1)
+          assert.deepEqual(observed.filter(([,value])=>value===0).sort(),expected())
+          assert.equal(observed.length,view.length+errors.length)
+          assert.equal(batches.length,1)
+        } else if (resident) assert.deepEqual(observed.sort(),expected(58))
         assert.deepEqual(fields.map(c=>c.value),original)
         assert.equal(fault.value,0)
         const warned=warnings.splice(0).map(iid=>index({aid:a.aid,iid})).sort()
-        assert.deepEqual(warned,elapsed ? [0,1,2] : [])
+        assert.deepEqual(warned,elapsed ? view.map((_,i)=>i) : [])
         assert.equal(inventories,1)
         assert.equal(visits,1)
         assert.equal(opens,prior+1)

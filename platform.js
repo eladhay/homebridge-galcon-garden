@@ -186,7 +186,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   let secondRead
   const lateFields=new Set()
   const timedStops=new WeakMap()
-  let readReply
+  let readReply,faultReading
   const missed=new Set()
   const offered=new Map()
   function publish(characteristic,value) {
@@ -221,13 +221,19 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
     forget()
     lateFields.clear()
     readReply=valve.pending?.kind==='read' && !valve.stopWaiting ? sample : undefined
+    // An overlapping GET may clear the cache before or after HAP stores
+    // an older GET's fault. Follow this verified reading through either
+    // order, independent of whether the cached bit actually changed.
+    faultReading=readReply && io.homeSession && io.child && typeof io.child==='object' ?
+      {value:C.StatusFault.NO_FAULT,worker:new WeakRef(io.child)} : undefined
     if (evidence!==published) offered.clear()
     published=evidence
     // A failed operation must stay visible to the next fault query. A
     // deliberate visit to the valve details can still check status sooner.
     if (io.homeSession) faultCheckAfter=sample ? 0 : valve.clock()+FAULT_RECHECK_MS
     if (io.homeSession) messages.status(sample)
-    fault.updateValue(sample ? C.StatusFault.NO_FAULT : C.StatusFault.GENERAL_FAULT)
+    if (sample) publish(fault,C.StatusFault.NO_FAULT)
+    else fault.updateValue(C.StatusFault.GENERAL_FAULT)
     if (!sample) {
       // A failed command can leave an Active-only listener without a
       // correction when the next observation matches the old value.
@@ -292,11 +298,17 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
       return performance.now()<until ? result : undefined
     } finally { clearTimeout(timer) }
   }
-  const fieldValue=(key,sample)=>key===left ? sample.seconds : Number(sample.active)
+  const fieldValue=(key,sample)=>key===fault ? C.StatusFault.NO_FAULT :
+    key===left ? sample.seconds : Number(sample.active)
   // HAP fires 'subscribe' only for the first listener. An existing hub
   // can mask a second subscription after a timed-out GET. Check only the
   // requesting socket for a short time. Never repeat the broadcast.
   const listening=new Set(),waiting=new Map()
+  // StatusFault is a separate GET. Only the requesting connection may
+  // recover its missed clearance. Never count it as an activity listener,
+  // wake Bluetooth or broadcast merely because a new reader subscribed.
+  const trackable=key=>key===fault || listening.has(key)
+  const correction=key=>key===fault ? faultReading : offered.get(key)
   const requests=new WeakMap()
   const canReoffer=sample=>['idle','manual','countdown'].includes(sample?.mode)
   // A deferred activity event needs a live source and time for HAP
@@ -387,7 +399,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
       const {connection}=visit
       const aid=accessory._associatedHAPAccessory?.aid,iid=key.iid
       const Connection=api.hap.HAPConnection
-      if ((!allowEmpty && !listening.has(key)) ||
+      if ((!allowEmpty && !trackable(key)) ||
           !Number.isSafeInteger(aid) || aid<1 || !Number.isSafeInteger(iid) || iid<1 ||
           typeof Connection!=='function' || !(connection instanceof Connection) ||
           connection.isAuthenticated()!==true) return
@@ -398,13 +410,14 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   }
   function watch(key,visit,prior) {
     try {
-      if (!offered.has(key)) return
+      const offer=correction(key)
+      if (!offer || (key===fault && (!io.child || offer.worker.deref()!==io.child))) return
       const idle=!prior && readReply?.mode==='idle'
       const listener=subscription(key,visit,!!prior || idle)
       if (!listener) return
       const {connection,aid,iid,subscribed}=listener
       if (idle && !subscribed) deferIdle(key,visit,listener)
-      if (!prior && !listening.has(key)) return
+      if (!prior && !trackable(key)) return
       // A Stop writer must have listened at the tap and missed this
       // actual offer. It may have been the only listener on this field.
       if (prior && (subscribed || prior.aid!==aid || prior.iid!==iid)) return
@@ -424,7 +437,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
       const batchUntil=subscribed ? performance.now()+250 : 0
       const initial=idle && subscribed && valve.watcher ?
         {id:visit.id,at:valve.clock(),hold:io.holdUntil} : undefined
-      waiting.get(connection).set(key,{aid,iid,offer:offered.get(key),worker:io.child,batchUntil,stop:!!prior,initial})
+      waiting.get(connection).set(key,{aid,iid,offer,worker:io.child,batchUntil,stop:!!prior,initial})
       if (!retryCheck) {
         rounds=12
         retryCheck=setTimeout(checkListener,150).unref()
@@ -444,7 +457,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
         try {
           // The resident listener got the original value. Validate that
           // offer, but send the joining reader the time left now.
-          if ((entry.stop || (listening.has(key) && lateFields.has(key))) && offered.get(key)===offer &&
+          if ((entry.stop || (trackable(key) && lateFields.has(key))) && correction(key)===offer &&
               io.child===worker && !key.statusCode && key.value===offer.value && key.iid===iid &&
               accessory._associatedHAPAccessory.aid===aid && connection.isAuthenticated()===true) {
             const subscribed=connection.hasEventNotifications(aid,iid)
@@ -470,7 +483,8 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
               }
               if (entry.sawGap) continue
             }
-            if (subscribed===true && listening.has(key) && !batchUntil) {
+            if (subscribed===true && trackable(key) && !batchUntil) {
+              if (key===fault && connection.handlingRequest!==false) continue
               cancelIdle(key,connection)
               connection.sendEvent(aid,iid,fieldValue(key,sample))
             }
@@ -487,8 +501,8 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   function lateReply(key,tap,reply,visit) {
     if (reply && reply===readReply && tap===lastTap && !valve.closed) {
       lateFields.add(key)
-      if (!canReoffer(reply) || !visit || (!listening.has(key) && reply.mode!=='idle')) return
-      if (offered.has(key)) watch(key,visit)
+      if (!canReoffer(reply) || !visit || (!trackable(key) && reply.mode!=='idle')) return
+      if (correction(key)) watch(key,visit)
       else {
         // A handler that loses a deadline in the same turn can publish
         // its first offer in afterReply. Wait for that repair to settle.
@@ -985,6 +999,8 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   used.onGet(display(used))
   left.onGet(display(left))
   fault.onGet(async (_context,connection) => {
+    const visit=ticket(fault,connection),tap=lastTap
+    let faultRead
     const original=settingTimes
     const lead=earlierSetting(connection)
     const previous=published
@@ -1001,7 +1017,11 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
     const until=performance.now()+budget
     const entered=io.homeSession ? valve.clock() : undefined
     const deadline=io.homeSession && entered+budget
-    const readFault=()=>readDisplay(group,until,undefined,original===settingTimes?lead:undefined,entered)
+    const readFault=()=>{
+      const result=readDisplay(group,until,undefined,original===settingTimes?lead:undefined,entered)
+      faultRead=group.display
+      return result
+    }
     const join=async()=>{
       const immediate=(opening && joiningCold) || valve.openingStop
       if (!immediate) {
@@ -1038,6 +1058,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
         // reader yields. Count its full wait only if it joins that read.
         if (joiningCold && operation===cold && entered<coldBegan) coldBegan=entered
         group.opening=cold || operation
+        faultRead=operation
         await operation
       } else if (io.homeSession && !warming && !wasPending && !valve.closed && !current()) {
         // The overview may request only StatusFault. Share one ordinary
@@ -1050,6 +1071,10 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
     const unavailable=(timedOut=false)=>{
       markMissedDisplay(group,timedOut)
       if (timedOut || previous!==published) afterReply(fault)
+      // Only the exact read that missed this GET can supply a correction.
+      // A newer tap, command preflight or different read cannot attest to it.
+      if (timedOut && visit && faultRead)
+        faultRead.then(reply=>lateReply(fault,tap,reply,visit),()=>{})
       return C.StatusFault.GENERAL_FAULT
     }
     try {
