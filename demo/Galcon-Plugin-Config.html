@@ -3613,11 +3613,6 @@ function weekly(snapshot){
   const validName=name=>typeof name==='string'&&name.trim().length>0&&name.length<=48&&!/[\x00-\x1f\x7f]/.test(name)
   // A cross-window reply can have another realm's Object.prototype.
   // Check the data field before reading anything that could change the shape.
-  function noLinkReply(reply){
-    if(!reply||typeof reply!=='object'||Reflect.ownKeys(reply).length!==1)return false
-    const field=Object.getOwnPropertyDescriptor(reply,'state'),proto=Object.getPrototypeOf(reply)
-    return field?.enumerable&&field.value==='no-link'&&(!proto||Object.getPrototypeOf(proto)===null)
-  }
   function programFields(reply){
     if(!reply||typeof reply!=='object')return null
     const proto=Object.getPrototypeOf(reply)
@@ -4145,13 +4140,23 @@ function weekly(snapshot){
       idleReport===$('idle-report')&&idleHelp===$('idle-help')
     let visit=0
     if(offerTiming){
-      placement.ontoggle=()=>{
-        if(!placement.open){visit++;idleReport.textContent=''}
+      const clearTiming=()=>{visit++;idleReport.textContent=''}
+      placement.ontoggle=()=>{if(!placement.open)clearTiming()}
+      // A close and reopen can share one toggle. Retire the earlier visit
+      // even if a slow reply arrives after the panel becomes visible again.
+      if(typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))clearTiming()
+        }).observe(placement,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
       }
+      document.addEventListener?.('visibilitychange',()=>{if(document.hidden)clearTiming()})
+      document.defaultView?.addEventListener?.('pagehide',clearTiming)
+      const visible=()=>timingReady()&&placement.open&&!placement.hidden&&!document.hidden&&
+        !timeButton.hidden&&!timeButton.closest?.('[hidden],[inert]')
       timeButton.onclick=async()=>{
-        if(reading||!timingReady()||!placement.open||placement.hidden||timeButton.disabled)return
+        if(reading||!visible()||timeButton.disabled)return
         const token=++visit
-        const attached=()=>timingReady()&&placement.open&&visit===token
+        const attached=()=>visible()&&visit===token
         idleReport.textContent='Waiting for the timer. Allow up to 55 seconds.'
         const result=await checkTimer(attached,'timing')
         if(!attached())return
@@ -4162,6 +4167,7 @@ function weekly(snapshot){
           idleReport.textContent='The timer reported idle. Server check took '+result.elapsedMs+' ms. '+advice
         }else{
           const messages={
+            'no-reply':'Idle unconfirmed. Plugin Config received no result from the settings service. Check the Homebridge dashboard and the Garden bridge before testing Bluetooth again.',
             'no-link':'Idle unconfirmed. Bluetooth could not connect. No status request was sent. Check the server’s direct Bluetooth range and whether another app is connected to the timer.',
             busy:'Bluetooth is busy. Wait for the current check or bridge connection to finish.',
             unsupported:'Use an ordinary Linux account for this check. See the setup guide.',
@@ -6672,13 +6678,15 @@ function weekly(snapshot){
         if(refresh||indicatorCheck)body.confirm=operation
         const path=refresh||countdown||indicatorCheck?'/'+operation:timing?'/time-idle':interval?'/cycle-days':'/weekly'
         const expected=indicatorCheck?'rain-indicator':program?'program':countdown?'countdown':timing?'idle':interval?'interval':'estimate'
-        let result
-        try{result=await ask(()=>host.request(path,body))}
-        catch(error){if(error===expired)throw error}
+        let reply,missingReply=false
+        try{reply=await ask(()=>host.request(path,body))}
+        catch(error){
+          if(error===expired)throw error
+          missingReply=true
+        }
         if(!mounted())return {state:'changed'}
-        // Capture the reply before yielding to the host a second time.
-        const noLink=timing&&noLinkReply(result)
-        if(!timing)result=programFields(result)
+        // Capture all reading fields before yielding to the host a second time.
+        const result=programFields(reply)
         const {state,pattern,days,delay,at,minutes,line,elapsedMs,kind,seconds,reviewId}=result??{}
         if(state==='configuration')return rejectSaved()
         const keys=Object.keys(result??{}).sort().join('|')
@@ -6692,7 +6700,9 @@ function weekly(snapshot){
         if(indicatorCheck&&state!==expected&&
            !(keys==='state'&&['expired','busy','unavailable','no-link'].includes(state)))return rejectSaved()
         if(state!==expected){
-          if(noLink&&state==='no-link')return unverified(attached&&active()?'no-link':'changed')
+          // A rejected host request says nothing about the Bluetooth link.
+          if(timing&&missingReply)return unverified(attached&&active()?'no-reply':'changed')
+          if(timing&&keys==='state'&&state==='no-link')return unverified(attached&&active()?'no-link':'changed')
           if(keys==='state'&&state==='expired')return unverified('expired')
           // A failed program check can invalidate a previous comparison even
           // if the user closed the card. A busy reply alone cannot establish a refusal.
@@ -6706,7 +6716,7 @@ function weekly(snapshot){
             return {state:attached&&active()?state:'changed'}
           }
           if(keys==='state'&&['busy','unavailable'].includes(state))return {state}
-          return unverified(state==='unsupported'?'unsupported':'unavailable')
+          return unverified(state==='unsupported'&&(!timing||keys==='state')?'unsupported':'unavailable')
         }
         if(indicatorCheck){
           const indicator=result.indicator

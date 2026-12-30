@@ -207,6 +207,84 @@ test('placement needs a saved status-only timer, a full editor and an explicit r
   }
 })
 
+test('a lost idle reply leaves the Bluetooth outcome open and holds earlier advice',async()=>{
+  const {$,field,state,panel,advance,read}=await forecastEditor(friday)
+  const before=panel.encode(),button=field('time-idle'),report=field('idle-report')
+  state.answer=()=>({...estimate,line:fridayLine('00:30')})
+  await read()
+  acknowledge($)
+  field('placement').open=true
+  state.answer=()=>({state:'idle',elapsedMs:7350})
+  await button.onclick()
+  a.match(report.textContent,/reported idle.*7350/)
+  state.answer=()=>{throw Error('private diagnostic')}
+  await button.onclick()
+  a.match(report.textContent,/Idle unconfirmed.*settings service.*dashboard.*Garden bridge/i)
+  a.doesNotMatch(report.textContent,/private|7350|reported idle|No status request|Bluetooth could not connect|offline/i)
+  heldAdvice($)
+  a.ok($('estimateReview').hidden&&$('useEstimate').disabled)
+  await advance(60000)
+  a.deepEqual(state.calls.map(([path])=>path),['/weekly','/time-idle','/time-idle'])
+  a.equal(panel.encode(),before)
+  a.equal(state.writes,0)
+  a.equal(state.canSave,false)
+})
+
+test('idle timing clears on leaving the page or closing the panel, even across a delayed reply',async()=>{
+  for(const leave of [
+    ({document,pageEvents})=>{document.hidden=true;pageEvents.visibilitychange();document.hidden=false},
+    ({pageEvents})=>pageEvents.pagehide(),
+    ({pageEvents})=>pageEvents.placement([{attributeName:'open',oldValue:''},{attributeName:'open',oldValue:null}]),
+    ({pageEvents})=>pageEvents.placement([{attributeName:'hidden',oldValue:null}])
+  ]){
+    const pageEvents={}
+    const {field,state,document}=await open({pageEvents})
+    const check=field('time-idle'),report=field('idle-report')
+    field('placement').open=true
+    state.answer=()=>({state:'idle',elapsedMs:5300})
+    await check.onclick()
+    a.match(report.textContent,/reported idle/)
+    leave({document,pageEvents})
+    a.equal(report.textContent,'')
+    const wait=deferred()
+    state.answer=()=>wait.promise
+    const work=check.onclick()
+    await settle()
+    leave({document,pageEvents})
+    wait.resolve({state:'idle',elapsedMs:6000})
+    await work
+    a.equal(report.textContent,'')
+    a.equal(state.calls.length,2)
+    a.equal(state.writes,0)
+    a.equal(check.disabled,false)
+  }
+})
+
+test('a hidden placement check stays local and malformed idle reports cannot confirm idle',async()=>{
+  const {field,state,document}=await open({pageEvents:{}})
+  const button=field('time-idle'),report=field('idle-report')
+  field('placement').open=true
+  document.hidden=true
+  await button.onclick()
+  a.deepEqual(state.calls,[])
+  document.hidden=false
+  let accessed=false
+  for(const reply of [
+    {get state(){accessed=true;return 'idle'},elapsedMs:5200},
+    {state:'idle',get elapsedMs(){accessed=true;return 5200}},
+    Object.defineProperty({state:'idle',elapsedMs:5200},'detail',{value:'other'}),
+    Object.assign([],{state:'idle',elapsedMs:5200}),
+    {state:'unsupported',detail:'synthetic'}
+  ]){
+    state.answer=()=>reply
+    await button.onclick()
+    a.match(report.textContent,/Idle unconfirmed/)
+    a.doesNotMatch(report.textContent,/reported idle|5200|settings service|ordinary Linux account/)
+    a.equal(accessed,false)
+  }
+  a.equal(state.writes,0)
+})
+
 test('an explicit no-link timing result replaces idle and retires timer and rain advice without retries',async()=>{
   const {$,field,state,read,panel,advance}=await forecastEditor(friday)
   const before=panel.encode(),button=field('time-idle'),report=field('idle-report')

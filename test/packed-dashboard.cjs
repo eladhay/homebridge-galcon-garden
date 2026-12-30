@@ -150,7 +150,7 @@ function channel(name,state){
           state.idleRequests++
           const body={...state.weeklyBinding,confirm:'idle-only'}
           assert.deepEqual(packet,['request',{action:'request',path:'/time-idle',body,requestId}])
-          send(uiEvent+JSON.stringify(['response',{requestId,success:true,data}]))
+          send(uiEvent+JSON.stringify(['response',{requestId,success:data!=='service-error',data}]))
           continue
         }
         if(packet[1]?.path==='/confirm-program'){
@@ -1075,6 +1075,15 @@ async function linkedVisits({field,open,close,save,store,state}){
   state.weeklyBinding={address:steps.readonly.address,addressType:steps.readonly.addressType}
   await field('gg-placement > summary').click()
   assert.equal(state.idleRequests,0)
+  await checkResponse('service-error',/Idle unconfirmed.*settings service.*dashboard.*Garden bridge/i)
+  const report=field('gg-idle-report')
+  assert.doesNotMatch(await report.textContent(),/service-error|No status request|could not connect/)
+  if(process.argv.includes('--capture-response')){
+    const samples=process.env.GARDEN_SAMPLES
+    assert(samples)
+    await fs.writeFile(join(samples,'timer-response.png'),
+      await field('gg-placement').screenshot({animations:'disabled'}),{flag:'wx',mode:0o600})
+  }
   await checkResponse({state:'no-link'},/Idle unconfirmed.*No status request was sent.*direct Bluetooth range.*another app/i)
   await checkResponse({state:'no-link',elapsedMs:9400},/Idle unconfirmed\. Check the timer and the Bluetooth connection separately\./)
   assert.doesNotMatch(await field('gg-idle-report').textContent(),/status request|9400|reported idle/i)
@@ -1116,10 +1125,12 @@ async function linkedVisits({field,open,close,save,store,state}){
   state.reader=state.openReader()
   const {address,addressType}=steps.resumed
   await field('gg-placement > summary').click()
-  assert.equal(state.idleRequests,2)
+  assert.equal(state.idleRequests,3)
   state.weeklyBinding={address,addressType}
   await checkResponse({state:'idle',elapsedMs:9400},/reported idle.*9400 ms.*closer/i)
-  assert.equal(state.idleRequests,3)
+  assert.equal(state.idleRequests,4)
+  await field('gg-placement').evaluate(el=>{el.open=false;el.open=true})
+  assert.equal(await field('gg-idle-report').textContent(),'')
   assert.deepEqual(await fs.readFile(store.configPath),before)
   await field('gg-placement > summary').click()
   await field('gg-snapshot > summary').click()
@@ -1547,7 +1558,7 @@ module.exports=async function dashboard(options){
   let cards,savedWeather,firstPlan
   try{
     const contextOptions={viewport:{width:1150,height:960},locale:'en-US',
-      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown','--capture-permissions'].includes(flag))?2:1,
+      deviceScaleFactor:process.argv.some(flag=>['--capture-dashboard','--capture-weather','--capture-program-rain','--capture-countdown','--capture-permissions','--capture-response'].includes(flag))?2:1,
       offline:true,serviceWorkers:'block',acceptDownloads:true,timezoneId:'UTC'}
     mark('plugin cards')
     cards=await checkCards(options,async(card,check)=>{

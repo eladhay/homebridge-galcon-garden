@@ -100,6 +100,7 @@ REVIEWED_IMAGES = {
     'demo/scene.svg': '755b93750aa540ee616f2d5660e902053151a6ed0db3db246bec0ca49367a651',
     'docs/images/cyclic-draft.png': '6baddd2fbcf315346c04e4072ce79c000ed279336ec87a1d51458ed863f626d1',
     'docs/images/child-switch.png': 'bdef36c8dde4353e4364ed36ae42781c24b8ef05a3d0729546f1529d19861104',
+    'docs/images/timer-response.png': '57c39d1f2d51e4a5eb1efb8736ecf7dd863c69dc543018b4f7f22b26c45793af',
     'docs/images/rain-status.png': '69689e96a0baf8211f873272afc4e586364bd0e2b800fb07663db9e319f6a675',
     'docs/images/cyclic-tomorrow.png': '654b082928ef102bad8a20ebec94b7f4fd098e758468aac6a77e35cfac2d5af5',
     'docs/images/cyclic-delay-today.png': 'b02bf91e99c130b92b56d9c8731a14fdf43a3447673743d0cb4c8634e2a36df9',
@@ -318,7 +319,7 @@ RAIN_SETUP = {
 RAIN_TERMINAL = {
     'tools/check-saved-rain.cjs': '5ae68276c7a5f7b679acc0247041828830f4caa9f8de73b3b23b68f2fd961f0e',
     'tools/forecast-client.js': 'f1685806fea18ac082849277db71c2ab15eac9575562ba8fb19f679c7eae44c5',
-    'tools/rain-files.json': 'fd0f2db5735567cdced52138169f85b8624a80a3eb36dee53fd0ce6df4260ecf',
+    'tools/rain-files.json': '3874febec11d16384b9fdd756959dd48062babc7347248cab93aa25ae1db7b9e',
     'tools/rain-reader.cjs': '5b0852de3cf1e012deb401cfea50c1e7dedd497370b401a32066f5b82d830b72',
     'tools/saved-rain.cjs': '93a4aaa02ce4a3b33a221907a0b1408a6351e0643d9958ee490abc13a4aed7f0',
 }

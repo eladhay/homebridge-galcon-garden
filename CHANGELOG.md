@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.37 · Source preview
+
+- [Check timer response](docs/CONFIG.md#check-timer-response) clears old results when you leave the page or close the panel. A late reply cannot replace a newer visit.
+- A failed editor request now directs you to the Homebridge dashboard. Only a confirmed Bluetooth connection failure can tell you that no timer status request was sent. The bridge and valve code are unchanged.
+
 ## 0.3.0-preview.36 · Source preview
 
 Galcon Garden now uses the [MIT license](LICENSE). The private package includes the project license and the [UI library notice](homebridge-ui/vendor/LICENSE). Timer behavior is unchanged.

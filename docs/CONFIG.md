@@ -62,6 +62,13 @@ On a saved status-only link, keep the valve idle and close Home and Galcon BT. C
 
 Garden’s display budget is 8,750 ms. If the check reaches that limit, keep manual control disabled and review [bridge placement](INSTALL.md#check-the-bridge-location). A failed check leaves the state unknown. Never infer idle from a missing response.
 
+![The status-only editor reports an unconfirmed idle check and directs you to the dashboard](images/timer-response.png)
+
+- **No result from the settings service** means the editor could not confirm the outcome. Check the [dashboard and Garden bridge](INSTALL.md#when-home-shows-no-response) first.
+- **Bluetooth could not connect** means the server confirmed that the connection failed before sending a status request. Disconnect other timer apps and check direct Bluetooth range.
+
+Closing the panel or leaving the page clears the result. A pending check may still finish on the server. Returning to the page does not start another check.
+
 ## Check Rain off
 
 If [Check weather here](WEATHER.md#review-the-saved-plan-before-sharing-weather) asks you to check Rain off, it has stopped the saved review. Follow the checks below before starting a new one.

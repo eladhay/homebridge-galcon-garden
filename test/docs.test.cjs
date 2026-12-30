@@ -93,6 +93,7 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
     "docs/images/schedule-keep.png": [616, 128],
     "docs/images/schedule-off.png": [616, 92],
     "docs/images/rain-status.png": [1232, 622],
+    "docs/images/timer-response.png": [1232, 458],
     "docs/images/history-setup.png": [1232, 760],
     "docs/images/first-plan-first.png": [408, 922],
     "docs/images/first-plan-short.png": [408, 809],

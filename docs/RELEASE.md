@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.36`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The complete preview still needs a paired installation check.
+**Source preview `0.3.0-preview.37`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The complete preview still needs a paired installation check.
 
 ## Read an interrupted return
 
@@ -151,6 +151,10 @@ In a field check with separate copies, the reader reported busy before opening a
 ## Apple Home availability
 
 **No Response remains an open issue.** A timer can report idle to the bridge while a paired client still shows a warning. Conversely, Home can show a cached **Off** while the bridge reconnects. Opening details can result in another read.
+
+### Check which connection failed
+
+The dashboard, Garden child bridge and Bluetooth timer can become unavailable independently. If Home shows a warning, [check each in turn](INSTALL.md#when-home-shows-no-response). In the status-only editor, a failed request to the settings service leaves the timer state unknown. The editor discards an idle result if you close the panel or leave the page during a check. This change affects Plugin Config only.
 
 ### When Bluetooth drops before discovery
 
