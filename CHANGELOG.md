@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.34 · Source preview
+
+- Garden can [recover from an ordinary Bluetooth connection loss](docs/RELEASE.md#when-bluetooth-drops-before-discovery) after the first 1.2 seconds if the same Home controller is still listening. The initial reply deadline stays the same. No valve command is repeated.
+- The paired test checks both kinds of connection loss at 5.4 seconds. The original request can still time out while the fresh countdown reaches the listener later.
+
 ## 0.3.0-preview.33 · Source preview
 
 - A [slow Bluetooth opening](docs/RELEASE.md#when-bluetooth-drops-before-discovery) can recover once for the original Home listener when the first connection fails before discovery. The original reply deadline and watering controls stay the same.

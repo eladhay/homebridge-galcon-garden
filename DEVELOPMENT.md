@@ -72,6 +72,7 @@ The Verify workflow hides command output to protect pairing data. For `node tool
 | 63–66 | Overview reads (63–64) or full visits (65–66), shared connection first in each pair |
 | 67 | A late subscriber receives all three activity fields and Status Fault clearance on the same connection |
 | 68 | A pending connection fails after 5.4 seconds. The original subscribed reader receives a verified countdown after its first request times out. |
+| 69 | An ordinary connection loss before discovery at 5.4 seconds must deliver a fresh countdown to the original subscriber after timeout. |
 
 The `scenarioCode` table in the source checkout’s `tools/paired/check.cjs` lists every scenario by name. Keep raw output, local paths and pairing records out of public reports.
 
@@ -145,7 +146,7 @@ The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` co
 
 ```sh
 npm pack --offline --ignore-scripts --pack-destination "$scratch"
-archive="$scratch/homebridge-galcon-garden-0.3.0-preview.33.tgz"
+archive="$scratch/homebridge-galcon-garden-0.3.0-preview.34.tgz"
 python3 -ISB tools/stage_package.py --check "$archive"
 ```
 

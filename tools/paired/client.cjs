@@ -21,10 +21,11 @@ async function run() {
   process.umask(0o077)
   const storage = process.env.HOME
   const setup=process.env.SOCKET_MODE==='setup'
-  assert.ok(setup || ['shared','separate','controls','race','late','resident','resident-manual','returning','monitor','fault-return','pending','pending-listener','pending-event','pending-recovery','pending-second','pending-reader'].includes(process.env.SOCKET_MODE))
+  assert.ok(setup || ['shared','separate','controls','race','late','resident','resident-manual','returning','monitor','fault-return','pending','pending-listener','pending-event','pending-recovery','pending-second','pending-reader','ordinary-reader'].includes(process.env.SOCKET_MODE))
   const second=process.env.SOCKET_MODE==='pending-second'
   const recovery=second || process.env.SOCKET_MODE==='pending-recovery'
-  const slowReader=process.env.SOCKET_MODE==='pending-reader'
+  const ordinary=process.env.SOCKET_MODE==='ordinary-reader'
+  const slowReader=ordinary || process.env.SOCKET_MODE==='pending-reader'
   const pendingEvent=slowReader || process.env.SOCKET_MODE==='pending-event'
   const pending=slowReader?5400:process.env.SOCKET_MODE==='pending'?2000:(recovery || pendingEvent || process.env.SOCKET_MODE==='pending-listener')?3600:0
   const race=process.env.SOCKET_MODE==='race'
@@ -96,7 +97,7 @@ async function run() {
   let releaseProfile
   const hold=(pendingEvent || recovery)?new Promise(resolve=>{releaseProfile=resolve}):undefined
   const simulated=require('./fixture-worker.cjs')
-  const io = pending ? simulated.pending(now,workerTrace,pending,hold,recovery,second) :
+  const io = pending ? simulated.pending(now,workerTrace,pending,hold,recovery,second,ordinary) :
     {identity:simulated.identity,ready:true,limit:8500,localCountdown:true,confirmsManualLimit:()=>true,homeSession:true,coldDisplayLimit:limit,
     async warm(){},
     async withReadyWorker(read) {

@@ -108,7 +108,8 @@ module.exports=function install(root,api,seconds,timer,control,maximumDuration) 
 // its worker process. The recovery case never receives an initial idle.
 const address=Array(6).fill('C2').join(':')
 module.exports.identity=createHash('sha256').update('public-'+address).digest('hex')
-module.exports.pending=function pending(now,trace,lossMs,hold,recovery,second) {
+module.exports.pending=function pending(now,trace,lossMs,hold,recovery,second,ordinary=false) {
+  assert.ok(!ordinary || (lossMs===5400 && !recovery && !second))
   assert.ok(lossMs===2000 || lossMs===3600 || lossMs===5400)
   const file=require.resolve('../../transport.js')
   const mod={exports:{}}
@@ -146,7 +147,7 @@ module.exports.pending=function pending(now,trace,lossMs,hold,recovery,second) {
           return reply({ready:true},100)
         }
         if(trace.length===1)return reply({ready:true},0)
-        if(trace.length===3)return reply({error:'pending-connect-lost'},lossMs)
+        if(trace.length===3)return reply({error:ordinary?'connect-lost':'pending-connect-lost'},lossMs)
         assert.equal(trace.length,4)
         if(hold)return hold.then(()=>reply({ready:true},0))
         return reply({ready:true},2200)

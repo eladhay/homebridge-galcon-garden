@@ -383,10 +383,11 @@ class Adapter {
       // but before this first connection fails. Check both clocks. Never
       // extend a replacement or let later requests restart the pause.
       const repeat=pending && lostAt>=HOME_REPLY_MS
-      // Beyond four seconds require the original activity subscriber.
-      // Leave two seconds after the pause for a possible reply. If the
-      // replacement is slow, only a fresh event can repair a timed-out GET.
-      const ownReader=later && !repeat && lostAt>4000
+      // A pre-discovery loss can still leave time for one replacement.
+      // Past the usual cutoff, require the original activity subscriber
+      // and reserve two seconds for a reply. Only pending failures can
+      // qualify under the separate second-read rule after the deadline.
+      const ownReader=pending ? later && !repeat && lostAt>4000 : lostAt>1200
       const cutoff=repeat ? HOME_REPLY_MS+4000 :
         ownReader ? HOME_REPLY_MS-READER_RESERVE_MS-REOPEN_GRACE_MS :
         later ? 4000 : pending ? 3000 : 1200
