@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.39 · Source preview
+
+- Home can show **Off** when the timer repeats the same inactive reading observed during a one-day Rain Off. A changing reading or an unresolved watering command still prevents that display. See [how to check Rain off](docs/CONFIG.md#check-rain-off).
+- A pause reading cannot authorize Start or Stop. Garden leaves Rain Off and the stored program unchanged. [Field evidence](docs/RELEASE.md#apple-home-availability) separates the Mac observation from the software tests.
+
 ## 0.3.0-preview.38 · Source preview
 
 - Fixed the installed scheduler rejecting its own package. The terminal forecast tools in preview.35 and the project license in preview.36 could each block schedule checks and saved-plan rain reviews before the timer was contacted. Update the complete package and keep existing schedules and history.

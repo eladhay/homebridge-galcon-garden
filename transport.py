@@ -255,24 +255,43 @@ class Timer:
         reply=self.link.recv(64)
         timely(deadline)
         check(reply==bytes([19]),'ack')
-    def _status(self,observe=False):
+    def _status(self,observe=False,display=False):
         self.put(self.session,REFRESH)
-        deadline=time.monotonic()+1.2+2.5
+        acknowledged=time.monotonic()
+        deadline=acknowledged+1.2+2.5
         getattr(self.link,'settle',time.sleep)(1.2)
-        deadline=min(deadline,time.monotonic()+2.5)
+        requested=time.monotonic()
+        deadline=min(deadline,requested+2.5)
         val,received=att(self.link,struct.pack('<BH',10,self.status),deadline,timestamp=True)
+        # A one-valued indicator accompanied an inactive valve in two
+        # app trials. Confirm the whole reply again, including the activity
+        # fields. The display result never becomes a command preflight.
+        if display and len(val)==7 and val[:5]==bytes(IDLE)+bytes(3) and val[6]==1:
+            check(acknowledged+1.2<=requested<=received,'unknown-state')
+            getattr(self.link,'settle',time.sleep)(.6)
+            check(timely(deadline)>=received+.6,'unknown-state')
+            again,confirmed=att(self.link,struct.pack('<BH',10,self.status),deadline,timestamp=True)
+            check(again==val and confirmed>=received+.6,'unknown-state')
+            timely(deadline)
+            return {'mode':'rain','seconds':0},confirmed
         shot=observe_status(val) if observe else decode(val)
         timely(deadline)
         return shot,received
     def _control(self,when):
         check(0<=time.monotonic()-when<1.6,'stale')
         return att(self.link,struct.pack('<BH',10,self.control),min(when+1.8,time.monotonic()+1.5))
-    def sample(self,*,start_check=False,observe=False):
+    def sample(self,*,start_check=False,observe=False,display=False):
         self.received_at=None
         self.last=None
         self.start_field=None
         check(not start_check or (self.allowed is True and self.verifying is None),'no-sample')
-        shot,received=self._status(observe)
+        eligible=(display is True and observe is True and not start_check and
+                  self.verifying is None and not self.started)
+        shot,received=self._status(observe,eligible)
+        if shot['mode']=='rain':
+            check(eligible,'check-rain')
+            self.received_at=received
+            return shot
         if start_check and shot['mode']=='idle':
             # A completed one-minute run can leave its last command in 0103.
             # Only an explicit new Start can check it. Require another fresh
@@ -422,7 +441,7 @@ def serve():
                 # Elapsed until ATT receipt. Do not include decoding, the
                 # stdout queue or time waiting for the next command.
                 began=time.monotonic()
-                res=t.sample(start_check=start_check,observe=True)
+                res=t.sample(start_check=start_check,observe=True,display=not start_check)
                 res['sampleMs']=int((t.received_at-began)*1000)
             else:res=t.act(req)
             emit(res)

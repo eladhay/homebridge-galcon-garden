@@ -803,6 +803,88 @@ class Device(unittest.TestCase):
             with self.subTest(size=len(fields)),self.assertRaises(ValueError):
                 observe_status(bytes(fields))
 
+    def test_paused_display_reads_twice_without_creating_control_authority(self):
+        status=bytes((10,16,0))
+        now=[100.]
+        def wait(seconds):now[0]+=seconds+.001
+        monotonic=patch('transport.time.monotonic',side_effect=lambda:now[0])
+        monotonic.start()
+        self.addCleanup(monotonic.stop)
+        self.p.settle=wait
+        self.p.status=IDLE[:-1]+bytes([1])
+        for action in (dict(action='start',seconds=60),dict(action='stop')):
+            self.assertEqual(self.t.sample(observe=True,display=True),dict(mode='rain',seconds=0))
+            self.assertEqual(self.p.sent[-3:],[REQ,status,status])
+            self.assertIsNone(self.t.last)
+            self.assertIsNone(self.t.start_field)
+            with self.assertRaisesRegex(ValueError,'no-sample'):self.t.act(action)
+        self.assertEqual(self.p.writes(),[REQ,REQ])
+
+    def test_reject_unconfirmed_or_conflicting_pause_observations(self):
+        rain=IDLE[:-1]+bytes([1])
+        for other in (IDLE,MANUAL,rain[:5]+bytes([69,1]),rain[:-1]+bytes([2]),rain[:6]):
+            p=Link()
+            t=Timer(p,True)
+            read=p.recv
+            frames=iter((rain,other))
+            def receive(n):
+                if p.sent[-1]==bytes((10,16,0)):return bytes([11])+next(frames)
+                return read(n)
+            p.recv=receive
+            now=[100.]
+            def wait(seconds):now[0]+=seconds+.001
+            p.settle=wait
+            with patch('transport.time.monotonic',side_effect=lambda:now[0]),self.assertRaises(ValueError) as err:
+                t.sample(observe=True,display=True)
+            self.assertEqual(str(err.exception),'unknown-state')
+            self.assertEqual(p.sent[-3:],[REQ,bytes((10,16,0)),bytes((10,16,0))])
+            self.assertIsNone(t.last)
+            self.assertEqual(p.writes(),[REQ])
+        for value in range(2,256):
+            self.p.status=IDLE[:-1]+bytes([value])
+            with self.assertRaisesRegex(ValueError,'check-rain'):self.t.sample(observe=True,display=True)
+        self.p.status=rain
+        with self.assertRaises(ValueError):self.t.sample(observe=True,start_check=True,display=True)
+        for pending in ('stop',60):
+            self.t.verifying=pending
+            with self.assertRaises(ValueError):self.t.sample(observe=True,display=True)
+            self.assertEqual(self.t.verifying,pending)
+        self.assertIsNone(self.t.last)
+        self.assertTrue(all(r==REQ for r in self.p.writes()))
+
+    def test_early_status_request_cannot_be_rescued_by_a_slow_reply(self):
+        now=[123.]
+        def wake(seconds):now[0]+=.9 if seconds==1.2 else seconds+.001
+        read=self.p.recv
+        def reply(size):
+            if self.p.sent[-1]==bytes((10,16,0)):now[0]+=.5
+            return read(size)
+        self.p.status=IDLE[:-1]+bytes([1])
+        self.p.settle=wake
+        self.p.recv=reply
+        with patch('transport.time.monotonic',side_effect=lambda:now[0]),self.assertRaises(ValueError):
+            self.t.sample(observe=True,display=True)
+        self.assertEqual(self.p.sent[-2:],[REQ,bytes((10,16,0))])
+        self.assertIsNone(self.t.last)
+
+    def test_rain_display_requires_real_settling_before_confirmation(self):
+        for elapsed in (0.,.59,2.6):
+            self.p.status=IDLE[:-1]+bytes([1])
+            now=[100.]
+            def wait(seconds):now[0]+=1.201 if seconds==1.2 else elapsed
+            self.p.settle=wait
+            start=len(self.p.sent)
+            with patch('transport.time.monotonic',side_effect=lambda:now[0]),self.assertRaises(ValueError):
+                self.t.sample(observe=True,display=True)
+            self.assertEqual(self.p.sent[start:],[REQ,bytes((10,16,0))])
+            self.assertIsNone(self.t.last)
+
+    def test_retained_cancel_field_does_not_permit_a_new_start(self):
+        self.p.ctl=bytes((0,0,2,0,0,0,0))
+        self.t.sample(start_check=True)
+        with self.assertRaisesRegex(ValueError,'busy'):self.t.act(dict(action='start',seconds=60))
+        self.assertEqual(self.p.writes(),[REQ])
+
     def test_possible_pause_is_a_specific_worker_refusal_only(self):
         from transport import failure
         for value in range(1,256):

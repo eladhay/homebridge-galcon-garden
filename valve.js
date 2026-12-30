@@ -200,10 +200,19 @@ class Valve {
         !Number.isFinite(deliveryAgeMs) || deliveryAgeMs<0 || deliveryAgeMs>x.at-started ||
         !Number.isInteger(x.seconds) || x.seconds < 0 || x.seconds > MAX_MANUAL_SECONDS ||
         typeof x.active !== 'boolean' || x.active !== (x.seconds > 0) ||
-        (x.active ? !['manual','program','countdown'].includes(x.mode) : x.mode !== 'idle')) {
+        (x.active ? !['manual','program','countdown'].includes(x.mode) : !['idle','rain'].includes(x.mode))) {
       throw new ValveError('unknown')
     }
     this.sequence = x.sequence
+    if (x.mode==='rain') {
+      // A matched pair is display-only. A queued tap, an unresolved run
+      // or a lost confirmation still needs a separate ordinary reading.
+      op.canJoin=false
+      if (op.kind!=='read' || op.dispatched || startCheck || firstCountdown ||
+          this.stopWaiting || this.deadline!==undefined || this.manualVeto!==undefined ||
+          this.localVeto!==undefined || this.programVeto || this.latest?.active)
+        throw new ValveError('unknown')
+    }
     if (x.mode==='countdown') {
       // Protect this observation before yielding. No preflight, command
       // confirmation or queued tap may adopt the second refresh.
@@ -390,6 +399,8 @@ class Valve {
       // sample and offering it to subscribers. Recompute before publishing.
       const value=this.snapshot()
       if (!value || value.mode!==observed.mode) throw new ValveError('unknown')
+      if (value.mode==='rain' && (op.kind!=='read' || this.stopWaiting || op.dispatched))
+        throw new ValveError('unknown')
       this.onChange(value)
       this.monitor(value,initialRead)
       if (value.mode === 'idle') this.clearManual()

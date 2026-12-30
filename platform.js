@@ -122,6 +122,14 @@ function diagnostics(log,valve) {
       recent.delete('check-stop')
       recent.delete('busy-stop')
     }
+    if (sample.mode==='rain') {
+      if (due('check-rain')) later('warn','Timer reports no watering. Check Rain off in Galcon BT.')
+      active=false
+      observedOnly=false
+      lostAt=undefined
+      outage=false
+      return
+    }
     const countdown=sample.mode==='countdown'
     if (active!==sample.active || outage || started || countdown!==observedOnly)
       later('info',countdown ? 'Timer reports a countdown. Check the timer before controlling it.' :
@@ -213,7 +221,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   function changed(sample) {
     // Never enqueue an initial activity event or recover an earlier fault
     // if a new observation could expire in the HomeKit event batch.
-    if (sample?.mode==='countdown' && !valve.snapshot(EVENT_MARGIN_MS))
+    if (['countdown','rain'].includes(sample?.mode) && !valve.snapshot(EVENT_MARGIN_MS))
       throw Error('Status unavailable')
     const quietTick=finalTickTooLate(sample)
     const evidence=sample ? valve.latest : undefined
@@ -250,7 +258,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
     const displayBegan=read?.reconnect ? read.began : read?.displayBegan
     const refresh=cold ? missedDisplay===cold || valve.clock()-coldBegan>=SLOW_OPEN_MS
       : displayBegan!==undefined && valve.clock()-displayBegan>=SLOW_OPEN_MS
-    if (refresh && sample.mode==='idle' && read?.kind==='read' &&
+    if (refresh && (sample.mode==='idle' || sample.mode==='rain') && read?.kind==='read' &&
         !valve.stopWaiting && !valve.closed) {
       missed.add(used)
       missed.add(active)
@@ -310,7 +318,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   const trackable=key=>key===fault || listening.has(key)
   const correction=key=>key===fault ? faultReading : offered.get(key)
   const requests=new WeakMap()
-  const canReoffer=sample=>['idle','manual','countdown'].includes(sample?.mode)
+  const canReoffer=sample=>['idle','manual','countdown','rain'].includes(sample?.mode)
   // A deferred activity event needs a live source and time for HAP
   // batching within the observed lifetime of both the sample and the run.
   const listenerSample=()=>io.homeSession && (!io.ready || io.sampledWorker===false)

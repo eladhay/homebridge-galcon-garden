@@ -4,11 +4,13 @@
 
 Bring one **Galcon GL7001A** irrigation timer into **Apple Home** through Homebridge. Check the valve, review a watering plan and see which starts might get rain. If you enable manual watering, Home can also start a timed run and stop it early.
 
-**Source preview 0.3.0-preview.38** · [MIT license](LICENSE) · The npm package remains private.
+**Source preview 0.3.0-preview.39** · [MIT license](LICENSE) · The npm package remains private.
 
 **Before installing**, check that the Linux Homebridge server has a Bluetooth LE adapter within direct range of the timer and a reliable network connection. A phone or home hub cannot relay this Bluetooth connection. To explore the controls without a timer, [try the offline editor](#try-the-editor-offline).
 
 **This build can change future watering.** On a compatible Linux installation of Homebridge UI X, a trusted settings user can [save selected program changes to the timer](docs/CONFIG.md#change-the-timer-program). This requires a saved **Status only** link and a separate [permission to edit schedules](docs/CONFIG.md#allow-schedule-edits). Editing is off by default. Check the permission after reinstalling the editor. An earlier grant can still apply. Home has neither Start nor Stop in that mode. Keep a local shutoff accessible.
+
+**Rain Off in Galcon BT** can leave a scheduled start visible. Home can show **Off** after two matching inactive readings. This describes the valve at that moment. [Check Rain off](docs/CONFIG.md#check-rain-off) before assuming a start will be skipped or watering will resume. Garden cannot set or cancel a pause.
 
 **Manual watering** requires the same time limit in Homebridge and the Bluetooth worker. A mismatch prevents Start. See [how to check the limit and stop a run](docs/CONFIG.md#enable-manual-watering).
 

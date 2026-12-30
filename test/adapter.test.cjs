@@ -3162,6 +3162,52 @@ async function countdownCases(rows,run) {
   } finally {v.close()}
 }
 const counting=(seconds,extra)=>({mode:'countdown',seconds,...extra})
+test('unverified rain fields or duplicate modes cannot report an inactive valve',async()=>{
+  for(const line of ['{"mode":"rain","seconds":0,"sampleMs":1850,"active":true}',
+                     '{"mode":"manual","mode":"rain","seconds":0,"sampleMs":1850}',
+                     '{"mode":"rain","mode":"idle","seconds":0,"sampleMs":1850}']){
+    let now=7000
+    const {io,v,calls}=mock({time:{now:()=>now}})
+    try{
+      await io.warm()
+      io.child.reply=()=>{now+=1860;io.child.stdout.write(line+'\n')}
+      await assert.rejects(v.read())
+      assert.equal(v.snapshot(),null)
+      assert.ok(calls.every(c=>c.action!=='start'&&c.action!=='stop'))
+    }finally{v.close()}
+  }
+})
+test('observed rain can display zero but cannot authorize a command',async()=>{
+  const report={mode:'rain',seconds:0,ms:1900}
+  await countdownCases([report,report,report,{mode:'idle',seconds:0}],async({io,v,calls,advance})=>{
+    const expected={active:false,mode:'rain',seconds:0}
+    assert.deepEqual(await v.read(),expected)
+    assert.equal(io.idleSample,false)
+    assert.equal(v.displayIdle(),null)
+    for(const op of [{action:'start',seconds:60},{action:'stop'}])
+      await assert.rejects(io.request(op,io.lastSample.signal,v.maximumDuration),/Unavailable/)
+    advance(3000)
+    assert.equal(v.snapshot(),null)
+    assert.deepEqual(await v.read(),expected)
+    assert.ok(calls.every(c=>c.action==='sample'))
+  })
+})
+test('unverified rain never clears an earlier watering observation',async()=>{
+  for(const row of [{mode:'rain',ms:1799,seconds:0},{mode:'rain',ms:1801,seconds:1},
+                    {mode:'rain',ms:1999,seconds:0,age:3000}]){
+    await countdownCases([row],async({v})=>{await assert.rejects(v.read());assert.equal(v.snapshot(),null)})
+  }
+  for(const prior of [{mode:'manual',seconds:40},counting(40)]){
+    const first=prior.mode==='countdown'?[prior,counting(39)]:[prior]
+    await countdownCases([...first,{mode:'rain',seconds:0,ms:2000}],async({v,calls,advance})=>{
+      await v.read()
+      advance(4000)
+      await assert.rejects(v.read())
+      assert.ok(v.manualVeto || v.programVeto)
+      assert.ok(calls.every(c=>c.action==='sample'))
+    })
+  }
+})
 test('two same-worker observations show the falling count without giving taps a preflight',async()=>{
   await countdownCases([counting(45),counting(44),{mode:'idle',seconds:0},{mode:'idle',seconds:0}],
     async({io,v,advance,calls})=>{

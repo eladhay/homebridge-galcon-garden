@@ -24,8 +24,8 @@ function normalize(config) {
 // could select a different release during an update. Recheck the bytes in
 // the unprivileged child before running them, including on ordinary accounts.
 const workerPath=join(__dirname,'transport.py')
-const workerSize=19871
-const workerHash='97fa42ba6e5f6be6d5fbd9b7c838c5146a946bed68180bc4715d8223b048cec8'
+const workerSize=21026
+const workerHash='226e475296ca9d7083d52263395158044321fe7b43a5da96b5084b4ec6d00f67'
 const loader=`import os, hashlib
 if os.geteuid()==0: raise SystemExit(1)
 with open(3,'rb') as worker:
@@ -307,6 +307,10 @@ class Adapter {
           JSON.stringify(result)+'\n'===pending) manualLimit=result.manualLimit
       const line=pending
       pending=''
+      // A repeated mode key can disguise a conflicting activity report.
+      if (result && Object.hasOwn(result,'mode') && JSON.stringify(result)+'\n'!==line) return fail()
+      if (result?.mode==='rain' && (Object.keys(result).length!==3 ||
+          !Object.hasOwn(result,'sampleMs') || !Object.hasOwn(result,'seconds'))) return fail()
       if (!result || result.error) {
         const reason=['connect-timeout','link-transient','att-denied','service-mismatch',
           'characteristic-mismatch','unknown-state','account','capabilities','stale',
@@ -467,17 +471,20 @@ class Adapter {
     const at=performance.now()
     const work=x.sampleMs===undefined ? 0 : x.sampleMs
     const deliveryAgeMs=Number.isSafeInteger(work) && work>=0 ? at-sent-work : NaN
+    const rain=x.mode==='rain'
+    const inactive=x.mode==='idle' || rain
     if (!(at<until && deliveryAgeMs>=0 && deliveryAgeMs<3000) ||
-       !['manual','idle','countdown'].includes(x.mode) || !Number.isInteger(x.seconds) ||
-       (x.mode==='idle') !== (x.seconds===0) || x.seconds<0 || x.seconds>MAX_MANUAL_SECONDS ||
-       (x.mode!=='idle' && deliveryAgeMs>=1000*x.seconds) ||
+       (rain && (work<1800 || startCheck || this.operations.get(signal)?.sent)) ||
+       !['manual','idle','countdown','rain'].includes(x.mode) || !Number.isInteger(x.seconds) ||
+       inactive !== (x.seconds===0) || x.seconds<0 || x.seconds>MAX_MANUAL_SECONDS ||
+       (!inactive && deliveryAgeMs>=1000*x.seconds) ||
        (x.mode==='countdown' && (x.sampleMs===undefined || work<1200))) {
       this.detach(undefined,child)
       throw new Error('Unverified')
     }
     this.idleSample=x.mode==='idle'
     this.lastSample={child,signal,mode:x.mode,startCheck:startCheck===true}
-    return {verified:true,at,deliveryAgeMs,active:x.mode!=='idle',seconds:x.seconds,mode:x.mode,sequence:++this.sequence}
+    return {verified:true,at,deliveryAgeMs,active:!inactive,seconds:x.seconds,mode:x.mode,sequence:++this.sequence}
   }
   async request(op,signal,valveLimit) {
     const child=this.child

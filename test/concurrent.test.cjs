@@ -4436,6 +4436,23 @@ test('a new countdown must survive the HAP batching margin even when a correctio
   }
 })
 
+test('inactive rain display answers Home and never supplies a tap preflight',async()=>{
+  const x=await fixture({homeSession:true,async warm(){}},undefined,true)
+  try{
+    const original=x.io.sample.bind(x.io)
+    x.io.sample=async signal=>({...await original(signal),mode:'rain'})
+    x.release()
+    assert.deepEqual(await Promise.all(['Active','InUse','RemainingDuration'].map(x.get)),[0,0,0])
+    assert.equal(await x.get('StatusFault'),0)
+    assert.equal(x.valve.displayIdle(),null)
+    await tick()
+    assert.deepEqual(x.warnings,['Timer reports no watering. Check Rain off in Galcon BT.'])
+    await assert.rejects(x.set(1))
+    await assert.rejects(x.set(0))
+    assert.deepEqual(x.writes,[])
+  }finally{x.close()}
+})
+
 test('a warm possible-pause refusal gets a specific warning once, even after idle recovers',async()=>{
   const x=await fixture({homeSession:true,async warm(){}},undefined,true)
   try{
@@ -4457,10 +4474,50 @@ test('a warm possible-pause refusal gets a specific warning once, even after idl
 // The reader gets a fault before discovery finishes. HAP can resume this
 // connection without another GET or another first-subscriber callback.
 // Only this reader may receive the missed clearance.
+test('a Stop queued before the rain display publishes cannot receive a false confirmation',async()=>{
+  const x=await fixture({homeSession:true,async warm(){}},undefined,true)
+  try{
+    const original=x.io.sample.bind(x.io)
+    x.io.sample=async signal=>({...await original(signal),mode:'rain'})
+    const observe=x.valve.observe.bind(x.valve)
+    let stopped
+    x.valve.observe=async(...args)=>{
+      const status=await observe(...args)
+      if(!stopped)stopped=assert.rejects(x.valve.setActive(0))
+      return status
+    }
+    x.release()
+    await assert.rejects(x.get('Active'))
+    assert.ok(stopped)
+    await stopped
+    assert.deepEqual(x.writes,[])
+    assert.equal(x.ch('StatusFault').value,1)
+    assert.equal(x.valve.snapshot(),null)
+  }finally{x.close()}
+})
+
+test('an inactive rain reading must last through the Home notification batch',async()=>{
+  for(const age of [2249,2250,2600]){
+    const x=await fixture({homeSession:true,async warm(){}},undefined,true)
+    try{
+      const original=x.io.sample.bind(x.io)
+      x.io.sample=async signal=>{
+        x.advance(2900)
+        return {...await original(signal),mode:'rain',deliveryAgeMs:age}
+      }
+      x.release()
+      if(age<2250)assert.equal(await x.get('Active'),0)
+      else await assert.rejects(x.get('Active'))
+      assert.equal(x.ch('StatusFault').value,Number(age>=2250))
+      assert.deepEqual(x.writes,[])
+    }finally{x.close()}
+  }
+})
+
 async function faultReturn(mode) {
   const {schedule,timers,advance}=subscriptionClock()
   await withClients(true,async({x,gate,get,listen,flush,clients,connections,keys,failure})=>{
-    const full=mode==='full'||mode==='reverse'
+    const full=mode==='full'||mode==='reverse'||mode==='rain full'
     const fields=full?(mode==='full'?keys:[...keys].reverse()):['StatusFault']
     const resident=mode!=='alone'
     const events=fields=>fields.map(f=>[f,0]).sort()
@@ -4483,6 +4540,9 @@ async function faultReturn(mode) {
         const seconds=signals.length===1||mode==='flat countdown'?37:35
         return {...await sample(signal),active:true,mode:'countdown',seconds}
       }
+    }else if(mode.includes('rain')){
+      const sample=x.io.sample.bind(x.io)
+      x.io.sample=async signal=>({...await sample(signal),mode:'rain'})
     }else if(mode.includes('manual')){
       const sample=x.io.sample.bind(x.io)
       x.io.sample=async signal=>({...await sample(signal),active:true,mode:'manual',seconds:55})
@@ -4557,7 +4617,7 @@ async function faultReturn(mode) {
     }else at(2100)
     flush()
     const expected=['full','reverse','alone','resident','manual','stalled manual','stalled manual prior fault',
-    'countdown','stalled countdown prior fault','stalled prior fault',
+    'rain full','rain','stalled rain prior fault','countdown','stalled countdown prior fault','stalled prior fault',
       'overlap','overlap prior fault','refresh','batch'].includes(mode)
     assert.deepEqual(clients[0].filter(c=>c[1]===0).sort(),expected?events(fields):[],mode)
     for(const c of clients.slice(1))assert.deepEqual(c.filter(e=>e[1]===0),[],mode)
@@ -4566,7 +4626,7 @@ async function faultReturn(mode) {
   },{coldDisplayLimit:8750,matchedClock:true,timers:schedule})
 }
 for(const mode of ['full','reverse','alone','resident','manual','stalled manual','stalled manual prior fault',
-    'countdown','stalled countdown prior fault','stalled prior fault',
+    'rain full','rain','stalled rain prior fault','countdown','stalled countdown prior fault','stalled prior fault',
     'overlap','overlap prior fault','refresh','batch','continuous','new read','absent','revoked','lost',
     'stale','different worker','disconnected','changed','shutdown','start','stop','absent peer','busy',
     'refresh lost','refresh replaced','flat countdown']){

@@ -23,7 +23,7 @@ Place the Linux host in a sheltered spot with stable power, a network connection
 
 ### Install from source for UI X
 
-These steps build `0.3.0-preview.38` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
+These steps build `0.3.0-preview.39` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
 
 From the root of a reviewed source copy, the following commands build and install a local archive under your home directory. Use the account that runs the test processes. If a command fails, stop and inspect the error.
 
@@ -305,6 +305,7 @@ Check actual flow first. Leave the valve controls alone while investigating and 
 | What Garden reports | What to check |
 | --- | --- |
 | **Timer reports a countdown** | [Check which run is active](CONFIG.md#when-home-shows-a-countdown). Home may show activity while manual commands are blocked. |
+| **Timer reports no watering** | Home can show **Off** after two matching readings during a possible pause. [Check Rain off](CONFIG.md#check-rain-off) in the editor and verify the pause in Galcon BT. A listed next start can remain visible. |
 | **Timer may be paused** | Check Rain off and the next irrigation in Galcon BT. Leave an existing pause in place. A single report cannot tell you when it ends. |
 | **Timer state unrecognized** | The reader got a reply but could not confirm idle or manual watering. Check the current program and Rain off in Galcon BT. A countdown alone cannot identify the kind of run. |
 | **Timer status malformed** | The reply failed a format check. Verify the model and current state in Galcon BT. If this recurs, report the message and software versions privately. |

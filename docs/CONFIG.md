@@ -71,6 +71,12 @@ Closing the panel or leaving the page clears the result. A pending check may sti
 
 ## Check Rain off
 
+If the timer has an intentional pause, leave it in place. On a tested controller, Galcon BT continued to list the scheduled start while **Rain Off** showed an end date. Neither display confirms whether the valve will open.
+
+When the bridge gets two matching inactive readings with the indicator seen during a one-day pause, Home can show **Off**. The log says **Timer reports no watering. Check Rain off in Galcon BT.** A single nonzero indicator cannot clear a warning. Changing or conflicting readings can still leave Home unavailable.
+
+A pause reading cannot start watering, confirm Stop, or authorize a program change. After cancelling a known pause in the app, an earlier control value can persist and block a manual Start. Check the app and wait for a fresh status. Never repeat an uncertain command.
+
 If [Check weather here](WEATHER.md#review-the-saved-plan-before-sharing-weather) asks you to check Rain off, it has stopped the saved review. Follow the checks below before starting a new one.
 
 The installed Linux Homebridge UI X editor can check a saved GL7001A with **Status only** or manual access. The basic HOOBS form and the sample page do not offer this check.
