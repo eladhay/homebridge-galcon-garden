@@ -14,7 +14,7 @@ function base(t){
   let at=from-60000,tick=1000
   t.mock.method(Date,'now',()=>at)
   t.mock.method(performance,'now',()=>tick)
-  function advance(n){at+=n;tick+=n}
+  function advance(n,elapsed=n){at+=n;tick+=elapsed}
   const root=fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'garden-profile-')))
   t.after(()=>fs.rmSync(root,{force:true,recursive:true}))
   const file=join(root,'config.json'),dir=join(root,'.galcon-rain'),owner=join(dir,own)
@@ -309,4 +309,65 @@ for(const reason of ['expired','changed','other match','pending','closed'])test(
   assert.deepEqual(await api.run(recheck(match)),denied)
   assert.deepEqual(s.calls,['catalog','catalog','program-status'])
   api.close()
+})
+
+// Two clocks can both pass the tolerated drift while disagreeing on
+// which garden day the timer's relative delay refers to.
+const localMidnight=Date.UTC(2027,0,1,22)
+function nearMidnight(t,mode){
+  const s=base(t)
+  s.advance(localMidnight-4000-(from-60000))
+  s.draft.zone='Europe/Helsinki'
+  if(mode==='cyclic'){
+    s.draft.mode=mode
+    s.draft.plan={first:'2027-01-02',unit:'days',every:3,at:'07:00'}
+    s.override={days:3,delay:1,at:'07:00',minutes:9}
+  }
+  s.save()
+  return s
+}
+test('local rain setup expires before writing when only elapsed time reaches garden midnight',async t=>{
+  const s=nearMidnight(t,'weekly')
+  const open=await s.open()
+  assert.equal(open.state,'new')
+  s.advance(2600,4000)
+  assert.deepEqual(open.enroll(open.summary,allow),denied)
+  assert(!fs.existsSync(s.dir))
+})
+for(const mode of ['weekly','cyclic'])for(const step of ['before','during','after','inside']){
+  const scenario=step==='inside'?'accepts a match one millisecond before midnight':
+    'expires when elapsed time reaches garden midnight '+step+' the read'
+  test(mode+' saved rain review '+scenario,async t=>{
+    const s=nearMidnight(t,mode)
+    await s.enroll()
+    const {api,visit}=await s.review()
+    if(step==='before')s.advance(2600,4000)
+    if(step==='during')s.onProbe=()=>s.advance(0,1400)
+    const result=await api.run(agreeRead(visit))
+    if(step==='before'||step==='during'){
+      assert.deepEqual(result,denied)
+      assert.deepEqual(await api.run(agreeRead(visit)),denied)
+    }else{
+      assert.equal(result.state,'matched')
+      s.advance(0,step==='after'?1400:1399)
+      assert.deepEqual(await api.run(recheck(result.match)),step==='after'?denied:{state:'current'})
+      assert.deepEqual(await api.run(recheck(result.match)),denied)
+    }
+    assert.deepEqual(s.calls,step==='before'?['catalog','catalog']:['catalog','catalog','program-status'])
+  })
+}
+
+test('a saved match survives UTC midnight when the garden day stays the same',async t=>{
+  const s=base(t)
+  s.advance(Date.UTC(2027,0,2)-1400-(from-60000))
+  s.draft.zone='Europe/Helsinki'
+  s.draft.mode='cyclic'
+  s.draft.plan={first:'2027-01-02',unit:'days',every:3,at:'07:00'}
+  s.save()
+  await s.enroll()
+  const {api,visit}=await s.review()
+  const result=await api.run(agreeRead(visit))
+  assert.equal(result.state,'matched')
+  assert.deepEqual(await api.run(recheck(result.match)),{state:'current'})
+  assert.deepEqual(s.calls,['catalog','catalog','program-status'])
 })

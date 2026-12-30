@@ -13,7 +13,7 @@ const {snapshotEvidence}=require('./snapshot.cjs')
 const {openJournal,provisionRainHistory}=require('./record.cjs')
 const Draft=require('./draft')
 const Plan=require('./planner')
-const Rain=require('./rain')
+const {advance,sameGardenDay}=require('./compare.cjs')
 const {O_RDONLY,O_WRONLY,O_CREAT,O_EXCL,O_NOFOLLOW,O_NONBLOCK,O_DIRECTORY}=fs.constants
 const blocked=Object.freeze({state:'blocked'})
 const unavailable=()=>{throw Error('Rain profile unavailable')}
@@ -105,7 +105,9 @@ async function openLocalProfile({file,signal},readerOptions,onLinked){
     const parent=dirname(file),root=join(parent,'.galcon-rain')
     const base=directory(parent,false)
     const {id,peer,manual,draft}=saved(file)
-    const first=Date.now(),start=performance.now()
+    const origin=advance(null,null,Date.now(),performance.now())
+    const first=origin.at
+    let last=origin
     const {mode,zone,plan,rain}=Draft.decode(draft,Plan,first)
     check(rain.enabled)
     const times=mode==='weekly'?plan.starts.filter(n=>n!==null):[plan.at]
@@ -115,9 +117,8 @@ async function openLocalProfile({file,signal},readerOptions,onLinked){
     const catalog=await guardCatalog({file,signal,peer,manual,zone,hour,date},readerOptions)
     function current(){
       check(directory(parent,false)===base && stamp(stat(file))===id && catalog.check())
-      const at=Date.now(),tick=performance.now()
-      check(!signal.aborted && Rain.clockOK(first,start,at,tick) &&
-        Math.max(at-first,tick-start)<300000 && Plan.localDate(zone,at)===date)
+      last=advance(last,origin,Date.now(),performance.now())
+      check(!signal.aborted && last.latest-first<300000 && sameGardenDay(last,zone,date))
     }
     check(stamp(stat(root))===before)
     current()

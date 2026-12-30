@@ -34,6 +34,8 @@ Keep the entire Homebridge profile and its backups private. Replacing the profil
 
 Use **Plugin Config → Programs & rain → Rain advice → Check weather here**. Start with [linked rain history](#local-rain-history). Keep the saved draft open, choose **Ready and idle** and leave **Check before the next start** clear. If you edit the draft, restore or reopen the saved version first.
 
+If the review spans midnight in the garden, reopen **Review saved plan** and check the new date before sharing an area. Garden also stops the review when the server clock and elapsed time disagree about which day it is. The server can use UTC while your plan uses a different time zone.
+
 The screenshots use fictional settings in the installed editor. The examples switch between two separate plans. The test simulated the timer and intercepted the forecast request.
 
 1. Select **Review saved plan**. Check the timer ending, plan, next start, time zone, duration and rain thresholds. This step reads the local profile only. In this Cyclic example you can still cancel without using Bluetooth.

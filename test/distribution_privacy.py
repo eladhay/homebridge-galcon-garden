@@ -301,13 +301,13 @@ SCHEDULER_MODULES = {
 # Only the local setup modules are installed. A source-only forecast review
 # or reservation journal writer cannot enter via a manifest change.
 RAIN_SETUP = {
-    'homebridge-ui/rain/compare.cjs': '08b5de748e56ef2517fcc205b28168a9ab261ae9489a70abce667658a9aa1349',
-    'homebridge-ui/rain/advice.cjs': '25dcd9d78aff9257278f2e931bd1421877d327de0135df32f803ebc6efe2dcd3',
+    'homebridge-ui/rain/compare.cjs': '13966a5308ec948517dbdbe26f3232c60e5484b9f6b733b55bb8a6ce01d4f826',
+    'homebridge-ui/rain/advice.cjs': 'b90c79b2bb42f820a08b685817fe0476d0cdc1107a451e52c5f38d93dac9411c',
     'homebridge-ui/rain/catalog.cjs': 'ed547a970e2d459d72a7271f33e8487dd8b7a8c466b44b0525f3cbdc4bf80685',
     'homebridge-ui/rain/config.cjs': 'c9251bbad71e434d0183ffb108c814eefb91ed73f5e971079bd388a9bdfc3e4b',
     'homebridge-ui/rain/draft.js': '0b5032665fcf4914fefe84cba945735ec898a1f5c91447e3c5c1eefbe0a7de25',
     'homebridge-ui/rain/planner.js': 'e5814990a9dc4a288ca2c4b372206dfd83401541d9202e0740098f90edd3f789',
-    'homebridge-ui/rain/profile.cjs': '07c9bc7a277b6facbf341e9d488949bb805dad2c931fbeabcb6251c41854a2fa',
+    'homebridge-ui/rain/profile.cjs': '4a6e7cf8a0adaa28fd390a2d5672933221228d2b1bf9b83c0e5dbb7208752d99',
     'homebridge-ui/rain/rain.js': '1b2c79f8e7d2674d1eda7f1e4f5fd58c68ebe0c57ffa6af1be3f51ae4e38a07d',
     'homebridge-ui/rain/record.cjs': 'c9b045248e17242b9f3be619e2c3d7538cb2f02c5722825f57ce02b440040624',
     'homebridge-ui/rain/session.cjs': '0e756eca93f5f38f59977a9504e85967120ecafae25782dbc7543a93625646c1',

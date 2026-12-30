@@ -9,7 +9,7 @@ const {saved}=require('./config.cjs')
 const {openLocalProfile}=require('./profile.cjs')
 const {openJournal}=require('./record.cjs')
 const {snapshotEvidence}=require('./snapshot.cjs')
-const {advance,matchesPlan,readStored}=require('./compare.cjs')
+const {advance,sameGardenDay,matchesPlan,readStored}=require('./compare.cjs')
 const Draft=require('./draft')
 const Plan=require('./planner')
 const blocked=Object.freeze({state:'blocked'})
@@ -32,6 +32,7 @@ function savedAdvice(file,readerOptions){
     t.first??=sample
     t.last=sample
     if(t.phase)ensure(Math.max(sample.at-t.phase.at,sample.tick-t.phase.tick)<t.limit)
+    if(t.day)ensure(sameGardenDay(sample,t.draft.zone,t.day))
     if(t.slot)ensure(sample.latest<t.slot)
     return sample
   }
@@ -51,8 +52,6 @@ function savedAdvice(file,readerOptions){
     ensure(same(t.link,link))
     const entry=t.journal.current()
     ensure(t.head.equals(entry.bytes)&&entry.until<=t.first.at)
-    const stamp=mark(t)
-    ensure(Plan.localDate(t.draft.zone,stamp.at)===t.day)
     return mark(t)
   }
   async function review(t){

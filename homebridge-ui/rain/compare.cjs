@@ -23,6 +23,12 @@ function advance(previous,origin,at,tick) {
   return {at,tick,earliest,latest}
 }
 
+// A small clock disagreement is enough to put a relative day count on
+// tomorrow's date. Both ends of the measured interval must still agree.
+function sameGardenDay(sample,zone,day) {
+  return Plan.localDate(zone,sample.earliest)===day && Plan.localDate(zone,sample.latest)===day
+}
+
 // Only the dedicated --program-status helper checks idle before and after
 // matching the complete records. Compare every supported stored field.
 // This cannot establish clock sync, active mode, suppression or expiry.
@@ -62,4 +68,4 @@ async function readStored({file,peer,manual,readerOptions,current},stop,permit){
     close()
   }
 }
-module.exports={advance,matchesPlan,readStored}
+module.exports={advance,sameGardenDay,matchesPlan,readStored}

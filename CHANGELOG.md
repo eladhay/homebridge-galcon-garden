@@ -2,6 +2,7 @@
 
 ## 0.3.0-preview.32 · Source preview
 
+- Rain history setup and [saved weather reviews](docs/WEATHER.md#review-the-saved-plan-before-sharing-weather) stop if the bridge clock and elapsed time disagree about the garden date.
 - A [rain check that meets your threshold](docs/WEATHER.md#read-the-first-result) can show the next two garden dates. The same list is available under **Days or date · no time** without a forecast. Neither view sends a pause.
 - A returning HomeKit reader can now receive a [missed fault clearance](docs/RELEASE.md#when-a-controller-misses-an-update) with the activity fields. This uses a verified reading without repeating a valve command. Apple Home recovery still needs a live check.
 - The [recovery guide](docs/RELEASE.md#read-an-interrupted-return) illustrates how to review a schedule after an interrupted save.

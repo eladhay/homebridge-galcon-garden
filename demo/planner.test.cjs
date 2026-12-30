@@ -340,3 +340,21 @@ test('calendar withholds partial results across starts, date changes, clock conf
   for(const now of ['2027-03-13T18:00','2027-11-06T18:00'])
     a.deepEqual(draftCalendar({...value,zone:'America/New_York'},at(now)),{reason:'clock'})
 })
+
+// Use known winter offsets to distinguish UTC midnight from the date
+// change in each garden. The host can run in yet another zone.
+for(const [zone,offset] of [['Europe/Helsinki',120],['Asia/Kathmandu',345],['America/Phoenix',-420]]){
+  for(const mode of ['weekly','cyclic'])test(mode+' rain calendar respects the year boundary in '+zone,()=>{
+    const utc=Date.UTC(2031,0,1),midnight=utc-offset*60000
+    const plan=mode==='weekly'?{days:[3,4],starts:['07:35',null,null,null]}:
+      {at:'07:35',every:3,unit:'days',first:'2030-12-29'}
+    const value={mode,plan,zone,minutes:7}
+    const start={date:'2031-01-01',times:['07:35']}
+    const before={days:[{date:'2030-12-31',times:[]},start]}
+    const after={days:[start,{date:'2031-01-02',times:mode==='weekly'?['07:35']:[]}]}
+    a.deepEqual(draftCalendar(value,midnight-1),before)
+    a.deepEqual(draftCalendar(value,midnight-1,midnight),{reason:'clock'})
+    a.deepEqual(draftCalendar(value,midnight),after)
+    a.deepEqual(draftCalendar(value,utc-1,utc+1),offset>0?after:before)
+  })
+}
