@@ -3162,6 +3162,52 @@ async function countdownCases(rows,run) {
   } finally {v.close()}
 }
 const counting=(seconds,extra)=>({mode:'countdown',seconds,...extra})
+test('a rain reading cannot carry Start over the transition back to idle',async()=>{
+  const rain={mode:'rain',seconds:0,ms:1960}
+  const idle={mode:'idle',seconds:0}
+  const manual={mode:'manual',seconds:59}
+  await countdownCases([rain,rain,idle,idle,manual,manual,idle],async({v,advance,calls})=>{
+    assert.equal((await v.read()).mode,'rain')
+    advance(3100)
+    // The original tap loses its preflight when the display sees Rain Off.
+    const reader=v.read()
+    const tap=v.setActive(1)
+    await Promise.all([assert.rejects(reader),assert.rejects(tap)])
+    advance(4000)
+    assert.equal((await v.read()).mode,'idle')
+    await defer()
+    assert.deepEqual(calls,Array(3).fill({action:'sample'}))
+    // Only a new, explicit tap and its own complete check can now start.
+    assert.equal((await v.setActive(1)).mode,'manual')
+    assert.equal((await v.setActive(0)).mode,'idle')
+    assert.deepEqual(calls.slice(3),[
+      {action:'sample',purpose:'start'},{action:'start',seconds:60},{action:'sample'},
+      {action:'sample'},{action:'stop'},{action:'sample'}
+    ])
+  })
+})
+test('Stop after the rain display follows a new manual reading without touching an idle timer',async()=>{
+  const rain={mode:'rain',seconds:0,ms:1960}
+  const idle={mode:'idle',seconds:0}
+  for(const active of [false,true]){
+    const next=active?{mode:'manual',seconds:57}:idle
+    await countdownCases([rain,next,idle],async({v,calls})=>{
+      assert.equal((await v.read()).mode,'rain')
+      assert.equal((await v.setActive(0)).mode,'idle')
+      assert.deepEqual(calls.map(c=>c.action),active?['sample','sample','stop','sample']:['sample','sample'])
+    })
+  }
+})
+test('a countdown after rain can be shown without becoming a manual run',async()=>{
+  const rain={mode:'rain',seconds:0,ms:1960}
+  await countdownCases([rain,counting(56),counting(55)],async({v,calls,advance})=>{
+    assert.equal((await v.read()).mode,'rain')
+    advance(3100)
+    assert.deepEqual(await v.read(),{active:true,seconds:55,mode:'countdown'})
+    for(const n of [0,1])await assert.rejects(v.setActive(n),/busy/)
+    assert.deepEqual(calls,Array(3).fill({action:'sample'}))
+  })
+})
 test('unverified rain fields or duplicate modes cannot report an inactive valve',async()=>{
   for(const line of ['{"mode":"rain","seconds":0,"sampleMs":1850,"active":true}',
                      '{"mode":"manual","mode":"rain","seconds":0,"sampleMs":1850}',
@@ -3246,6 +3292,7 @@ test('a tap during confirmation is refused independently and cannot change the d
 test('stale, frozen, increasing, wrong-mode and inconsistent pairs never authorize control or display',async()=>{
   for (const second of [counting(10),counting(11),counting(5),counting(9,{ms:4800}),
       counting(9,{age:1600}),counting(8,{ms:1100}),{mode:'idle',seconds:0},
+      {mode:'rain',seconds:0,ms:1960},
       {mode:'manual',seconds:9},{error:'link-transient'},{error:'check-rain'}]) {
     await countdownCases([counting(10),second],async({v,calls})=>{
       await assert.rejects(v.read())

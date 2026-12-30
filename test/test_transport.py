@@ -879,6 +879,37 @@ class Device(unittest.TestCase):
             self.assertEqual(self.p.sent[start:],[REQ,bytes((10,16,0))])
             self.assertIsNone(self.t.last)
 
+    def test_rain_clearance_requires_a_new_preflight_and_unchanged_control(self):
+        now=[100.]
+        def wait(seconds):now[0]+=seconds+.001
+        command=dict(action='start',seconds=60)
+        clear=bytes(7)
+        retained=bytes((0,0,2,0,0,0,0))
+        rain=IDLE[:-1]+bytes([1])
+        for field,again in [(clear,clear),(retained,retained),(retained,clear),(clear,retained)]:
+            p=Link()
+            t=Timer(p,True,60)
+            p.status=rain
+            p.settle=wait
+            with patch('transport.time.monotonic',side_effect=lambda:now[0]):
+                self.assertEqual(t.sample(observe=True,display=True)['mode'],'rain')
+                p.status=IDLE
+                with self.assertRaisesRegex(ValueError,'no-sample'):t.act(command)
+                p.ctl=field
+                self.assertEqual(t.sample(observe=True,start_check=True)['mode'],'idle')
+                p.ctl=again
+                if field==again==clear:
+                    t.act(command)
+                    self.assertEqual(p.writes(),[REQ,REQ,OPEN])
+                    self.assertEqual(t.sample(observe=True)['mode'],'manual')
+                    t.act(dict(action='stop'))
+                    self.assertEqual(t.sample(observe=True)['mode'],'idle')
+                    self.assertEqual(p.writes(),[REQ,REQ,OPEN,REQ,CLOSE,REQ])
+                else:
+                    with self.assertRaisesRegex(ValueError,'busy'):t.act(command)
+                    self.assertEqual(p.writes(),[REQ,REQ])
+                with self.assertRaises(ValueError):t.act(dict(action='stop'))
+
     def test_retained_cancel_field_does_not_permit_a_new_start(self):
         self.p.ctl=bytes((0,0,2,0,0,0,0))
         self.t.sample(start_check=True)
