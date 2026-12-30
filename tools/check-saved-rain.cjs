@@ -7,8 +7,10 @@ const {localReader}=require('./rain-reader.cjs')
 const help=[
   'Run in your Homebridge storage directory as its ordinary Linux user.',
   'node /path/to/source/tools/check-saved-rain.cjs --saved-once /path/to/node_modules/homebridge-galcon-garden',
-  'Requires the matching installed package, Status only, a linked rain history,',
-  'and one saved start later today. Review the plan before entering a city.',
+  'node /path/to/source/tools/check-saved-rain.cjs --tomorrow-once /path/to/node_modules/homebridge-galcon-garden',
+  'Use --saved-once for today or --tomorrow-once for tomorrow in the garden time zone.',
+  'Only the next saved start qualifies. Requires a matching installation, Status only',
+  'and a linked rain history. Review the plan before entering a city.',
   'Press Return at either prompt to cancel. This check cannot change watering.'
 ].join('\n')
 
@@ -20,13 +22,13 @@ function parseArea(line){
 
 function localTime(p){
   return new Intl.DateTimeFormat('en-GB',{timeZone:p.zone,hourCycle:'h23',
-    hour:'numeric',minute:'2-digit',second:'2-digit',day:'numeric',month:'short'})
+    hour:'2-digit',minute:'2-digit',second:'2-digit',day:'numeric',month:'short'})
 }
 
 function summary(p){
   return [
     'Saved '+p.mode+' plan · timer ending '+p.ending+' · '+p.zone,
-    'Start '+localTime(p).format(p.slot)+' · '+p.minutes+' min',
+    (p.tomorrow?'Tomorrow · start ':'Start ')+localTime(p).format(p.slot)+' · '+p.minutes+' min',
     'Rain threshold '+p.minimum+' mm at '+p.chance+'% or higher'
   ]
 }
@@ -61,10 +63,10 @@ function describe(result){
   }
   const message={
     setup:'Check the matching installation, Status only, saved plan, Rain advice and linked rain history.',
-    start:'Choose a start today at least five minutes away in the garden time zone.',
+    start:'Check the next saved start in the garden time zone. Allow at least five minutes. Use --saved-once for today or --tomorrow-once for tomorrow.',
     area:'City entry expired or invalid. Use latitude, longitude with at most one decimal place.',
     review:'The local review expired or the saved settings changed.',
-    unsupported:'Choose a single weekly start or a three-day cycle starting today on the hour. Duration must be 1–59 minutes.',
+    unsupported:'Choose a single Weekly start or a three-day cycle starting on the selected date on the hour. Duration must be 1–59 minutes.',
     approval:'Approval expired or the saved settings changed.',
     timing:'The check missed its window or the local state changed.',
     plan:'The saved plan could not be confirmed again.',
@@ -77,7 +79,7 @@ function describe(result){
 }
 
 async function main(args){
-  if(!args.length||args.length!==2||args[0]!=='--saved-once'){
+  if(args.length!==2||!['--saved-once','--tomorrow-once'].includes(args[0])){
     console.log(help)
     return args.length?1:0
   }
@@ -92,7 +94,7 @@ async function main(args){
   for(const event of events)process.on(event,stop)
   terminal.once('SIGINT',stop).once('close',stop)
   try{
-    const result=await savedCheck({file,signal,
+    const result=await savedCheck({file,signal,tomorrow:args[0]==='--tomorrow-once',
       readerOptions:localReader(args[1],file,signal),
       async chooseArea(plan){
         const prompt=AbortSignal.any([signal,AbortSignal.timeout(60000)])

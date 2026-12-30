@@ -6,7 +6,7 @@ const {dirname,join}=require('node:path')
 const {isDeepStrictEqual:same}=require('node:util')
 const {setTimeout:sleep}=require('node:timers/promises')
 const {savedAdvice}=require('../homebridge-ui/rain/advice.cjs')
-const {advance}=require('../homebridge-ui/rain/compare.cjs')
+const {advance,sameGardenDay}=require('../homebridge-ui/rain/compare.cjs')
 const {saved}=require('../homebridge-ui/rain/config.cjs')
 const Plan=require('../homebridge-ui/rain/planner')
 const Rain=require('../homebridge-ui/rain/rain')
@@ -39,7 +39,7 @@ function revisions(file){
   return marks
 }
 
-async function savedCheck({file,chooseArea,confirm,signal,readerOptions,
+async function savedCheck({file,chooseArea,confirm,signal,readerOptions,tomorrow=false,
   get=globalThis.fetch,wait=ms=>sleep(ms,null,{signal})}){
   let phase='setup',sent=false,api,first,last,day,zone,slot,original
   const stop=()=>api?.close()
@@ -47,7 +47,7 @@ async function savedCheck({file,chooseArea,confirm,signal,readerOptions,
     signal.throwIfAborted()
     last=advance(last,first,Date.now(),performance.now())
     first??=last
-    if(slot)check(last.latest<slot&&Plan.localDate(zone,last.at)===day)
+    if(slot)check(last.latest<slot&&sameGardenDay(last,zone,day))
     return last
   }
   function validate(){
@@ -69,6 +69,7 @@ async function savedCheck({file,chooseArea,confirm,signal,readerOptions,
   }
   try{
     signal.throwIfAborted()
+    check(typeof tomorrow==='boolean')
     signal.addEventListener('abort',stop,{once:true})
     clock()
     original=revisions(file)
@@ -78,11 +79,14 @@ async function savedCheck({file,chooseArea,confirm,signal,readerOptions,
     day=Plan.localDate(zone,first.at)
     slot=plan.slot
     phase='start'
-    check(Plan.localDate(zone,slot)===day)
+    // Only the next saved start qualifies. Never advance past an earlier run.
+    const startDay=tomorrow?Plan.firstDay(zone,first.at,1):day
+    check(Plan.localDate(zone,slot)===startDay)
+    if(tomorrow)check(Plan.localDate(zone,slot-30*minute)===startDay)
     phase='unsupported'
     check(plan.minutes>=1&&plan.minutes<=59)
     if(plan.mode==='cyclic'){
-      check(plan.plan.unit==='days'&&plan.plan.every===3&&plan.plan.first===day&&
+      check(plan.plan.unit==='days'&&plan.plan.every===3&&plan.plan.first===startDay&&
         !plan.plan.at.startsWith('00:')&&plan.plan.at.endsWith(':00'))
     }
     // Check eligibility with local data before asking for a location. Do
@@ -91,7 +95,7 @@ async function savedCheck({file,chooseArea,confirm,signal,readerOptions,
     const previewed=validate()
     check(slot-previewed.latest>=5*minute)
     const {ending,mode,minutes,chance,minimum}=plan
-    const preview=Object.freeze({ending,mode,minutes,chance,minimum,zone,slot})
+    const preview=Object.freeze({ending,mode,minutes,chance,minimum,zone,slot,tomorrow})
     phase='area'
     const choice=await chooseArea(preview)
     if(choice===null)return {state:'cancelled',sent}
@@ -112,6 +116,9 @@ async function savedCheck({file,chooseArea,confirm,signal,readerOptions,
     check(accepted.latest-shown.earliest<minute)
     phase='timing'
     if(due>accepted.earliest)await wait(Math.ceil(due-accepted.earliest)+25)
+    // Only a completed wait can cross midnight. Both clocks must be on
+    // the selected date. Open a new review and compare the exact slot again.
+    day=startDay
     const start=validate()
     check(start.earliest>=due&&start.latest<due+minute)
     phase='plan'

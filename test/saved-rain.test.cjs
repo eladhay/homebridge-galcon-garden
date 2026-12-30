@@ -17,16 +17,16 @@ const peer={address:'C2:01:02:03:04:05',addressType:'random'}
 const weekly='Garden Weekly estimate | Sun Tue Fri | Start 3 | 07:00 | 9 min\n'
 const cyclic='Garden Cyclic estimate | 3 days | Delay 0 | 07:00 | 9 min\n'
 
-async function fixture(t,mode='weekly'){
+async function fixture(t,mode='weekly',{zone='UTC',at=slot-2*3600000}={}){
   const root=fs.realpathSync(fs.mkdtempSync(join(tmpdir(),'saved-rain-')))
   t.after(()=>fs.rmSync(root,{force:true,recursive:true}))
   const file=join(root,'config.json'),folder=join(root,'.galcon-rain')
-  const draft={version:1,mode,zone:'UTC',minutes:9,rain:{enabled:true,minimum:2,chance:60},
+  const draft={version:1,mode,zone,minutes:9,rain:{enabled:true,minimum:2,chance:60},
     plan:mode==='weekly'?{days:[0,2,5],starts:[null,null,'07:00',null]}:
       {first:'2027-01-01',at:'07:00',unit:'days',every:3}}
   const record={name:'Sample',platform:'GalconGarden',enabled:true,enableControl:false,...peer}
   const controller=new AbortController(),events=[]
-  const s={file,folder,record,draft,controller,events,at:slot-2*3600000,tick:4000,sky:'rain',
+  const s={file,folder,record,draft,controller,events,at,catalogDates:[],tick:4000,sky:'rain',
     reply:mode==='weekly'?weekly:cyclic,code:0,advance(n){s.at+=n;s.tick+=n},
     save(){fs.writeFileSync(file,JSON.stringify({platforms:[{...record,programDraft:JSON.stringify(draft)}]}),{mode:0o600})}}
   s.save()
@@ -36,6 +36,7 @@ async function fixture(t,mode='weekly'){
   t.after(()=>assert.equal(network.mock.callCount(),0))
   const readerOptions={allowed:()=>true,launch(path,msg){
     events.push(msg.action)
+    s.catalogDates.push(msg.date)
     assert.equal(msg.action,'catalog')
     assert.equal(path,file)
     return {done:Promise.resolve(s.catalog??'catalog:0:-:-'),cancel(){}}
@@ -60,7 +61,7 @@ async function fixture(t,mode='weekly'){
   const signal=controller.signal
   const link=await openLocalProfile({file,signal},readerOptions)
   assert.deepEqual(link.enroll(link.summary,{firstUse:true,linkHistory:true}),{state:'linked'})
-  events.length=0
+  events.length=s.catalogDates.length=0
   const owner=join(folder,'rain-owner')
   const head=join(folder,fs.readdirSync(folder).find(p=>/^rain-[a-f0-9]{64}$/.test(p)),'head')
   const before=[file,owner,head].map(p=>fs.readFileSync(p))
@@ -73,7 +74,7 @@ async function fixture(t,mode='weekly'){
       events.push('provider')
       s.request={url,options}
       s.duringFetch?.()
-      const {payload}=Rain.example(slot,s.sky)
+      const {payload}=Rain.example(s.forecastSlot??slot,s.sky)
       return Response.json({...payload,latitude:51.5,longitude:-0.1,...s.extra})
     }}
   s.run=()=>savedCheck(s.options)
@@ -87,7 +88,7 @@ for(const mode of ['weekly','cyclic'])test(mode+' compares once with the editor 
   assert.equal(result.state,'advice',JSON.stringify(result))
   assert.equal(result.wet,mode==='weekly')
   assert.deepEqual(s.events,['catalog','city','prompt','wait','catalog','timer','provider'])
-  assert.deepEqual(s.preview,{ending:'04:05',mode,zone:'UTC',slot,minutes:9,chance:60,minimum:2})
+  assert.deepEqual(s.preview,{ending:'04:05',mode,zone:'UTC',slot,minutes:9,chance:60,minimum:2,tomorrow:false})
   assert.ok(Object.isFrozen(s.preview))
   assert.match(cityPrompt(s.preview),/Local review only/)
   assert.doesNotMatch(cityPrompt(s.preview),/51\.5|C2:|CHECK ONCE|Sample|config\.json|rain-owner/)
@@ -109,6 +110,88 @@ for(const mode of ['weekly','cyclic'])test(mode+' compares once with the editor 
   assert.match(describe(result),/Open-Meteo/)
   s.unchanged()
 })
+for(const [mode,zone,start] of [
+  ['weekly','America/Los_Angeles',Date.UTC(2027,0,1,15)],
+  ['cyclic','Asia/Tokyo',Date.UTC(2026,11,31,22)]
+])test(mode+' can request tomorrow once with a fresh comparison on the garden date',async t=>{
+  // The server sees one UTC date throughout. The garden crosses New Year.
+  const s=await fixture(t,mode,{zone,at:start-9*3600000})
+  s.options.tomorrow=true
+  s.forecastSlot=start
+  const result=await s.run()
+  assert.equal(result.state,'advice',JSON.stringify(result))
+  assert.equal(result.wet,true)
+  assert.deepEqual(s.events,['catalog','city','prompt','wait','catalog','timer','provider'])
+  assert.deepEqual(s.catalogDates,['2026-12-31','2027-01-01'])
+  assert.equal(s.preview.slot,start)
+  assert.equal(s.proposal.due,start-30*minute)
+  assert.match(cityPrompt(s.preview),/Tomorrow.*1 Jan.*07:00:00/)
+  assert.match(show(s.proposal),/1 Jan.*06:30:00/)
+  assert.match(show(s.proposal),/CHECK ONCE/)
+  assert.doesNotMatch(s.request.url.href,/2027|2026|weekly|cyclic|Tokyo|Los_Angeles/i)
+  assert.equal(s.command[1],'--program-status')
+  s.unchanged()
+})
+
+for(const [why,arrange] of [
+  ['still today',s=>s.at=slot-2*3600000],
+  ['later than tomorrow',s=>s.at=slot-32*3600000],
+  ['unrecognized choice',s=>s.options.tomorrow='yes'],
+  ['another start today',s=>{s.at=slot-25*3600000;s.draft.plan.days.push(4);s.save()}],
+  ['missing local time',s=>{
+    s.at=Date.UTC(2027,2,14,1)
+    s.draft.zone='America/New_York'
+    s.draft.plan.starts[2]='02:30'
+    s.save()
+  }],
+  ['ambiguous local time',s=>{
+    s.at=Date.UTC(2027,10,7,1)
+    s.draft.zone='America/New_York'
+    s.draft.plan.starts[2]='01:30'
+    s.save()
+  }]
+])test('tomorrow refuses '+why+' before asking for an area',async t=>{
+  const s=await fixture(t,'weekly',{at:slot-8*3600000})
+  s.options.tomorrow=true
+  arrange(s)
+  assert.equal((await s.run()).state,'blocked')
+  assert.ok(s.events.every(e=>e==='catalog'))
+})
+
+for(const [why,arrange] of [
+  ['consent crossing midnight',s=>{
+    s.at=slot-7*3600000-1000
+    s.options.confirm=()=>{s.advance(1000);return true}
+  }],
+  ['clocks straddling midnight',s=>{
+    s.at=slot-7*3600000-1000
+    s.options.confirm=()=>{s.tick+=1050;return true}
+  }],
+  ['a cancelled wait',s=>s.onWake=()=>s.controller.abort()],
+  ['a replaced plan',s=>s.onWake=()=>{s.draft.minutes=8;s.save()}],
+  ['a new pending save',s=>s.onWake=()=>s.catalog='catalog:1:weekly:weekly-14'],
+  ['a missed minute',s=>s.onWake=()=>s.advance(minute)],
+  ['a changed clock',s=>s.onWake=()=>s.at+=2500],
+  ['the next day again',s=>s.onWake=()=>s.advance(86400000)]
+])test('tomorrow stops before Bluetooth after '+why,async t=>{
+  const s=await fixture(t,'weekly',{at:slot-8*3600000})
+  s.options.tomorrow=true
+  arrange(s)
+  const result=await s.run()
+  assert.equal(result.sent,false)
+  assert.equal(s.events.includes('prompt'),why!=='consent crossing midnight'&&why!=='clocks straddling midnight')
+  assert.ok(!s.events.includes('timer')&&!s.events.includes('provider'))
+})
+
+test('an overnight Cyclic check never assumes the stored first day advanced',async t=>{
+  const s=await fixture(t,'cyclic',{at:slot-8*3600000})
+  s.options.tomorrow=true
+  s.reply=cyclic.replace('Delay 0','Delay 1')
+  assert.deepEqual(await s.run(),{state:'blocked',phase:'timer',sent:false})
+  assert.deepEqual(s.events,['catalog','city','prompt','wait','catalog','timer'])
+  s.unchanged()
+})
+
 for(const [why,arrange] of [
   ['missing rain history',s=>fs.renameSync(s.folder,join(s.folder,'..','backup'))],
   ['outstanding receipt',s=>s.catalog='catalog:1:weekly:weekly-14'],
@@ -243,7 +326,8 @@ test('console accepts only an approximate area, interactive review and fixed rea
   assert.deepEqual(parseArea('51.5, -0.1'),{latitude:51.5,longitude:-0.1})
   assert.throws(()=>parseArea('51.51, -0.12'))
   const cli=join(__dirname,'..','tools','check-saved-rain.cjs')
-  for(const args of [[],['--saved-once','test'],['--save'],['--saved-once','test','51.5,-0.1']]){
+  for(const args of [[],['--saved-once','test'],['--tomorrow-once','test'],['--save'],
+    ['--saved-once','test','51.5,-0.1'],['--tomorrow-once','test','51.5,-0.1']]){
     const reply=spawnSync(process.execPath,[cli,...args],{encoding:'utf8',stdio:['ignore','pipe','pipe']})
     assert.equal(reply.status,args.length?1:0)
     assert.equal(reply.signal,null)

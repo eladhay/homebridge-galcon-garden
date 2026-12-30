@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- [Check tomorrow’s next start](docs/WEATHER.md#check-a-saved-plan-with-plugin-config-closed) from the Homebridge server. After midnight the source tool compares the same saved plan with the timer before requesting one forecast. It leaves watering unchanged.
+- [An interrupted review](docs/CONFIG.md#change-the-timer-program) now tells you when the editor sent no save. If the reply to a submitted save goes missing, check the receipt before taking further action.
+
 ## 0.3.0-preview.34 · Source preview
 
 - Garden can [recover from an ordinary Bluetooth connection loss](docs/RELEASE.md#when-bluetooth-drops-before-discovery) after the first 1.2 seconds if the same Home controller is still listening. The initial reply deadline stays the same. No valve command is repeated.

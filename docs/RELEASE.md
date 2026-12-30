@@ -91,7 +91,7 @@ An isolated host test with simulated Bluetooth reproduced an old form restoring 
 
 ### A saved plan from the terminal
 
-The [source-only terminal check](WEATHER.md#check-a-saved-plan-with-plugin-config-closed) supports one saved start with the dashboard closed. The local review precedes any city entry. Approval covers a Bluetooth comparison and one forecast. Automated tests use fictional plans and simulated timer and forecast replies. They cannot show that a real start was skipped or that watering resumed.
+The [source-only terminal check](WEATHER.md#check-a-saved-plan-with-plugin-config-closed) accepts the next saved start today or tomorrow with the dashboard closed. The local review precedes any city entry. Approval covers a Bluetooth comparison and one forecast. Overnight tests use fictional Weekly and Cyclic plans, simulated timer and forecast replies and a garden date change. A Cyclic test with the previous delay still present stops before requesting weather. They cannot show that a real start was skipped or that watering resumed.
 
 ### Rain off comparison
 

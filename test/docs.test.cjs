@@ -227,8 +227,11 @@ test('saved weather instructions use the installed controls and recovery message
 test('the saved-plan command is separate from an exported draft and the installed editor',()=>{
   const guide=text('docs/WEATHER.md').split('### Check a saved plan with Plugin Config closed\n')[1].split('\n### ')[0]
   const tool='tools/check-saved-rain.cjs'
-  const command='node /path/to/source/'+tool+' --saved-once /path/to/node_modules/'+pkg.name
-  assert.ok(text(tool).includes(command)&&guide.includes(command))
+  for(const flag of ['--saved-once','--tomorrow-once']){
+    const command='node /path/to/source/'+tool+' '+flag+' /path/to/node_modules/'+pkg.name
+    assert.ok(text(tool).includes(command)&&guide.includes(command))
+  }
+  assert.match(guide,/A Cyclic plan must now report a first start today/)
   for(const path of [tool,'tools/saved-rain.cjs','tools/rain-reader.cjs','tools/forecast-client.js']){
     assert.ok(!shipped.has(path),path)
   }

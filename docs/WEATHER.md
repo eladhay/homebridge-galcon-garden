@@ -192,16 +192,26 @@ node tools/rain-advice.cjs --city --draft Garden-weekly-draft.json --save-foreca
 The **source-only** tool runs once in a private Linux terminal on the Homebridge server. The installed plugin alone does not include it. It reads the saved plan, so unsaved edits in the browser will not appear. It cannot pause, start or stop watering.
 
 1. Use a linked timer with **Status only**, **Rain advice** enabled and a [linked rain history](#local-rain-history). Resolve any [interrupted save](RELEASE.md#read-an-interrupted-return) first. Keep Galcon BT disconnected and the timer idle.
-2. Check that the next start is **today**, at least five minutes away in the garden time zone. Duration must be 1–59 minutes. Weekly supports one enabled start from 01:00 through 23:59. Cyclic requires a three-day interval with the first date today and a start on the hour from 01:00 through 23:00.
-3. As the ordinary Homebridge account, open the storage directory containing `config.json`. Use a trusted checkout of the same revision as the installed plugin. Replace both paths below with absolute paths. Keep the checkout separate from the installed package.
+2. Find the **next saved start** in the garden time zone. It must be today or tomorrow and at least five minutes away. Duration must be 1–59 minutes. Weekly supports one enabled start from 01:00 through 23:59. Cyclic requires a three-day interval with the first date on the selected day and a start on the hour from 01:00 through 23:00.
+3. As the ordinary Homebridge account, open the storage directory containing `config.json`. Use a trusted checkout of the same revision as the installed plugin. Keep the checkout separate from the installed package. Choose **one** command and replace both paths with absolute paths.
+
+**Today**
 
 ~~~sh
 node /path/to/source/tools/check-saved-rain.cjs --saved-once /path/to/node_modules/homebridge-galcon-garden
 ~~~
 
+**Tomorrow**
+
+~~~sh
+node /path/to/source/tools/check-saved-rain.cjs --tomorrow-once /path/to/node_modules/homebridge-galcon-garden
+~~~
+
 4. **Review locally.** Check the timer ending, plan type, time zone, start, duration and rain thresholds. Press Return here to finish without entering a location, using Bluetooth or requesting weather.
 5. **Optional forecast.** Within a minute, enter a nearby city’s latitude and longitude separated by a comma, with at most one decimal place each. This can remain in terminal scrollback. Review the area, plan and check time. To agree, type `CHECK ONCE` within one minute. Press Return to cancel. The host shares the rounded area and forecast parameters with Open-Meteo, which sees the host’s network address. Garden keeps the schedule and timer identity local.
 6. Keep the terminal open and the server awake. Garden waits until 30 minutes before the start or checks immediately inside that window. It rechecks the saved plan and compares it with the timer over Bluetooth before requesting weather. Control+C cancels a pending check. It cannot recall a request already sent.
+
+**Checking tomorrow morning?** For a 07:00 start, leave the terminal open overnight. At 06:30 in the garden time zone, Garden checks the saved settings, history and timer again. A Cyclic plan must now report a first start today. If it still reports tomorrow, Garden stops before sharing the area. The check also stops if the next start is still today when you book it, the plan changes, the clocks disagree across midnight or the server wakes too late. It never moves your approval to a different start.
 
 **Read the result here.** Garden counts [12 complete forecast hours](#how-the-rain-rule-works) for this start. If the threshold is met, review **Rain off** and **Status → Next irrigation** in Galcon BT before deciding. A pause may cover several starts. Keep any intended pause in place.
 
