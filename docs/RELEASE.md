@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.35`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The complete preview still needs a paired installation check.
+**Source preview `0.3.0-preview.36`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The complete preview still needs a paired installation check.
 
 ## Read an interrupted return
 

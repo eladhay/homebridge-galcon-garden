@@ -318,7 +318,7 @@ RAIN_SETUP = {
 RAIN_TERMINAL = {
     'tools/check-saved-rain.cjs': '5ae68276c7a5f7b679acc0247041828830f4caa9f8de73b3b23b68f2fd961f0e',
     'tools/forecast-client.js': 'f1685806fea18ac082849277db71c2ab15eac9575562ba8fb19f679c7eae44c5',
-    'tools/rain-files.json': 'a320a60f554d84b3e42873195255e0834aee160e97b7155a3b5fcefbacdc251b',
+    'tools/rain-files.json': 'fd0f2db5735567cdced52138169f85b8624a80a3eb36dee53fd0ce6df4260ecf',
     'tools/rain-reader.cjs': '5b0852de3cf1e012deb401cfea50c1e7dedd497370b401a32066f5b82d830b72',
     'tools/saved-rain.cjs': '93a4aaa02ce4a3b33a221907a0b1408a6351e0643d9958ee490abc13a4aed7f0',
 }

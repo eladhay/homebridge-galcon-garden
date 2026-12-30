@@ -116,7 +116,7 @@ Keep the vendor notice with the UI library. Review any upstream library update s
 
 Run `node --test test/saved-rain.test.cjs` to exercise the [installed terminal check](docs/WEATHER.md#check-a-saved-plan-with-plugin-config-closed) with synthetic settings, a simulated timer and a local forecast. A review must stop before city entry when the profile is ineligible. Cancelling either prompt must stop before a timer comparison or a forecast request. The test never needs local Homebridge storage or Bluetooth.
 
-Preview.35 includes five terminal files under `tools/`. The bridge and UI server must leave these unloaded. Test help from the actual installed package with `node test/packed.cjs`. To compare a separate source checkout with a matching installation, run `node /path/to/source/tools/check-saved-rain.cjs --saved-once /path/to/node_modules/homebridge-galcon-garden` from the private storage directory. Both modes require one interactive review. An installed command refuses an alternate package directory.
+Preview.36 includes five terminal files under `tools/`. The bridge and UI server must leave these unloaded. Test help from the actual installed package with `node test/packed.cjs`. To compare a separate source checkout with a matching installation, run `node /path/to/source/tools/check-saved-rain.cjs --saved-once /path/to/node_modules/homebridge-galcon-garden` from the private storage directory. Both modes require one interactive review. An installed command refuses an alternate package directory.
 
 When installed code or package metadata changes, inspect the diff first. Run `node tools/build-rain-files.cjs` in the checkout. Review the changed digests in `tools/rain-files.json` and the corresponding pins in `test/distribution_privacy.py`. Run `node --test test/installed-forecast.test.cjs` and the distribution checks. The inventory detects a mixed build. It cannot authenticate the initial download. Never regenerate it on a live installation.
 
@@ -146,11 +146,11 @@ The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` co
 1. Confirm that the checkout has only approved source, documentation, synthetic fixtures and reviewed images. Inspect all history that the destination would expose, including author metadata and CI logs. Use a clean clone for the final check.
 2. Rebuild the pages and rerun the workflow checks. Record any unavailable jobs separately. Verify the actual archive independently with the commands below.
 3. Check [release limits](docs/RELEASE.md), the [installation guide](docs/INSTALL.md) and the [private security reporting process](SECURITY.md). Keep reports free of identifying data. See [contribution guidance](CONTRIBUTING.md).
-4. Keep the manifest private and preserve the current license and third-party notices. Publishing a registry package is a separate decision.
+4. Keep the manifest private and include both the [project license](LICENSE) and [UI library notice](homebridge-ui/vendor/LICENSE) in the archive. Publishing a registry package is a separate decision.
 
 ```sh
 npm pack --offline --ignore-scripts --pack-destination "$scratch"
-archive="$scratch/homebridge-galcon-garden-0.3.0-preview.35.tgz"
+archive="$scratch/homebridge-galcon-garden-0.3.0-preview.36.tgz"
 python3 -ISB tools/stage_package.py --check "$archive"
 ```
 

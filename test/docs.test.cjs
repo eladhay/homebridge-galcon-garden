@@ -38,6 +38,16 @@ test('the private package, README and GitHub name the same author and three supp
   }
 })
 
+test('the package ships the project MIT license and the separate UI notice',()=>{
+  assert.equal(pkg.license,'MIT')
+  for(const file of ['LICENSE','homebridge-ui/vendor/LICENSE'])assert.ok(shipped.has(file),file)
+  const license=text('LICENSE')
+  assert.ok(license.startsWith('MIT License\n\nCopyright (c) 2026 '+pkg.author.name+' (eladhay)\n'))
+  assert.match(license,/Permission is hereby granted, free of charge/)
+  assert.match(license,/THE SOFTWARE IS PROVIDED "AS IS"/)
+  assert.ok(text('README.md').includes('[MIT license](LICENSE)'))
+})
+
 test('time-left help covers stopping in both permission modes',()=>{
   const help=text('demo/editor.html').match(/<p id="gg-countdown-help">([^<]+)<\/p>/)?.[1]
   const guide=text('docs/CONFIG.md').split('## Read time left once\n')[1].split('\n## ')[0].replaceAll('**','')

@@ -1,4 +1,5 @@
 {
+  "LICENSE": "d7d027645c2903898be11a52f6495d442766a006c3e36a0f6e5d2e1560e02b4c",
   "config.schema.json": "b0490fcd53b175ba64cc501d74b905dea414c5e61016d0ec156b09216ad652c7",
   "diagnostics/calendar_reader.py": "d34b204d842202d522e0491c4d336b0730a9a695230261ae937792447726b004",
   "diagnostics/read_status.py": "81e9871fdb72e88708d36dd2296883ddd052c067ad164e3b813faaf74905ce10",
@@ -24,7 +25,7 @@
   "homebridge-ui/vendor/plugin-ui-utils.mjs": "b133998b25c0b5245d28c07904f9effce942c2f236bf9bec92528d7e281e3e62",
   "homebridge-ui/weekly.js": "5b59e4a1d59137a2867eab02bcd7531042ed4bac4209a06e974a0ae879fa4e8e",
   "index.js": "3f4c893a4dfa8006de0ed6f557f9d24aa6655d3a3655d035f279264ff904e0c3",
-  "package.json": "6b7040d56d20a5e78012f0d9c7ff38b76f922ff318cb65e8dabc6e1c3804f19a",
+  "package.json": "a32844ff4000c9a6961dbc101969cd466d6138e92e434693861e85c41c2a73c4",
   "platform.js": "26af3c2fd06a8efd8ec88f4e65261ea52825a5796ddf93d771120d5346ed830b",
   "schedule/program_change.py": "07996c819a813d1834b472529191e4b3967f5391c0730ac74a2d8e8f4a4d24af",
   "schedule/program_dashboard.py": "fc297a5b6b547b159e5ab1a4262bdaecb98ab7413d401bfab38f51da54d6bb82",

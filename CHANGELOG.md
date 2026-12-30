@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.0-preview.36 · Source preview
+
+Galcon Garden now uses the [MIT license](LICENSE). The private package includes the project license and the [UI library notice](homebridge-ui/vendor/LICENSE). Timer behavior is unchanged.
+
 ## 0.3.0-preview.35 · Source preview
 
 - The [one-time forecast command](docs/WEATHER.md#check-a-saved-plan-with-plugin-config-closed) now runs from the installed Linux plugin. It checks that the installed files match before sharing the approved area. No separate source checkout is required.
@@ -62,11 +66,11 @@ The [compatibility guide](docs/RELEASE.md#what-has-been-checked) now separates t
 
 The [rain guide](docs/WEATHER.md#review-the-saved-plan-before-sharing-weather) now shows how to compare a saved Weekly or Cyclic plan, approve one forecast request and interpret an incomplete result. It also explains what to do if settings change during review.
 
-The installed dashboard tests cover both matches and two cases that must keep the area private. The plugin code is unchanged from preview.23. The npm package remains private and `UNLICENSED`.
+The installed dashboard tests cover both matches and two cases that must keep the area private. The plugin code is unchanged from preview.23. The npm package was private and marked `UNLICENSED` in this preview.
 
 ## 0.3.0-preview.23 · Source preview
 
-The npm package remains private and `UNLICENSED`. This preview adds an experimental editor to the earlier program reader.
+The npm package was private and marked `UNLICENSED` in this preview. This preview adds an experimental editor to the earlier program reader.
 
 ### Changes for existing installations
 
