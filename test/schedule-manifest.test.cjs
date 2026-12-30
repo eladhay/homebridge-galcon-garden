@@ -75,11 +75,26 @@ function fixture(base='/sample/state'){
   const manifest=Buffer.from(JSON.stringify(original))
   const stat=path=>({uid:101,nlink:1,mode:0o644,dev:7,ino:23,ctimeMs:1,ctimeNs:8n,
     size:path===root+'/package.json'?manifest.length:9,
-    isFile:()=>path.includes('.'),isDirectory:()=>!path.includes('.'),...f.changed[path]})
+    isFile:()=>path.includes('.')||path===root+'/LICENSE',isDirectory:()=>!path.includes('.')&&path!==root+'/LICENSE',...f.changed[path]})
+  // Model the shipped package rather than deriving successes from the
+  // launcher's own list of expected Python modules.
+  const files=[...original.files,'package.json']
+  f.entries=Object.create(null)
+  for(const name of files){
+    const parts=name.split('/')
+    let directory=root
+    for(const [i,part] of parts.entries()){
+      const entries=f.entries[directory]??=[]
+      if(!entries.some(e=>e.name===part))entries.push({
+        name:part,isDirectory:()=>i<parts.length-1,isFile:()=>i===parts.length-1
+      })
+      directory+='/'+part
+    }
+  }
   const fs={
     constants:require('node:fs').constants,lstatSync:stat,openSync:path=>path,
     fstatSync:stat,readSync:(_,bytes)=>manifest.copy(bytes),closeSync(){},
-    readdirSync:path=>sources[path.slice(root.length+1)].map(name=>({name:name+'.py'}))
+    readdirSync:path=>f.entries[path]
   }
   const transport={
     pythonSpec:args=>['fixed-python',args],
@@ -91,7 +106,7 @@ function fixture(base='/sample/state'){
   const load=name=>({'node:fs':fs,'node:path':require('node:path'),'../transport':transport,
     './weekly':require('../homebridge-ui/weekly'),
     'node:child_process':{spawn(...args){f.calls.push(args);return child}}})[name]
-  const {run,sources,launch}=makeChild({},load,host,root+'/homebridge-ui')
+  const {run,launch}=makeChild({},load,host,root+'/homebridge-ui')
   f.run=(input=sample)=>run(file,input,f.controller.signal)
   f.launch=input=>launch(file,input)
   f.finish=(output,code=0,signal=null)=>{
@@ -100,6 +115,36 @@ function fixture(base='/sample/state'){
   }
   return f
 }
+
+test('the installed schedule check accepts the package with both the license and terminal tools',async()=>{
+  const f=fixture()
+  assert.ok(f.entries[root].some(e=>e.name==='LICENSE'&&e.isFile()))
+  assert.ok(f.entries[root].some(e=>e.name==='tools'&&e.isDirectory()))
+  const result=f.run()
+  f.finish('status\n')
+  assert.equal(await result,'status')
+  assert.equal(f.calls.length,1)
+})
+
+test('only the known top-level license and tools directory qualify',async()=>{
+  for(const change of [
+    f=>f.entries[root].push({name:'other',isDirectory:()=>true,isFile:()=>false}),
+    f=>f.entries[root].push({name:'module.py',isDirectory:()=>false,isFile:()=>true}),
+    f=>f.entries[root+'/setup'].push({name:'LICENSE',isDirectory:()=>false,isFile:()=>true}),
+    f=>f.entries[root+'/tools'].push({name:'extra.py',isDirectory:()=>false,isFile:()=>true}),
+    f=>f.entries[root+'/tools'].pop(),
+    f=>{f.changed[root+'/tools']={mode:0o777}},
+    f=>{f.changed[root+'/LICENSE']={nlink:2}},
+    f=>{f.changed[root+'/tools/saved-rain.cjs']={mode:0o666}},
+    f=>{f.entries[root].find(e=>e.name==='LICENSE').isFile=()=>false},
+    f=>{f.entries[root].find(e=>e.name==='tools').isDirectory=()=>false}
+  ]){
+    const f=fixture()
+    change(f)
+    assert.equal(await f.run(),'layout')
+    assert.equal(f.calls.length,0)
+  }
+})
 
 test('a Save link loss requires an approved, clean, single terminal reply',async()=>{
   const {manual,...clock}=sample

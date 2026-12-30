@@ -285,7 +285,7 @@ def read_file(root, path, limit=LIMIT):
 SHARED_READER = 'homebridge-ui/weekly.js'
 SHARED_READER_SHA256 = '5b59e4a1d59137a2867eab02bcd7531042ed4bac4209a06e974a0ae879fa4e8e'
 SCHEDULER_MODULES = {
-    'homebridge-ui/program-child.js': '4552dc35f23b26b390d459c4b7954bd1e4313d41485aeb2aee2b0b7e5dee667d',
+    'homebridge-ui/program-child.js': 'e05afc37719d48596b61cda8da2ffdf95f834ed70b2a3989c838e67bad203166',
     'homebridge-ui/program.js': 'a735eb286a0b584e48fca8f27f4b18b63052854899fdb22e876c4a673f08046d',
     'schedule/program_change.py': '07996c819a813d1834b472529191e4b3967f5391c0730ac74a2d8e8f4a4d24af',
     'schedule/program_dashboard.py': 'fc297a5b6b547b159e5ab1a4262bdaecb98ab7413d401bfab38f51da54d6bb82',
@@ -319,7 +319,7 @@ RAIN_SETUP = {
 RAIN_TERMINAL = {
     'tools/check-saved-rain.cjs': '5ae68276c7a5f7b679acc0247041828830f4caa9f8de73b3b23b68f2fd961f0e',
     'tools/forecast-client.js': 'f1685806fea18ac082849277db71c2ab15eac9575562ba8fb19f679c7eae44c5',
-    'tools/rain-files.json': '3874febec11d16384b9fdd756959dd48062babc7347248cab93aa25ae1db7b9e',
+    'tools/rain-files.json': 'f9e56442438c57f3f5a19e4d836a0f1ab9911281d74ee666ba11a28637736d69',
     'tools/rain-reader.cjs': '5b0852de3cf1e012deb401cfea50c1e7dedd497370b401a32066f5b82d830b72',
     'tools/saved-rain.cjs': '93a4aaa02ce4a3b33a221907a0b1408a6351e0643d9958ee490abc13a4aed7f0',
 }

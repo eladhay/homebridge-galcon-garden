@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.38 · Source preview
+
+- Fixed the installed scheduler rejecting its own package. The terminal forecast tools in preview.35 and the project license in preview.36 could each block schedule checks and saved-plan rain reviews before the timer was contacted. Update the complete package and keep existing schedules and history.
+- The package test now checks the installed directory layout. Two [cold Apple Home visits](docs/RELEASE.md#apple-home-availability) on a paired Mac showed no warning after the host connection returned and the managed runtime was updated.
+
 ## 0.3.0-preview.37 · Source preview
 
 - [Check timer response](docs/CONFIG.md#check-timer-response) clears old results when you leave the page or close the panel. A late reply cannot replace a newer visit.

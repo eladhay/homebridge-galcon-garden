@@ -90,6 +90,36 @@ function account(){
   return uid
 }
 
+function checkImportDirectories(trusted,regular){
+  for(const [subdir,modules] of Object.entries(sources)){
+    const directory=join(root,subdir)
+    check(trusted(directory).isDirectory())
+    const expected=new Set(modules.map(name=>name+'.py'))
+    for(const entry of fs.readdirSync(directory,{withFileTypes:true})){
+      if(expected.delete(entry.name))regular(join(directory,entry.name))
+      else if(!subdir && entry.name==='LICENSE'){
+        check(entry.isFile())
+        regular(join(root,entry.name))
+      }else if(!subdir && entry.name==='tools'){
+        // The release includes a separate terminal client. Never import or
+        // run it from Plugin Config. Accept only this flat distribution.
+        const tools=join(root,entry.name)
+        check(entry.isDirectory() && trusted(tools).isDirectory())
+        const names=new Set(['check-saved-rain.cjs','saved-rain.cjs','rain-reader.cjs',
+          'forecast-client.js','rain-files.json'])
+        for(const item of fs.readdirSync(tools,{withFileTypes:true})){
+          check(item.isFile() && names.delete(item.name))
+          regular(join(tools,item.name))
+        }
+        check(!names.size)
+      }else if(!subdir && ['docs','homebridge-ui','schedule','setup','diagnostics'].includes(entry.name))
+        check(entry.isDirectory())
+      else check(entry.isFile() && /\.(?:md|json|js|cjs)$/.test(entry.name))
+    }
+    check(!expected.size)
+  }
+}
+
 function installation(file,expectedRevision){
   check(process.platform==='linux' && process.connected && !!process.send && hostContext(process.env,file))
   const uid=account()
@@ -118,18 +148,7 @@ function installation(file,expectedRevision){
   for(const name of ['transport.js','valve.js'])regular(join(root,name))
   for(const name of ['server.js','weekly.js','program.js','program-child.js'])regular(join(__dirname,name))
   manifestFile()
-  for(const [subdir,modules] of Object.entries(sources)){
-    const directory=join(root,subdir)
-    check(trusted(directory).isDirectory())
-    const expected=new Set(modules.map(name=>name+'.py'))
-    for(const entry of fs.readdirSync(directory,{withFileTypes:true})){
-      if(expected.delete(entry.name))regular(join(directory,entry.name))
-      else if(!subdir && ['docs','homebridge-ui','schedule','setup','diagnostics'].includes(entry.name))
-        check(entry.isDirectory())
-      else check(entry.isFile() && /\.(?:md|json|js|cjs)$/.test(entry.name))
-    }
-    check(!expected.size)
-  }
+  checkImportDirectories(trusted,regular)
   // Use the same size and SHA-256 check as the normal adapter. Match the
   // verified descriptor to the path Python will import after it closes.
   const pinned=require('../transport').withVerifiedWorkerFile((_cmd,_args,options)=>

@@ -27,6 +27,8 @@ The verification suite uses simulated radios and disposable files. It runs the J
 
 ## Installed schedule editor
 
+The installed schedule launcher checks the actual Python import directories before it starts a helper. If a release adds files at the package root, verify both the packed directory walk and the simulated schedule check. Keep terminal tools separate from the editor. A fixture generated from the launcher's allowlist can miss files added by the packager.
+
 The package includes nine Python modules in `schedule/`, plus `homebridge-ui/program.js` and `homebridge-ui/program-child.js`. The manifest declares `galconScheduleEditor` as the integer `1`. The Linux UI X child starts the local helper for each operation. There is no external service to install. Protect the [installation and storage paths](docs/INSTALL.md#requirements-for-schedule-changes). Use Python 3.9 or later with system time zone data.
 
 For focused checks, run these from the source checkout with simulated inputs and disposable storage.
@@ -152,7 +154,7 @@ The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` co
 
 ```sh
 npm pack --offline --ignore-scripts --pack-destination "$scratch"
-archive="$scratch/homebridge-galcon-garden-0.3.0-preview.37.tgz"
+archive="$scratch/homebridge-galcon-garden-0.3.0-preview.38.tgz"
 python3 -ISB tools/stage_package.py --check "$archive"
 ```
 

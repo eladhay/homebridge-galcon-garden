@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.37`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The complete preview still needs a paired installation check.
+**Source preview `0.3.0-preview.38`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. A paired installation used a managed adaptation of the preview.37 bridge runtime. Its field results are separate from the installed editor checks.
 
 ## Read an interrupted return
 
@@ -28,6 +28,10 @@ The following checks used earlier versions. A successful test in a disposable da
 On Linux ARM64 with Homebridge 2.6.0 and UI X 5.31.0, separate sign-ins to a test dashboard covered a one-minute Weekly reference, a three-day Cyclic switch, moving the projected first day in both directions and returning to Weekly. Each approved change sent one simulated save. Two final readings matched the original 20 sample bytes. The next run, actual recurrence and physical flow still need independent observation on hardware.
 
 A separate test used a sample profile to grant, keep and remove schedule permission. The [illustrated steps](CONFIG.md#allow-schedule-edits) show the saved and unsaved choices. Settings changes sent no program write. Check the active permission after every upgrade or rollback.
+
+## Installed schedule checks
+
+An installed preview.37 settings process refused the first local history check before any Bluetooth exchange or weather request. An isolated reproduction found two independent causes. The package now includes a top-level license file and a terminal tools directory. The launcher accepted neither. Preview.38 checks the file type and permissions and recognizes the five expected terminal files. It still refuses unexpected Python modules, incorrect file types and incomplete tool directories. [Recovery steps](CONFIG.md#check-schedule-editing) preserve the existing settings and history.
 
 ## What has been checked
 
@@ -105,7 +109,9 @@ In synthetic editor tests, a program check that prompted a Rain off review withh
 
 The installed editor’s separate [Rain off check](CONFIG.md#check-rain-off) displays the final status value only after two matching idle-shaped samples. Its simulated checks cover both access modes, stale replies and permission changes. In a separate preview.31 check, the reader on the real timer received the unpaused pattern twice after one refresh. A test editor replayed a reconstructed response with the same indicator and delay. The live check did not use the dashboard button.
 
-One comparison cannot establish the meaning of that byte. No scheduled start or natural expiry was observed during this check. Garden cannot yet detect a pause reliably, cancel one or enable automatic rain skips.
+A later test used two separate connections at each step. An inactive indicator changed during a one-day pause set in Galcon BT and returned to zero after explicit cancellation. The stored program matched on every read, and the owner confirmed the expected next irrigation. A separate control field still differed from its initial value after cancellation.
+
+A retained value cannot establish who paused a timer or when watering resumes. No scheduled start or natural expiry was observed during this check. Garden cannot yet detect a pause reliably, cancel one or enable automatic rain skips.
 
 ### Rain off timing
 
@@ -150,7 +156,9 @@ In a field check with separate copies, the reader reported busy before opening a
 
 ## Apple Home availability
 
-**No Response remains an open issue.** A timer can report idle to the bridge while a paired client still shows a warning. Conversely, Home can show a cached **Off** while the bridge reconnects. Opening details can result in another read.
+**Two cold overview checks passed on one paired Mac.** An earlier visit showed **No Response** while the bridge host was unreachable. After connectivity returned and the managed runtime was updated, the first visit showed **Off**. A second visit more than three minutes later showed **Off**, then **Updating**, then **Off** again after about nine seconds. Both visits lasted about a minute. Neither required opening details.
+
+The new Bluetooth worker was observed on both visits. The first **Off** appeared before radio traffic and could have been cached. A separate timer read confirmed idle and the expected program. The tests cannot isolate the effect of restoring network access from the software update. A timer can still report idle to the bridge while a client shows a warning. Opening details can request another read.
 
 ### Check which connection failed
 

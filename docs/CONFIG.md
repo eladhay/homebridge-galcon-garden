@@ -206,6 +206,8 @@ Resolve unsaved edits or pending file reads first. With a linked timer, use **Ap
 
 ## Check schedule editing
 
+**Upgrading from previews 35 through 37?** An installation check or saved rain review can stop before the Bluetooth reader starts. The scheduler in those versions rejected files shipped in the package. Use the complete preview.38 or later and keep the license, terminal tools, local programs and rain history intact. Reopen Plugin Config after the service returns. If an earlier save was interrupted, [verify that save](#verify-an-interrupted-save) before editing again.
+
 With a saved timer link, you can check the installation while **Allow manual watering** is still on. This check cannot send a timer command, save settings or take away Stop.
 
 1. In **Programs & rain · Preview**, check the garden time zone. Keep the real time zone even if a clock change blocks editing.

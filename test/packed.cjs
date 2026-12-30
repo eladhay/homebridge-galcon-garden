@@ -63,6 +63,27 @@ async function check(tmp) {
   npm('install','--engine-strict','--no-save','--prefix',tmp,join(tmp,pack.filename))
   const dest=join(tmp,'node_modules',manifest.name)
   assert.equal(realpathSync(dest),join(realpathSync(tmp),'node_modules',manifest.name))
+  // Use the installed files and the actual launcher's directory walk.
+  // This check needs neither a Linux service account nor a device.
+  stage='installed schedule directory layout'
+  const entry=join(dest,'homebridge-ui/program-child.js')
+  const checkedLayout=require('node:vm').compileFunction(readFileSync(entry,'utf8')+
+    '\nreturn checkImportDirectories',['module','require','__dirname'])(
+      {},require('node:module').createRequire(entry),dirname(entry))
+  const trusted=name=>{
+    const s=require('node:fs').lstatSync(name)
+    assert.ok(!(s.mode&0o022))
+    return s
+  }
+  const visited=new Set()
+  checkedLayout(trusted,name=>{
+    const s=trusted(name)
+    assert.ok(s.isFile()&&s.nlink===1&&s.size>0&&s.size<=512*1024)
+    visited.add(name)
+  })
+  for(const name of manifest.files.filter(n=>n==='LICENSE'||n.startsWith('tools/')||n.endsWith('.py'))){
+    assert.ok(visited.has(join(dest,name)),'Installed schedule check omitted an expected file')
+  }
   // Check the installed reader's imports without the interactive flag or a radio.
   const help=execFileSync(process.env.PYTHON||'python3',['-ISB',join(dest,'setup/weekly.py')],{
     encoding:'utf8',cwd:tmp,timeout:10000,stdio:['ignore','pipe','inherit']})
