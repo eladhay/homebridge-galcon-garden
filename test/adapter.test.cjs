@@ -3245,3 +3245,126 @@ test('an unclassified countdown after a command keeps its result unknown',async(
     })
   }
 })
+// A failed pending connection sent no profile or valve request. With little
+// time left, another listener alone cannot justify a replacement. The same
+// reader must still want the original activity field when Bluetooth reopens.
+test('an authenticated activity reader can recover a slow pending loss once',async()=>{
+  for (const [key,loss,wake,run] of [
+    ['Active',4001,4181,false],['InUse',4900,5080,true],
+    ['Active',6000,6180,true],['InUse',6450,6750,false]
+  ]) await pendingVisit(async x=>{
+    x.io.release(x.io.child)
+    x.arm('stall','prepare')
+    const first=x.fetch(key)
+    await defer()
+    x.advance(loss)
+    await x.lose()
+    assert.equal(x.v.snapshot(),null)
+    x.advance(wake-loss)
+    if(run)x.manual()
+    assert.equal(await first,Number(run),key+' at '+loss)
+    assert.deepEqual(x.trace,['prepare','prepare','sample'])
+    assert.equal(x.v.snapshot()?.mode,run?'manual':'idle')
+  })
+})
+
+test('a slow pending loss cannot borrow a subscription or outlive its reader',async()=>{
+  for (const name of ['leave','revoke','unsubscribed','supersede','different field','tap','shutdown',
+    'ordinary','late','wake late','clock','after deadline','veto','local run','program','joined startup',
+    'veto during pause']) await pendingVisit(async x=>{
+    x.io.release(x.io.child)
+    x.arm('stall','prepare')
+    if(name==='unsubscribed')x.leave()
+    const startup=name==='joined startup' && assert.rejects(x.io.warm())
+    const key=name==='different field'?'RemainingDuration':'Active'
+    const first=x.fetch(key)
+    await defer()
+    if(name==='unsubscribed')x.listen()
+    const loss=name==='late'?6451:5400
+    x.advance(loss)
+    if(name==='program')x.v.programVeto={}
+    if(name==='veto')x.v.manualVeto=x.v.clock()+3000
+    if(name==='local run')x.v.localVeto=x.v.clock()+3000
+    await x.lose(name==='ordinary'?'connect-lost':'pending-connect-lost')
+    await startup
+    if(name==='leave')x.leave()
+    if(name==='revoke')x.revoke()
+    if(name==='tap')await assert.rejects(x.set(1))
+    if(name==='shutdown')x.v.close()
+    const later=name==='supersede' && x.fetch(key)
+    if(name==='veto during pause')x.v.programVeto={}
+    x.advance(name==='wake late'?301:name==='clock'?-1:name==='after deadline'?3400:180)
+    assert.equal(await first,x.failure,name)
+    if(later)assert.equal(await later,x.failure)
+    assert.deepEqual(x.trace,['prepare'],name)
+    assert.equal(x.v.snapshot(),null)
+  })
+})
+
+test('the authenticated slow opening preserves the first deadline and never loops',async()=>{
+  for(const scenario of ['timeout','repeat','stop'])await pendingVisit(async x=>{
+    x.io.release(x.io.child)
+    x.arm('stall','prepare')
+    const first=x.fetch('Active')
+    await defer()
+    x.advance(5400)
+    await x.lose()
+    x.advance(180)
+    if(scenario==='stop'){
+      x.manual()
+      await x.set(0)
+      assert.equal(await first,x.failure)
+      assert.deepEqual(x.trace,['prepare','prepare','sample','stop','sample'])
+      assert.equal(x.v.snapshot()?.mode,'idle')
+      return
+    }
+    x.arm('stall','prepare')
+    await x.replacement()
+    if(scenario==='repeat'){
+      await x.lose()
+      assert.equal(await first,x.failure)
+      assert.deepEqual(x.trace,['prepare','prepare'])
+      assert.equal(x.v.snapshot(),null)
+      return
+    }
+    x.advance(8750-5580)
+    x.expireFirst()
+    assert.equal(await first,x.failure)
+    assert.equal(x.v.snapshot(),null)
+    x.manual()
+    x.io.child.stdout.write('{"ready":true}\n')
+    await defer();await defer();await defer()
+    assert.equal(x.v.snapshot()?.mode,'manual')
+    assert.deepEqual(x.trace,['prepare','prepare','sample'])
+  })
+})
+
+// The activity fields share a microtask batch. An unrelated connection can
+// enter the same turn, and an unsubscribe can be followed by a new listener.
+test('a slow opening pins the original connection across a multi-field GET',async()=>{
+  for (const how of ['same','other','later batch','depart','new listener','new read','inactive','warm']) {
+    await pendingVisit(async x=>{
+      x.io.release(x.io.child)
+      x.arm('stall','prepare')
+      if(how==='warm')x.v.localVeto=x.v.clock()+6000
+      const left=x.fetch('RemainingDuration')
+      if(how==='later batch')await defer()
+      if(how==='inactive')x.leave()
+      const active=x.fetch('Active',how==='other'?x.client():x.reader)
+      await defer()
+      if(how==='inactive')x.listen()
+      x.advance(5400)
+      await x.lose()
+      if(how==='depart'||how==='new listener'||how==='new read'){
+        x.ch('Active').emit('unsubscribe')
+        if(how!=='depart')x.ch('Active').emit('subscribe')
+      }
+      const replacement=how==='new read' && x.fetch('Active')
+      x.advance(180)
+      const wanted=how==='same'?0:x.failure
+      assert.deepEqual(await Promise.all([left,active]),[wanted,wanted],how)
+      if(replacement)assert.equal(await replacement,x.failure,how)
+      assert.deepEqual(x.trace,how==='same'?['prepare','prepare','sample']:['prepare'],how)
+    })
+  }
+})

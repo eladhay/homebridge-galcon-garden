@@ -4,7 +4,7 @@
 
 Bring one **Galcon GL7001A** irrigation timer into **Apple Home** through Homebridge. Check the valve, review a watering plan and see which starts might get rain. If you enable manual watering, Home can also start a timed run and stop it early.
 
-**Source preview 0.3.0-preview.32** · The npm package remains private and `UNLICENSED`.
+**Source preview 0.3.0-preview.33** · The npm package remains private and `UNLICENSED`.
 
 **Before installing**, check that the Linux Homebridge server has a Bluetooth LE adapter within direct range of the timer and a reliable network connection. A phone or home hub cannot relay this Bluetooth connection. To explore the controls without a timer, [try the offline editor](#try-the-editor-offline).
 
@@ -100,7 +100,7 @@ This optional object goes in Homebridge’s `platforms` array. It leaves Bluetoo
 
 The earlier reader (`0.3.0-preview.5`) supports program reads and drafts. This source includes the experimental Weekly and Cyclic editor. [Check the installation](docs/CONFIG.md#check-schedule-editing) before enabling edits. Resolve an [interrupted save](docs/CONFIG.md#verify-an-interrupted-save) with the same editor and profile before any rollback. An older reader may preserve a receipt without being able to resolve it.
 
-**Tested on one GL7001A.** The [preview.31 manual checks](docs/RELEASE.md#one-minute-test-on-a-real-timer) covered a falling countdown, early Stop and automatic finish in an isolated Homebridge service. A signed-in [earlier editor](docs/RELEASE.md#weekly-and-cyclic-on-a-real-timer) switched between Weekly and Cyclic and restored the original program. The current editor still needs its own hardware save test. [Apple Home can show No Response](docs/RELEASE.md#apple-home-availability).
+**Tested on one GL7001A.** The [preview.31 manual checks](docs/RELEASE.md#one-minute-test-on-a-real-timer) covered a falling countdown, early Stop and automatic finish in an isolated Homebridge service. A signed-in [earlier editor](docs/RELEASE.md#weekly-and-cyclic-on-a-real-timer) switched between Weekly and Cyclic and restored the original program. The current editor still needs its own hardware save test. [Apple Home can show No Response](docs/RELEASE.md#apple-home-availability). A [second connection](docs/RELEASE.md#when-bluetooth-drops-before-discovery) can recover a status read while Home is still listening. A fresh reading is required before the tile can recover.
 
 For HOOBS, see the [seven basic fields](docs/INSTALL.md#basic-settings-form). The full editor requires Homebridge UI X. Setup through the HOOBS app remains unverified.
 

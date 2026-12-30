@@ -109,7 +109,7 @@ module.exports=function install(root,api,seconds,timer,control,maximumDuration) 
 const address=Array(6).fill('C2').join(':')
 module.exports.identity=createHash('sha256').update('public-'+address).digest('hex')
 module.exports.pending=function pending(now,trace,lossMs,hold,recovery,second) {
-  assert.ok(lossMs===2000 || lossMs===3600)
+  assert.ok(lossMs===2000 || lossMs===3600 || lossMs===5400)
   const file=require.resolve('../../transport.js')
   const mod={exports:{}}
   const host={platform:'linux',getuid:()=>1000,env:{}}

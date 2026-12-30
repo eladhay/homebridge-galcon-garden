@@ -664,6 +664,24 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
         }
         return false
       }
+      // A slow opening may leave too little time for a direct answer.
+      // Pin one authenticated listener from the original GET batch at
+      // loss. Neither a later read nor a different hub may take its place.
+      let recipient
+      const originalReader=(worker,reserve)=>{
+        const now=valve.clock()
+        if (!worker || !activity?.connection || hadRun || published!==prior || displayBudget!==HOME_REPLY_MS ||
+            valve.manualVeto>now || valve.localVeto>now || until-performance.now()<reserve) return false
+        if (recipient) return pendingActivity.get(recipient.field)===recipient.read &&
+          subscription(recipient.field,recipient.read.visit)?.subscribed===true
+        for (const [field,read] of pendingActivity) {
+          if (read.worker!==worker || read.group!==activity.group || read.visit.connection!==activity.connection ||
+              subscription(field,read.visit)?.subscribed!==true) continue
+          recipient={field,read}
+          return true
+        }
+        return false
+      }
       // For a later loss only, require a second way to offer a verified
       // result if it misses the GET. This listener could be a different hub.
       const canNotify=reserve=> (listening.has(active) || listening.has(used)) &&
@@ -682,7 +700,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
         // Only attribute an issue to the operation that served this opening.
         if (valve.pending?.result===reply) reading=valve.pending
         return reply
-      },mayReopen,canNotify,stillWaiting).catch(error=>{
+      },mayReopen,canNotify,stillWaiting,originalReader).catch(error=>{
         failed=true
         if (readyMs===undefined) openingFailure=openingIssue(io,error)
         // A concurrent Stop may already have confirmed a newer result.
@@ -746,7 +764,8 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
     // replacement before the display can take over the new connection.
     const began=valve.clock()
     const tap=lastTap
-    const open=previous=>openDisplay(previous,began,until,!!field,lead,measuredFrom)
+    const activity=field && {group,connection:visit?.connection}
+    const open=previous=>openDisplay(previous,began,until,activity,lead,measuredFrom)
     const operation=queuedStop || (coldRead()?open():valve.readForHome(open,measuredFrom??began))
     if (!queuedStop) {
       group.opening=cold || operation
@@ -761,7 +780,7 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
       if (first?.worker===worker && first.connection===visit.connection) {
         secondRead={field,visit,until}
       } else if (!pending) {
-        pendingActivity.set(field,{worker,group,id:visit.id})
+        pendingActivity.set(field,{worker,group,id:visit.id,visit})
       } else if (pending.worker===worker && pending.group!==group && pending.id===visit.previous) {
         // Tickets are per socket and field. Only the immediate successor
         // can overlap this read. It cannot fund a retry before timeout.

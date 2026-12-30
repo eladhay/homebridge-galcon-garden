@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.33 · Source preview
+
+- A [slow Bluetooth opening](docs/RELEASE.md#when-bluetooth-drops-before-discovery) can recover once for the original Home listener when the first connection fails before discovery. The original reply deadline and watering controls stay the same.
+- The paired test checks that a fresh countdown reaches that listener after the request times out. Apple Home display remains a separate field check.
+
 ## 0.3.0-preview.32 · Source preview
 
 - Rain history setup and [saved weather reviews](docs/WEATHER.md#review-the-saved-plan-before-sharing-weather) stop if the bridge clock and elapsed time disagree about the garden date.

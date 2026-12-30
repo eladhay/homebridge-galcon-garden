@@ -5,6 +5,7 @@ const { createHash } = require('node:crypto')
 const fs = require('node:fs')
 const { join } = require('node:path')
 const PROFILE_MS=31000, SAMPLE_MS=5300, ACK_MS=4300
+const REOPEN_GRACE_MS=300, READER_RESERVE_MS=2000
 class ConnectLost extends Error {}
 class PendingConnectLost extends ConnectLost {}
 
@@ -361,7 +362,7 @@ class Adapter {
     }
     return this.opening
   }
-  async withReadyWorker(read,mayReopen,canNotify,stillWaiting) {
+  async withReadyWorker(read,mayReopen,canNotify,stillWaiting,originalReader) {
     const fresh=this.homeSession && !this.child && !this.opening && !this.ready
     const began=performance.now()
     const opening=this.warm()
@@ -382,14 +383,22 @@ class Adapter {
       // but before this first connection fails. Check both clocks. Never
       // extend a replacement or let later requests restart the pause.
       const repeat=pending && lostAt>=HOME_REPLY_MS
-      const cutoff=repeat?HOME_REPLY_MS+4000:later?4000:pending?3000:1200
+      // Beyond four seconds require the original activity subscriber.
+      // Leave two seconds after the pause for a possible reply. If the
+      // replacement is slow, only a fresh event can repair a timed-out GET.
+      const ownReader=later && !repeat && lostAt>4000
+      const cutoff=repeat ? HOME_REPLY_MS+4000 :
+        ownReader ? HOME_REPLY_MS-READER_RESERVE_MS-REOPEN_GRACE_MS :
+        later ? 4000 : pending ? 3000 : 1200
       const allowed=grace=>{
         const elapsed=performance.now()-began
         if (this.closed || this.opening || this.child || this.ready ||
             !(elapsed>=0 && elapsed<=cutoff+grace)) return false
-        if (repeat) return elapsed>=lostAt && elapsed-lostAt<=300 &&
+        if (repeat) return elapsed>=lostAt && elapsed-lostAt<=REOPEN_GRACE_MS &&
           stillWaiting?.(worker,3000+grace)===true
-        return mayReopen?.()===true && (!later || canNotify?.(HOME_REPLY_MS-(cutoff+300))===true)
+        if (ownReader) return elapsed>=lostAt && elapsed-lostAt<=REOPEN_GRACE_MS &&
+          mayReopen?.()===true && originalReader?.(worker,READER_RESERVE_MS)===true
+        return mayReopen?.()===true && (!later || canNotify?.(HOME_REPLY_MS-(cutoff+REOPEN_GRACE_MS))===true)
       }
       if (!allowed(0)) throw error
       const delay=new Promise(resolve=>setTimeout(resolve,180))
@@ -399,8 +408,8 @@ class Adapter {
       const paused=this.#paused=prepareImports(this.start)
       try {
         await delay
-        if (paused!==this.#paused || !allowed(300)) throw error
-        paused.admit=()=>allowed(300)
+        if (paused!==this.#paused || !allowed(REOPEN_GRACE_MS)) throw error
+        paused.admit=()=>allowed(REOPEN_GRACE_MS)
         return this.withReadyWorker(read)
       } finally {
         if (paused===this.#paused) this.#paused=undefined

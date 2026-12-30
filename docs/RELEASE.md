@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.32`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The complete preview still needs a paired installation check.
+**Source preview `0.3.0-preview.33`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The complete preview still needs a paired installation check.
 
 ## Read an interrupted return
 
@@ -151,6 +151,12 @@ In a field check with separate copies, the reader reported busy before opening a
 ## Apple Home availability
 
 **No Response remains an open issue.** A timer can report idle to the bridge while a paired client still shows a warning. Conversely, Home can show a cached **Off** while the bridge reconnects. Opening details can result in another read.
+
+### When Bluetooth drops before discovery
+
+If a Bluetooth connection fails while it is still opening, Garden can try one replacement for a status read. After four seconds it applies a stricter check. For a qualifying loss up to 6.45 seconds into the first attempt, an authenticated controller from that same request must still be listening for **Active** or **In Use**. Garden checks again before letting the replacement connect. A valve tap takes priority. This recovery path never repeats a timer request or a watering command.
+
+The first Home request keeps its 8.75-second deadline. A slow replacement can still supply a verified update after the request fails. In a test with disposable HomeKit pairings, the simulated connection failed at 5.4 seconds. The listener received the fresh countdown after its request timed out, without a second read from the client. A real connection failure can have a different cause. Check Apple Home separately.
 
 ### When a controller misses an update
 

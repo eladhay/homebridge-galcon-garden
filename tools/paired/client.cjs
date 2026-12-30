@@ -21,11 +21,12 @@ async function run() {
   process.umask(0o077)
   const storage = process.env.HOME
   const setup=process.env.SOCKET_MODE==='setup'
-  assert.ok(setup || ['shared','separate','controls','race','late','resident','resident-manual','returning','monitor','fault-return','pending','pending-listener','pending-event','pending-recovery','pending-second'].includes(process.env.SOCKET_MODE))
+  assert.ok(setup || ['shared','separate','controls','race','late','resident','resident-manual','returning','monitor','fault-return','pending','pending-listener','pending-event','pending-recovery','pending-second','pending-reader'].includes(process.env.SOCKET_MODE))
   const second=process.env.SOCKET_MODE==='pending-second'
   const recovery=second || process.env.SOCKET_MODE==='pending-recovery'
-  const pendingEvent=process.env.SOCKET_MODE==='pending-event'
-  const pending=process.env.SOCKET_MODE==='pending'?2000:(recovery || pendingEvent || process.env.SOCKET_MODE==='pending-listener')?3600:0
+  const slowReader=process.env.SOCKET_MODE==='pending-reader'
+  const pendingEvent=slowReader || process.env.SOCKET_MODE==='pending-event'
+  const pending=slowReader?5400:process.env.SOCKET_MODE==='pending'?2000:(recovery || pendingEvent || process.env.SOCKET_MODE==='pending-listener')?3600:0
   const race=process.env.SOCKET_MODE==='race'
   const manualReader=process.env.SOCKET_MODE==='resident-manual'
   const returning=process.env.SOCKET_MODE==='returning'
@@ -696,6 +697,9 @@ async function run() {
       const began=performance.now()
       if (pendingEvent) {
         await checkRead(true)
+        // The original GET must time out normally even if its own
+        // subscription allows a replacement before the deadline.
+        if(slowReader)assert.ok(performance.now()-began>=8750)
         assert.deepEqual(workerTrace,['open','status','open','open'])
         assert.deepEqual(events,[])
         releaseProfile()
