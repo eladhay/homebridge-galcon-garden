@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.39`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. A paired installation used a managed adaptation of the preview.37 bridge runtime. Its field results are separate from the installed editor checks.
+**Source preview `0.3.0-preview.40`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. A paired installation used a managed adaptation of the preview.37 bridge runtime. Its field results are separate from the installed editor checks.
 
 ## Read an interrupted return
 
@@ -111,7 +111,21 @@ The installed editor’s separate [Rain off check](CONFIG.md#check-rain-off) dis
 
 A later test used two separate connections at each step. An inactive indicator changed during a one-day pause set in Galcon BT and returned to zero after explicit cancellation. The stored program matched on every read, and the owner confirmed the expected next irrigation. A separate control field still differed from its initial value after cancellation.
 
-In a further one-day trial the control field was clear while the status indicator was still one. After an earlier cancellation, the field still differed when the indicator returned to zero. It cleared by a later check before the next app test. The duration is unknown. A retained value cannot establish who paused a timer or when watering resumes. No scheduled start or natural expiry was observed during this check. Garden cannot yet detect a pause reliably, cancel one or enable automatic rain skips.
+In a further one-day trial the control field was clear while the status indicator was still one. After an earlier cancellation, the field still differed when the indicator returned to zero. It cleared by a later check before the next app test. The duration is unknown. A retained value cannot establish who paused a timer or when watering resumes. Garden cannot set or cancel a pause. Automatic rain skips remain unavailable.
+
+### One-day Rain Off
+
+The owner set one day in Galcon BT and left the pause in place. The app displayed an end date without a time and still listed the next irrigation. The Bluetooth host lost power and restarted during the study. The owner reported that the timer stayed powered. The reader checked the enrollment and stored program again before the timed observations. There was a gap in monitoring.
+
+| Check on one GL7001A | Result |
+| --- | --- |
+| Scheduled period | Six connections before, during and after a programmed start returned 12 matching inactive readings. The indicator was one. No countdown was seen. This is consistent with suppression of the usual run. A shorter event could have fallen between samples. |
+| Change of date | Four connections spanned local midnight. The indicator was one on both visits before midnight and zero on both visits after it. The nearest visits were each within 50 seconds of midnight. No cancellation was requested by the reader. |
+| Independent follow-up | Two later connections returned an inactive valve and zero indicator. All four program reads matched the original. The stored program also matched at both ends of each timed observation. |
+
+In this trial the indicator cleared well before 24 hours had elapsed. A calendar-day interpretation fits the observations. The exact transition time and behavior on other timers remain unknown. These readings cannot establish who set a pause, whether water flowed or whether irrigation resumed at the next eligible start. The external reader was separate from the installed plugin.
+
+In the [pause coverage preview](WEATHER.md#check-pause-coverage), keep **Days or date · no time** selected for a date-only display. The result from one device cannot supply an exact end time for your plan.
 
 ### Rain off timing
 
@@ -160,7 +174,9 @@ In a field check with separate copies, the reader reported busy before opening a
 
 In the next cold overview, Home showed **Off**, **Updating**, then **No Response** through the rest of the minute. The paired worker and Bluetooth traffic were present. This sequence is consistent with the earlier worker rejecting the pause pattern. The observation alone cannot identify the cause.
 
-**Preview.39 display checks.** The worker requires matching full replies, separated by at least 0.6 seconds after the first reading. Both must carry the tested inactive pattern, zero time left and an indicator of one. Home can display Off. A pause reading cannot authorize a command or clear a previous watering guard. Simulated tests include delayed responses, interrupted displays, changes between reads and a returning Home reader. A fresh paired Mac observation with this build is still needed.
+**After the indicator cleared**, the same paired Mac showed **Off**, then **Updating**, then **Off** again in about eight seconds. It stayed Off for the rest of the minute without opening details. The bridge host had restarted since the earlier visit. This observation cannot isolate what restored the display. Both visits used the earlier managed runtime.
+
+**Preview.39 display checks.** The worker requires matching full replies, separated by at least 0.6 seconds after the first reading. Both must carry the tested inactive pattern, zero time left and an indicator of one. Home can display Off. A pause reading cannot authorize a command or clear a previous watering guard. Simulated tests include delayed responses, interrupted displays, changes between reads and a returning Home reader. A separate test ran preview.39 on the physical Linux host with a real timer during the pause. An isolated Homebridge process answered an in-memory Home request with no activity, zero remaining time and no fault. All four handlers logged slow reads. The worker exited normally. A paired Apple Home observation with this build during Rain Off is still needed.
 
 **Earlier, two cold overview checks passed without the pause.** An earlier visit showed **No Response** while the bridge host was unreachable. After connectivity returned and the managed runtime was updated, the first visit showed **Off**. A second visit more than three minutes later showed **Off**, then **Updating**, then **Off** again after about nine seconds. Both visits lasted about a minute. Neither required opening details.
 

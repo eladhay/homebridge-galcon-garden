@@ -71,7 +71,7 @@ Closing the panel or leaving the page clears the result. A pending check may sti
 
 ## Check Rain off
 
-If the timer has an intentional pause, leave it in place. On a tested controller, Galcon BT continued to list the scheduled start while **Rain Off** showed an end date. Neither display confirms whether the valve will open.
+If the timer has an intentional pause, leave it in place. On a tested controller, Galcon BT continued to list the scheduled start while **Rain Off** showed an end date. Neither display confirms whether the valve will open. In [one field trial](RELEASE.md#one-day-rain-off), the indicator cleared near local midnight. Keep the date-only option in the planner unless you have an independently verified end time.
 
 When the bridge gets two matching inactive readings with the indicator seen during a one-day pause, Home can show **Off**. The log says **Timer reports no watering. Check Rain off in Galcon BT.** A single nonzero indicator cannot clear a warning. Changing or conflicting readings can still leave Home unavailable.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.40 · Source preview
+
+- Documented [a one-day Rain Off observation](docs/RELEASE.md#one-day-rain-off) on a GL7001A. The timer reported no countdown during the sampled start and its pause indicator cleared near midnight. The following run still needs verification.
+- Updated the guidance for checking a pause and the evidence for [Apple Home availability](docs/RELEASE.md#apple-home-availability). The bridge and settings code are unchanged from preview.39. Garden cannot set or cancel Rain Off.
+
 ## 0.3.0-preview.39 · Source preview
 
 - Home can show **Off** when the timer repeats the same inactive reading observed during a one-day Rain Off. A changing reading or an unresolved watering command still prevents that display. See [how to check Rain off](docs/CONFIG.md#check-rain-off).

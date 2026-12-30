@@ -154,7 +154,7 @@ The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` co
 
 ```sh
 npm pack --offline --ignore-scripts --pack-destination "$scratch"
-archive="$scratch/homebridge-galcon-garden-0.3.0-preview.39.tgz"
+archive="$scratch/homebridge-galcon-garden-0.3.0-preview.40.tgz"
 python3 -ISB tools/stage_package.py --check "$archive"
 ```
 

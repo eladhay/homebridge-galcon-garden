@@ -126,7 +126,7 @@ To check an existing pause on a GL7001A, follow these steps.
 
 1. Connect in Galcon BT and open **Rain off**. During a pause you may see an **Until** date and **Cancel Rain Off**. The inactive screen can show a day picker instead.
 2. To keep the pause, leave the controls alone. To end it early, use **Cancel Rain Off** if available and wait for confirmation. If the control is missing or the result is unclear, reconnect and check the timer before making other changes.
-3. Check **Status → Next irrigation** against the saved program. In [one comparison](RELEASE.md#rain-off-comparison), the picker returned to **0 days** after cancellation. Entering zero manually and waiting for a pause to expire are both unverified. An idle valve in Home tells you only about the current run.
+3. Check **Status → Next irrigation** against the saved program. In [one comparison](RELEASE.md#rain-off-comparison), the picker returned to **0 days** after cancellation. Entering zero manually remains unverified. In a [separate one-day trial](RELEASE.md#one-day-rain-off), the indicator cleared near local midnight. Do not assume that one day means 24 hours or that a visible next start will run. Check the next eligible irrigation separately. An idle valve in Home tells you only about the current run.
 
 To compare a hypothetical pause with a known duration or end time, follow these steps.
 
