@@ -275,6 +275,42 @@ async function refusedReview(reply,record=weekly(),hold=false){
   return note
 }
 
+test('an interrupted Weekly or Cyclic review explains how to reopen without implying Save was sent',async()=>{
+  for(const record of [weekly(),cyclic(1)])for(const interruption of ['before','lost','late','after']){
+    const {field:f,state,review,paths,accept,submit,advance}=await edited(record,17)
+    const gate=deferred()
+    const matched={state:'matched',field:record.pattern==='weekly'?'weekly_minutes':'cycle_minutes',
+      current:15,proposed:17,seconds:65,challenge}
+    if(interruption==='before')state.pauseConfig=gate.promise
+    state.answer=()=>{
+      if(interruption==='lost')throw Error('private error detail')
+      if(interruption==='after')state.pauseConfig=gate.promise
+      return interruption==='late'?gate.promise:matched
+    }
+    const pending=review()
+    await settle()
+    if(interruption!=='lost')await advance(55000)
+    await pending
+    const note=f('change-note').textContent
+    a.match(note,/No save requested\..*Reopen Plugin Config.*Read stored program/,interruption)
+    a.match(f('intro').textContent,/No save requested\..*Close without applying changes/,interruption)
+    a.doesNotMatch(note,/private error detail|Save unconfirmed|Do not repeat Save/)
+    gate.resolve(matched)
+    await settle()
+    a.equal(f('change-note').textContent,note)
+    a.equal(f('change-review').hidden,true)
+    a.equal(f('change-save').disabled,true)
+    a.equal(f('apply').disabled,true)
+    accept()
+    await submit()
+    await review()
+    const expected=['/program-status','/confirm-program']
+    if(interruption!=='before')expected.push('/review-change','/cancel-change')
+    a.deepEqual(paths(),expected)
+    a.equal(state.writes,0)
+  }
+})
+
 test('specific pre-save refusals explain the next check and retire the review without unlocking Save',async()=>{
   for(const [state,advice] of reviewHelp)for(const record of [weekly(),cyclic(1)]){
     const note=await refusedReview({state},record,state==='review-idle')

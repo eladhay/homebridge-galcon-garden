@@ -333,6 +333,8 @@ To [change both settings](PROGRAM.md#change-both-settings-in-separate-reviews), 
 
 In **Review future watering**, check the timer, both programs, dates, duration and time zone. Choose **Cancel** if unsure. Otherwise tick the confirmation and choose **Save to timer** once before the countdown ends. Keep this window visible and wait for the result. Closing a review before approval cancels it. Closing after submission cannot undo a save.
 
+**Review interrupted. No save requested.** This review ended before the editor sent a save. Close without applying changes, reopen Plugin Config and choose **Read stored program**. Compare the new reading with your intended change. If you already submitted a separate save and lost its result, [check that receipt](#verify-an-interrupted-save) first.
+
 **Program stored** means two fresh connections verified the selected program. Homebridge settings stay unchanged. Check the active program and **Next irrigation** separately in Galcon BT. Restoring a previous program takes another complete review. A reported match cannot verify the next start or physical flow.
 
 ## Verify an interrupted save

@@ -250,7 +250,7 @@ test('only exact confirmation of stored shows success, post-dispatch errors neve
     await submit()
     const text=f('change-note').textContent
     assert.equal(calls().filter(x=>x==='/save-change').length,1)
-    assert.doesNotMatch(text,/Program stored|unexpected text|min per run|A longer duration/)
+    assert.doesNotMatch(text,/Program stored|unexpected text|min per run|A longer duration|No save requested/)
     assert.match(text,/Do not repeat/)
     if(['unsent','interrupted','save-link','save-stopped'].includes(outcome)){
       assert.match(text,/Find remembered plans/)

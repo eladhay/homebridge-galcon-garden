@@ -6507,7 +6507,12 @@ function weekly(snapshot){
             run.alarm=setTimeout(expiry,500)
           }
           expiry()
-        }catch{if(run===attempt){stopEditing('The review ended before confirmation.');endChange(stale)}}
+        }catch{
+          if(run!==attempt||run.saving||run.dispatched)return
+          const message='Review interrupted. No save requested.'
+          stopEditing(message)
+          endChange(message+' Reopen Plugin Config and choose Read stored program.')
+        }
       }
       native.agree.onchange=event=>{
         const run=attempt
