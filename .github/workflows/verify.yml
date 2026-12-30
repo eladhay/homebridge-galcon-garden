@@ -32,7 +32,8 @@ jobs:
   plugin:
     name: Node ${{ matrix.node }} · Homebridge ${{ matrix.homebridge }}
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.extended && matrix.node == 24 && 205 || 15 }}
+    # Node 24 also runs the paired upgrade and both installed dashboards.
+    timeout-minutes: ${{ github.event_name == 'workflow_dispatch' && inputs.extended && matrix.node == 24 && 205 || matrix.node == 24 && 25 || 15 }}
     strategy:
       fail-fast: false
       matrix:
