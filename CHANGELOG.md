@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.3.0-preview.35 · Source preview
 
-- [Check tomorrow’s next start](docs/WEATHER.md#check-a-saved-plan-with-plugin-config-closed) from the Homebridge server. After midnight the source tool compares the same saved plan with the timer before requesting one forecast. It leaves watering unchanged.
+- The [one-time forecast command](docs/WEATHER.md#check-a-saved-plan-with-plugin-config-closed) now runs from the installed Linux plugin. It checks that the installed files match before sharing the approved area. No separate source checkout is required.
+
+- [Check tomorrow’s next start](docs/WEATHER.md#check-a-saved-plan-with-plugin-config-closed) from the Homebridge server. After midnight the command compares the same saved plan with the timer before requesting one forecast. It leaves watering unchanged.
 - [An interrupted review](docs/CONFIG.md#change-the-timer-program) now tells you when the editor sent no save. If the reply to a submitted save goes missing, check the receipt before taking further action.
 
 ## 0.3.0-preview.34 · Source preview

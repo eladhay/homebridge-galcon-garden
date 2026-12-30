@@ -322,6 +322,45 @@ for(const [mode,change] of [['cyclic',{every:4}],['cyclic',{every:6}],
   })
 }
 
+test('the provider gets its own eight seconds after the final installation check',async t=>{
+  const s=await fixture(t)
+  const original=AbortSignal.timeout.bind(AbortSignal)
+  const timers=[]
+  t.mock.method(AbortSignal,'timeout',ms=>{
+    if(ms===8000)timers.push(s.at)
+    return original(ms)
+  })
+  let verified
+  s.options.readerOptions.verify=()=>{s.advance(8200);verified=s.at}
+  s.duringFetch=()=>s.advance(50)
+  assert.equal((await s.run()).state,'advice')
+  assert.ok(verified)
+  assert.deepEqual(timers,[verified])
+  assert.equal(s.events.filter(e=>e==='provider').length,1)
+})
+
+for(const ms of [45001,53000])test('a final scan of '+ms+' ms expires the timer match before any request',async t=>{
+  const s=await fixture(t)
+  s.options.readerOptions.verify=()=>s.advance(ms)
+  const res=await s.run()
+  assert.equal(res.state,'blocked')
+  assert.equal(res.sent,false)
+  assert.ok(s.events.includes('timer')&&!s.events.includes('provider'))
+  s.unchanged()
+})
+
+test('a package change after a matching read stops the forecast before dispatch',async t=>{
+  const s=await fixture(t)
+  let changed=false
+  s.duringRead=()=>{changed=true}
+  s.options.readerOptions.verify=()=>{if(changed)throw Error('replaced')}
+  const res=await s.run()
+  assert.equal(res.state,'blocked')
+  assert.equal(res.sent,false)
+  assert.ok(s.events.includes('timer')&&!s.events.includes('provider'))
+  s.unchanged()
+})
+
 test('console accepts only an approximate area, interactive review and fixed reader operations',()=>{
   assert.deepEqual(parseArea('51.5, -0.1'),{latitude:51.5,longitude:-0.1})
   assert.throws(()=>parseArea('51.51, -0.12'))

@@ -21,15 +21,19 @@ function isolated(t) {
   return {base,plugin}
 }
 
-test('Plugin Config history loads solely from the private installation without a forecast client',t=>{
+test('Plugin Config history loads solely from the private installation without loading the forecast command',t=>{
   const {plugin}=isolated(t)
   const route=path.join(plugin,'homebridge-ui/rain/session.cjs')
   assert.equal(typeof require(route).rainSetup,'function')
   const loaded=Object.keys(require.cache).filter(k=>k.startsWith(plugin+path.sep))
   assert(loaded.includes(route))
-  for(const name of loaded)assert(manifest.files.includes(path.relative(plugin,name)))
+  for(const name of loaded){
+    const relative=path.relative(plugin,name)
+    assert(manifest.files.includes(relative))
+    assert.ok(!relative.startsWith('tools/'))
+  }
   for(const file of manifest.files){
-    assert.doesNotMatch(file,/^(?:demo|tools|pilot)\/|^diagnostics\/rain-|forecast-client|rain-(?:window|review|host)\./)
+    assert.doesNotMatch(file,/^(?:demo|pilot)\/|^diagnostics\/rain-|rain-(?:window|review|host)\./)
   }
 })
 

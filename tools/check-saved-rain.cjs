@@ -1,13 +1,18 @@
 'use strict'
-const {join}=require('node:path')
+const {join,dirname,basename}=require('node:path')
 const {createInterface}=require('node:readline/promises')
 const {credit}=require('./forecast-client')
 const {savedCheck}=require('./saved-rain.cjs')
 const {localReader}=require('./rain-reader.cjs')
+const root=dirname(__dirname)
+const installed=basename(dirname(root))==='node_modules'
+const command=installed?'/path/to/node_modules/homebridge-galcon-garden/tools/check-saved-rain.cjs':
+  '/path/to/source/tools/check-saved-rain.cjs'
+const target=installed?'':' /path/to/node_modules/homebridge-galcon-garden'
 const help=[
   'Run in your Homebridge storage directory as its ordinary Linux user.',
-  'node /path/to/source/tools/check-saved-rain.cjs --saved-once /path/to/node_modules/homebridge-galcon-garden',
-  'node /path/to/source/tools/check-saved-rain.cjs --tomorrow-once /path/to/node_modules/homebridge-galcon-garden',
+  'node '+command+' --saved-once'+target,
+  'node '+command+' --tomorrow-once'+target,
   'Use --saved-once for today or --tomorrow-once for tomorrow in the garden time zone.',
   'Only the next saved start qualifies. Requires a matching installation, Status only',
   'and a linked rain history. Review the plan before entering a city.',
@@ -63,6 +68,7 @@ function describe(result){
   }
   const message={
     setup:'Check the matching installation, Status only, saved plan, Rain advice and linked rain history.',
+    installation:'The installed plugin could not be confirmed. Check the installation before a new review.',
     start:'Check the next saved start in the garden time zone. Allow at least five minutes. Use --saved-once for today or --tomorrow-once for tomorrow.',
     area:'City entry expired or invalid. Use latitude, longitude with at most one decimal place.',
     review:'The local review expired or the saved settings changed.',
@@ -79,7 +85,7 @@ function describe(result){
 }
 
 async function main(args){
-  if(args.length!==2||!['--saved-once','--tomorrow-once'].includes(args[0])){
+  if(args.length!==(installed?1:2)||!['--saved-once','--tomorrow-once'].includes(args[0])){
     console.log(help)
     return args.length?1:0
   }
@@ -95,7 +101,7 @@ async function main(args){
   terminal.once('SIGINT',stop).once('close',stop)
   try{
     const result=await savedCheck({file,signal,tomorrow:args[0]==='--tomorrow-once',
-      readerOptions:localReader(args[1],file,signal),
+      readerOptions:localReader(installed?root:args[1],file,signal),
       async chooseArea(plan){
         const prompt=AbortSignal.any([signal,AbortSignal.timeout(60000)])
         const input=await terminal.question(cityPrompt(plan),{signal:prompt})

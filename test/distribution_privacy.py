@@ -22,7 +22,7 @@ LIMIT = 4 * 1024 * 1024
 ARCHIVE_LIMIT = 32 * 1024 * 1024
 LOCAL_INSTALLS = {'tools/paired/node_modules', 'tools/browser/node_modules'}
 JSON_FILES = {
-    'package.json', 'config.schema.json', 'test/fixtures/preview.4/manifest.json',
+    'package.json', 'config.schema.json', 'tools/rain-files.json', 'test/fixtures/preview.4/manifest.json',
     'tools/paired/package.json', 'tools/paired/package-lock.json',
     'tools/browser/package.json', 'tools/browser/package-lock.json',
 }
@@ -298,8 +298,7 @@ SCHEDULER_MODULES = {
 }
 
 
-# Only the local setup modules are installed. A source-only forecast review
-# or reservation journal writer cannot enter via a manifest change.
+# The dashboard loads local setup only. The terminal command below is separate.
 RAIN_SETUP = {
     'homebridge-ui/rain/compare.cjs': '13966a5308ec948517dbdbe26f3232c60e5484b9f6b733b55bb8a6ce01d4f826',
     'homebridge-ui/rain/advice.cjs': 'b90c79b2bb42f820a08b685817fe0476d0cdc1107a451e52c5f38d93dac9411c',
@@ -315,6 +314,16 @@ RAIN_SETUP = {
 }
 
 
+# The explicit, read-only terminal command is the only exception under tools/.
+RAIN_TERMINAL = {
+    'tools/check-saved-rain.cjs': '5ae68276c7a5f7b679acc0247041828830f4caa9f8de73b3b23b68f2fd961f0e',
+    'tools/forecast-client.js': 'f1685806fea18ac082849277db71c2ab15eac9575562ba8fb19f679c7eae44c5',
+    'tools/rain-files.json': 'a320a60f554d84b3e42873195255e0834aee160e97b7155a3b5fcefbacdc251b',
+    'tools/rain-reader.cjs': '5b0852de3cf1e012deb401cfea50c1e7dedd497370b401a32066f5b82d830b72',
+    'tools/saved-rain.cjs': '93a4aaa02ce4a3b33a221907a0b1408a6351e0643d9958ee490abc13a4aed7f0',
+}
+
+
 def rain_path(name):
     return name.casefold().startswith('homebridge-ui/rain/')
 
@@ -325,6 +334,8 @@ def schedule_path(name):
 
 
 def inspect(name, data):
+    if name.casefold() in RAIN_TERMINAL and sha256(data).hexdigest() != RAIN_TERMINAL.get(name):
+        raise Finding('unknown terminal forecast code', name)
     if name.casefold() == SHARED_READER and (
             name != SHARED_READER or sha256(data).hexdigest() != SHARED_READER_SHA256):
         raise Finding('unreviewed shared reader', name)
@@ -410,7 +421,8 @@ def standard_files(meta):
     expected = {'package.json'}
     for name in meta['files']:
         p = check_path(name)
-        if (name in expected or p.parts[0] in ('test', 'tools', 'demo', '.github')
+        if (name in expected or p.parts[0].casefold() in ('test', 'demo', '.github')
+                or (p.parts[0].casefold() == 'tools' and name not in RAIN_TERMINAL)
                 or name.casefold().startswith('diagnostics/rain-')
                 or (rain_path(name) and name not in RAIN_SETUP)
                 or (schedule_path(name) and name not in SCHEDULER_MODULES)):
@@ -422,6 +434,8 @@ def standard_files(meta):
         raise Finding('unexpected scheduler modules')
     if expected.intersection(RAIN_SETUP) != (set(RAIN_SETUP) if integrated else set()):
         raise Finding('unexpected rain setup modules')
+    if expected.intersection(RAIN_TERMINAL) != (set(RAIN_TERMINAL) if integrated else set()):
+        raise Finding('unexpected terminal forecast modules')
     return expected
 
 

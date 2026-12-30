@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.34`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The complete preview still needs a paired installation check.
+**Source preview `0.3.0-preview.35`** targets one Galcon GL7001A per Linux bridge. The npm package remains private and `UNLICENSED`. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The complete preview still needs a paired installation check.
 
 ## Read an interrupted return
 
@@ -91,7 +91,7 @@ An isolated host test with simulated Bluetooth reproduced an old form restoring 
 
 ### A saved plan from the terminal
 
-The [source-only terminal check](WEATHER.md#check-a-saved-plan-with-plugin-config-closed) accepts the next saved start today or tomorrow with the dashboard closed. The local review precedes any city entry. Approval covers a Bluetooth comparison and one forecast. Overnight tests use fictional Weekly and Cyclic plans, simulated timer and forecast replies and a garden date change. A Cyclic test with the previous delay still present stops before requesting weather. They cannot show that a real start was skipped or that watering resumed.
+The [installed terminal check](WEATHER.md#check-a-saved-plan-with-plugin-config-closed) accepts the next saved start today or tomorrow with the dashboard closed. Starting Homebridge does not run the command. The local review precedes any city entry. Approval covers a Bluetooth comparison and one forecast. Overnight tests use fictional Weekly and Cyclic plans, simulated timer and forecast replies and a garden date change. A Cyclic test with the previous delay still present stops before requesting weather. They cannot show that a real start was skipped or that watering resumed.
 
 ### Rain off comparison
 

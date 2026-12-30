@@ -132,11 +132,17 @@ async function savedCheck({file,chooseArea,confirm,signal,readerOptions,tomorrow
     const match=await api.run({action:'compare',visit:fresh.visit,checkTimer:true})
     if(match.state==='possible-pause')return {state:'possible-pause',sent}
     check(match.state==='matched')
+    // A scan after the timer read can detect a mixed installation. Its
+    // time counts against the match lifetime and the dispatch window.
+    phase='installation'
+    readerOptions.verify?.()
+    validate()
+    phase='timer'
     check((await api.run({action:'recheck',match:match.match})).state==='current')
-    const abort=AbortSignal.any([signal,AbortSignal.timeout(8000)])
-    const outgoing=validate()
+    const outgoing=clock()
     check(outgoing.latest<freshUntil)
     phase='forecast'
+    const abort=AbortSignal.any([signal,AbortSignal.timeout(8000)])
     const payload=await Provider.download(request,(url,options)=>{
       // Synchronous last check immediately before dispatch. Never retry.
       check(!sent&&!abort.aborted&&clock().latest<freshUntil)

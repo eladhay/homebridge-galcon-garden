@@ -228,14 +228,15 @@ test('the saved-plan command is separate from an exported draft and the installe
   const guide=text('docs/WEATHER.md').split('### Check a saved plan with Plugin Config closed\n')[1].split('\n### ')[0]
   const tool='tools/check-saved-rain.cjs'
   for(const flag of ['--saved-once','--tomorrow-once']){
-    const command='node /path/to/source/'+tool+' '+flag+' /path/to/node_modules/'+pkg.name
-    assert.ok(text(tool).includes(command)&&guide.includes(command))
+    const command='node /path/to/node_modules/'+pkg.name+'/'+tool+' '+flag
+    assert.ok(guide.includes(command))
+    assert.ok(!guide.includes('/path/to/source/'))
   }
   assert.match(guide,/A Cyclic plan must now report a first start today/)
-  for(const path of [tool,'tools/saved-rain.cjs','tools/rain-reader.cjs','tools/forecast-client.js']){
-    assert.ok(!shipped.has(path),path)
+  for(const path of [tool,'tools/saved-rain.cjs','tools/rain-reader.cjs','tools/forecast-client.js','tools/rain-files.json']){
+    assert.ok(shipped.has(path),path)
   }
-  for(const phrase of ['source-only','Status only','Press Return','CHECK ONCE','Control+C','Open-Meteo','network address']){
+  for(const phrase of ['installed plugin','Status only','Press Return','CHECK ONCE','Control+C','Open-Meteo','network address']){
     assert.ok(guide.includes(phrase),phrase)
   }
   assert.doesNotMatch(guide,/--draft|--save-forecast/)

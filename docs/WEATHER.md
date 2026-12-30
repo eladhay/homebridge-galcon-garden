@@ -149,7 +149,7 @@ This is optional. [Review what the service receives](#what-leaves-your-device) b
 | What you want to check | Where to start |
 | --- | --- |
 | A draft or a saved plan in the installed editor | [Homebridge UI X](#in-homebridge-ui-x). Keep the panel open for a delayed request. |
-| One saved start with the editor closed | [Linux terminal](#check-a-saved-plan-with-plugin-config-closed). Requires the source checkout, a matching installation and **Status only**. |
+| One saved start with the editor closed | [Linux terminal](#check-a-saved-plan-with-plugin-config-closed). Requires the installed plugin, its ordinary account and **Status only**. |
 | An exported draft without the timer | [Rain check page](#in-your-browser) or [draft terminal tool](#in-a-terminal). |
 
 ### In Homebridge UI X
@@ -189,22 +189,22 @@ node tools/rain-advice.cjs --city --draft Garden-weekly-draft.json --save-foreca
 
 ### Check a saved plan with Plugin Config closed
 
-The **source-only** tool runs once in a private Linux terminal on the Homebridge server. The installed plugin alone does not include it. It reads the saved plan, so unsaved edits in the browser will not appear. It cannot pause, start or stop watering.
+The installed plugin includes a command for one forecast. Run it yourself in a private Linux terminal on the Homebridge server. It reads the saved plan, so unsaved edits in the browser will not appear. It cannot pause, start or stop watering. Starting or restarting Homebridge never schedules a check.
 
 1. Use a linked timer with **Status only**, **Rain advice** enabled and a [linked rain history](#local-rain-history). Resolve any [interrupted save](RELEASE.md#read-an-interrupted-return) first. Keep Galcon BT disconnected and the timer idle.
 2. Find the **next saved start** in the garden time zone. It must be today or tomorrow and at least five minutes away. Duration must be 1–59 minutes. Weekly supports one enabled start from 01:00 through 23:59. Cyclic requires a three-day interval with the first date on the selected day and a start on the hour from 01:00 through 23:00.
-3. As the ordinary Homebridge account, open the storage directory containing `config.json`. Use a trusted checkout of the same revision as the installed plugin. Keep the checkout separate from the installed package. Choose **one** command and replace both paths with absolute paths.
+3. As the ordinary Homebridge account, open the storage directory containing `config.json`. Use the installed copy on this server. Choose **one** command and replace `/path/to/node_modules` with its absolute directory. You do not need the source checkout. Do not use sudo.
 
 **Today**
 
 ~~~sh
-node /path/to/source/tools/check-saved-rain.cjs --saved-once /path/to/node_modules/homebridge-galcon-garden
+node /path/to/node_modules/homebridge-galcon-garden/tools/check-saved-rain.cjs --saved-once
 ~~~
 
 **Tomorrow**
 
 ~~~sh
-node /path/to/source/tools/check-saved-rain.cjs --tomorrow-once /path/to/node_modules/homebridge-galcon-garden
+node /path/to/node_modules/homebridge-galcon-garden/tools/check-saved-rain.cjs --tomorrow-once
 ~~~
 
 4. **Review locally.** Check the timer ending, plan type, time zone, start, duration and rain thresholds. Press Return here to finish without entering a location, using Bluetooth or requesting weather.
@@ -214,6 +214,8 @@ node /path/to/source/tools/check-saved-rain.cjs --tomorrow-once /path/to/node_mo
 **Checking tomorrow morning?** For a 07:00 start, leave the terminal open overnight. At 06:30 in the garden time zone, Garden checks the saved settings, history and timer again. A Cyclic plan must now report a first start today. If it still reports tomorrow, Garden stops before sharing the area. The check also stops if the next start is still today when you book it, the plan changes, the clocks disagree across midnight or the server wakes too late. It never moves your approval to a different start.
 
 **Read the result here.** Garden counts [12 complete forecast hours](#how-the-rain-rule-works) for this start. If the threshold is met, review **Rain off** and **Status → Next irrigation** in Galcon BT before deciding. A pause may cover several starts. Keep any intended pause in place.
+
+**If an update interrupts the check**, wait for the installation to finish and review the new build before deciding again. The command compares the installed files with a list of expected checksums before reading the timer and again before sending the area. A mismatch ends this check. A request that already left the host cannot be cancelled.
 
 If setup fails, check the installed version, permissions, saved profile and history in Plugin Config. If the timer cannot be confirmed, check the program and any pause in Galcon BT. The tool never falls back to a draft, retries the forecast or moves the check to a later start. A missed check gives no advice.
 

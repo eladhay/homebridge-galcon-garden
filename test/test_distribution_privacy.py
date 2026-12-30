@@ -98,7 +98,7 @@ class DistributionPrivacy(unittest.TestCase):
         paths = set(audit.SCHEDULER_MODULES)
         self.assertEqual(len(paths), 11)
         self.assertTrue(paths <= audit.standard_files(meta))
-        legacy = dict(meta, files=sorted(set(meta['files']) - paths - set(audit.RAIN_SETUP)))
+        legacy = dict(meta, files=sorted(set(meta['files']) - paths - set(audit.RAIN_SETUP) - set(audit.RAIN_TERMINAL)))
         legacy.pop('galconScheduleEditor')
         self.assertFalse(paths & audit.standard_files(legacy))
         reader = 'homebridge-ui/weekly.js'
@@ -150,13 +150,31 @@ class DistributionPrivacy(unittest.TestCase):
         for path in ('diagnostics/rain-window.cjs', 'diagnostics/rain-host.cjs',
                      'diagnostics/rain-history.cjs', 'diagnostics/rain-review.cjs',
                      'homebridge-ui/rain/extra.cjs', 'homebridge-ui/Rain/forecast.js',
-                     'tools/forecast-client.js'):
+                     'tools/rain-advice.cjs'):
             with self.assertRaises(audit.Finding):
                 audit.standard_files(dict(meta, files=files + [path]))
         legacy = dict(meta, files=sorted(set(files) - set(audit.SCHEDULER_MODULES)))
         legacy.pop('galconScheduleEditor')
         with self.assertRaises(audit.Finding):
             audit.standard_files(legacy)
+
+    def test_one_shot_terminal_boundary(self):
+        meta = json.loads((audit.ROOT / 'package.json').read_bytes())
+        paths = set(audit.RAIN_TERMINAL)
+        self.assertEqual(paths, {'tools/check-saved-rain.cjs', 'tools/saved-rain.cjs',
+                                 'tools/rain-reader.cjs', 'tools/forecast-client.js',
+                                 'tools/rain-files.json'})
+        self.assertEqual(paths, {p for p in audit.standard_files(meta) if p.startswith('tools/')})
+        for path in paths:
+            audit.inspect(path, (audit.ROOT / path).read_bytes())
+            with self.assertRaises(audit.Finding):
+                audit.inspect(path, (audit.ROOT / path).read_bytes() + b' ')
+            with self.assertRaises(audit.Finding):
+                audit.standard_files(dict(meta, files=[p for p in meta['files'] if p != path]))
+        for path in ('tools/build-rain-files.cjs', 'tools/rain-advice.cjs', 'tools/other.cjs',
+                     'Tools/other.cjs', 'tools/paired/check.cjs'):
+            with self.assertRaises(audit.Finding):
+                audit.standard_files(dict(meta, files=meta['files'] + [path]))
 
     def test_checkout_modes(self):
         row = b'100644 ' + b'0'*40 + b' 0\t'

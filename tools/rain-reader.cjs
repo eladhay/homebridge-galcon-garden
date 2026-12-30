@@ -1,7 +1,8 @@
 'use strict'
-// Source-only console adapter. The dashboard's IPC-only launcher stays
+// Interactive console adapter. The dashboard's IPC-only launcher stays
 // unchanged. This adapter has exactly two operations, both read-only.
 const fs=require('node:fs')
+const {createHash}=require('node:crypto')
 const {execFile,spawn}=require('node:child_process')
 const {basename,dirname,join,resolve}=require('node:path')
 const {isDeepStrictEqual:same}=require('node:util')
@@ -9,13 +10,21 @@ const {pythonSpec}=require('../transport')
 const {saved}=require('../homebridge-ui/rain/config.cjs')
 const source=dirname(__dirname)
 const pkg=require('../package.json')
+const installed=basename(dirname(source))==='node_modules'
+const inventoryName='tools/rain-files.json'
+// Keep the original build inventory for the whole appointment. This detects
+// mixed versions and updates, not the authenticity of a downloaded package.
+const inventory=Object.freeze(require('./rain-files.json'))
+const encoded=Buffer.from(JSON.stringify(inventory,null,2)+'\n')
 const check=v=>{if(!v)throw Error('Reader unavailable')}
 const options={cwd:'/',env:{PATH:'/usr/bin:/bin',LC_ALL:'C'},shell:false}
 
 // Require the ordinary Homebridge account and the exact installed build.
 // Inspect the import directories before starting either Python helper.
-// The source checkout itself is trusted operator input, never an import path.
+// The installed command can only use its own plugin tree. A checkout
+// additionally compares those bytes to the separate trusted source copy.
 function verifyInstalled(root,file){
+  if(installed)check(root===source)
   const uid=process.getuid()
   check(process.platform==='linux'&&uid>0&&uid===process.geteuid()&&
     process.getgid()>0&&process.getgid()===process.getegid()&&!process.getgroups().includes(0))
@@ -44,7 +53,11 @@ function verifyInstalled(root,file){
         check(expected.delete(relative)&&s.isFile()&&s.nlink===1)
         // Images and prose are never executed by either helper.
         if(!/\.(?:md|png)$/.test(name)){
-          check(s.size>0&&s.size<=4194304&&fs.readFileSync(path).equals(fs.readFileSync(join(source,relative))))
+          check(s.size>0&&s.size<=4194304)
+          const data=fs.readFileSync(path)
+          if(relative===inventoryName)check(data.equals(encoded))
+          else check(createHash('sha256').update(data).digest('hex')===inventory[relative])
+          if(!installed)check(data.equals(fs.readFileSync(join(source,relative))))
         }
       }
     }
@@ -92,6 +105,6 @@ function localReader(root,file,signal){
     return spawn(...spec,
       {...options,stdio:['pipe','pipe','pipe']})
   }
-  return Object.freeze({launch,start})
+  return Object.freeze({launch,start,verify:validate})
 }
 module.exports={localReader,verifyInstalled}

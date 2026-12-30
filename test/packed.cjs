@@ -129,6 +129,14 @@ async function check(tmp) {
   assert.match(listing.slice(0,80),/Bluetooth LE.*Linux Homebridge/)
   assert.match(installed('docs/INSTALL.md'),/Discovery alone cannot show that a connection works/)
   assert.match(installed('docs/RELEASE.md'),/two cold Home visits/)
+  stage='installed forecast help'
+  const command=join(dest,'tools','check-saved-rain.cjs')
+  const usage=execFileSync(process.execPath,[command],{
+    encoding:'utf8',cwd:tmp,timeout:10000,stdio:['ignore','pipe','inherit']})
+  for(const flag of ['--saved-once','--tomorrow-once']){
+    assert.ok(usage.includes(manifest.name+'/tools/check-saved-rain.cjs '+flag+'\n'))
+  }
+  assert.doesNotMatch(usage,/\/path\/to\/source|timer ending|CHECK ONCE/)
   stage='plugin discovery'
   const {PluginManager}=await import(pathToFileURL(
     ['dist/pluginManager.js','lib/pluginManager.js'].map(k=>join(hb,k)).find(existsSync)))
@@ -190,6 +198,9 @@ async function check(tmp) {
   // against the installed module with an in-memory adapter.
   stage='onboarding'
   const onboarding=await require('./onboarding.cjs').exercise(require(join(dest,'platform.js')).register)
+  for(const file of manifest.files.filter(path=>path.startsWith('tools/'))){
+    assert.equal(require.cache[join(dest,file)],undefined,'The bridge loaded a terminal-only module')
+  }
   stage='isolated boot'
   if(process.argv.includes('--check-boot'))require('./boot.cjs').checkBoot(tmp,hb)
   console.log(JSON.stringify({files:pack.files.length,linkTargets:links.size,onboarding,ui,
