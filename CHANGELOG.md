@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.41 · Source preview
+
+- Added [two cold visits on a paired Mac](docs/RELEASE.md#apple-home-availability) after the pause indicator cleared. Both ended with **Off**. One briefly showed **No Response**.
+- Clarified [how to check the Home tile](docs/INSTALL.md#check-the-home-tile-after-an-update) without starting water. The bridge, Bluetooth worker and settings code are unchanged from preview.40.
+
 ## 0.3.0-preview.40 · Source preview
 
 - Documented [a one-day Rain Off observation](docs/RELEASE.md#one-day-rain-off) on a GL7001A. The timer reported no countdown during the sampled start and its pause indicator cleared near midnight. The following run still needs verification.

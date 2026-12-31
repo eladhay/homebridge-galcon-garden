@@ -23,7 +23,7 @@ Place the Linux host in a sheltered spot with stable power, a network connection
 
 ### Install from source for UI X
 
-These steps build `0.3.0-preview.40` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
+These steps build `0.3.0-preview.41` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
 
 From the root of a reviewed source copy, the following commands build and install a local archive under your home directory. Use the account that runs the test processes. If a command fails, stop and inspect the error.
 
@@ -286,6 +286,8 @@ Use the existing pairing. Pair a new bridge once using its own private Home code
 2. Close Home on all clients for at least three minutes. Reopen the paired client and watch the overview for 45 seconds before opening the tile.
 3. Repeat after another three minutes away. Check the valve details after the second visit. Record any warning, including one that clears on its own.
 4. For a new setup, leave manual access disabled if either visit shows **No Response** or the readings disagree. Otherwise, consider a [supervised manual test](CONFIG.md#enable-manual-watering).
+
+If the overview shows **Off** straight away, give it time to refresh. That first value can be cached. In [two checks on a paired Mac](RELEASE.md#apple-home-availability), one visit briefly changed from **Off** to **Updating** and **No Response** before returning to **Off**. Keep the valve idle while you watch. Check the bridge log for a fresh reading before using any controls.
 
 ## Troubleshooting and rollback
 
