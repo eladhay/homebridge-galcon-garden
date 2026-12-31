@@ -4309,8 +4309,10 @@ function weekly(snapshot){
       }
       for(const key of ['copy-heading','copy-calendar','copy-result'])if(copy[key])copy[key].textContent=''
     }
+    let counterVisible=false
     function clearStored(){
       if(!offerStored)return
+      counterVisible=false
       programVisit++
       if(showRain)showRain.hidden=true
       alternatives?.clear()
@@ -4331,6 +4333,7 @@ function weekly(snapshot){
     }
     function leaveRain(){
       rainVisit++
+      if(counterVisible)clearStored()
       panel?.retireWeatherMatch?.()
       if(showRain)showRain.hidden=true
       retireRemember()
@@ -4548,9 +4551,9 @@ function weekly(snapshot){
         note.textContent='Checking for idle, then reading twice. Allow up to 55 seconds.'
         const result=await checkTimer(attached,viewOnly?'view-program':'program-status')
         if(!attached())return
-        // Only the visible visit that requested this check can report
-        // its connection failure. A close and reopen can share one toggle.
-        if(result.state==='no-link'&&(forecastVisit!==rainVisit||document.hidden||ui.stored.hidden||ui.stored.inert)){
+        // Keep single-visit notices out of a hidden or reopened panel.
+        // A close and reopen can share one toggle.
+        if((result.state==='no-link'||result.state==='cycle-counter')&&(forecastVisit!==rainVisit||document.hidden||ui.stored.hidden||ui.stored.inert)){
           note.textContent=''
           return
         }
@@ -4571,6 +4574,7 @@ function weekly(snapshot){
           }catch{panel.holdAdvice()}
         }
         const messages={
+          'cycle-counter':'The stored pattern matches a one-minute Cyclic program with Start In 3. Check the interval unit and Next irrigation in Galcon BT. No date, edit or rain advice is available from this reading.',
           'no-link':'The server could not confirm a Bluetooth connection to the timer in time. No status request was sent. Disconnect Galcon BT if connected and check Bluetooth range from the server.',
           'check-rain':offerIndicator?'Could not confirm idle. Open Check Rain off below or check Status and Rain off in Galcon BT.':
             'Could not confirm idle. In Galcon BT, check Rain off and Status → Next irrigation.',
@@ -4580,6 +4584,7 @@ function weekly(snapshot){
           changed:'The page changed. Reopen Plugin Config.',
           expired:'The check expired or the clock changed. Check the program separately.'
         }
+        counterVisible=result.state==='cycle-counter'
         note.textContent=messages[result.state]||'Could not confirm a supported pattern. Check the program in Galcon BT.'
         if(showRain&&result.state==='check-rain'&&forecastVisit===rainVisit&&rainReady()&&
            !document.hidden&&!ui.stored.hidden&&!ui.stored.inert&&!rainUI.check.hidden)showRain.hidden=false
@@ -6710,6 +6715,11 @@ function weekly(snapshot){
           // clear Rain off or confirm that an old timer comparison still holds.
           if(indicatorCheck&&keys==='state'&&state==='no-link')
             return {state:attached&&active()?'no-link':'changed'}
+          if(program&&keys==='state'&&state==='cycle-counter'){
+            // This pair supplies no date. Retire old comparisons and keep advice on hold.
+            if(mounted())panel.focusedReading(null,'unavailable')
+            return {state:attached&&active()?state:'changed'}
+          }
           const openingFailed=program&&state==='no-link'
           if(!indicatorCheck&&!timing&&!countdown&&keys==='state'&&(state==='check-rain'||state==='unavailable'||openingFailed)){
             if(mounted())panel.focusedReading(null,openingFailed?'unavailable':state)

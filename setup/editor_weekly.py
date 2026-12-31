@@ -145,8 +145,14 @@ def estimate(weekly, data, fd, *, cycle_days=False, request_status=False, stored
     if stored:
         cycle_days = 'cycle_settings' in result
     fields = {'cycle_days', 'cycle_settings'} if cycle_days else {'program'}
+    counter = stored and 'cycle_counter' in result
+    if counter:
+        fields = {'cycle_counter'}
     weekly.require(result.keys() == PROGRAM_REPORT.keys() | fields and
                    all(type(result[k]) is type(v) and result[k] == v for k, v in PROGRAM_REPORT.items()))
+    if counter:
+        weekly.require(type(result['cycle_counter']) is int and result['cycle_counter'] == 3)
+        return b'Garden Cyclic counter | 3\n'
     if cycle_days:
         count = result['cycle_days']
         settings = result['cycle_settings']

@@ -61,6 +61,22 @@ test('a view closes on changed access and a late or busy read cannot expose a st
   a.equal(state.writes,0)
   a.deepEqual(state.calls.map(c=>c[0]),Array(3).fill('/view-program'))
 })
+test('Cyclic counter notice clears the stored plan and offers no date, weather action or copy',async()=>{
+  for(const enableControl of [false,true]){
+    const ui=await open({blocks:[{...saved,enableControl}]}),{field,state}=ui
+    await start(ui,cyclic)
+    a.equal(field('stored-card').hidden,false)
+    await start(ui,{state:'cycle-counter'})
+    a.match(field('stored-note').textContent,/Start In 3/)
+    a.match(field('stored-note').textContent,/Galcon BT/)
+    a.ok(field('stored-card').hidden)
+    a.equal(state.writes,0)
+    a.deepEqual(state.calls.map(x=>x[0]),Array(2).fill(enableControl?'/view-program':'/program-status'))
+    await start(ui,{state:'cycle-counter',delay:3})
+    a.doesNotMatch(field('stored-note').textContent,/Start In 3/)
+    a.ok(field('stored-card').hidden)
+  }
+})
 test('one click identifies a stored program without a mode choice, import ticket or edit',async()=>{
   const ui=await open(),{field,$,state}=ui
   a.equal(field('stored').hidden,false)
@@ -147,7 +163,8 @@ for(const enableControl of [false,true]){
     a.deepEqual(state.calls.map(row=>row[0]),Array(replies.length).fill(route))
     a.equal(state.writes,0)
   })
-  test(route+' discards an opening result on a stale visit, edited form, revocation or expiry',async()=>{
+  for(const stateName of ['no-link','cycle-counter'])
+  test(route+' discards '+stateName+' on a stale visit, edited form, revocation or expiry',async()=>{
     for(const reason of ['dismissed','coalesced','hidden','form','host','expired']){
       const pageEvents={}
       const ui=await open({blocks:[{...saved,enableControl}],pageEvents}),{state,field,document}=ui
@@ -164,15 +181,32 @@ for(const enableControl of [false,true]){
       if(reason==='form')field('name').value='Changed'
       if(reason==='host')state.blocks[0].enableControl=!enableControl
       if(reason==='expired')await ui.advance(55001)
-      gate.resolve({state:'no-link'})
+      gate.resolve({state:stateName})
       await pending
-      a.doesNotMatch(field('stored-note').textContent,/Bluetooth connection|status request/,reason)
+      a.doesNotMatch(field('stored-note').textContent,/Bluetooth connection|status request|Start In 3/,reason)
       a.ok(field('stored-card').hidden)
       a.deepEqual(state.calls.map(row=>row[0]),[route])
       a.equal(state.writes,0)
     }
   })
 }
+test('a completed Cyclic counter notice expires with its visible visit',async()=>{
+  for(const enableControl of [false,true]){
+    const pageEvents={}
+    const ui=await open({blocks:[{...saved,enableControl}],pageEvents}),{field,state}=ui
+    for(const reason of ['visibilitychange','pagehide','coalesced']){
+      await start(ui,{state:'cycle-counter'})
+      a.match(field('stored-note').textContent,/Start In 3/)
+      if(reason==='coalesced')pageEvents.stored([{attributeName:'open',oldValue:''},{attributeName:'open',oldValue:null}])
+      else pageEvents[reason]()
+      a.equal(field('stored-note').textContent,'',reason)
+      a.ok(field('stored-card').hidden&&field('stored-copy').hidden)
+      a.equal(field('control').checked,enableControl)
+    }
+    a.equal(state.writes,0)
+    a.equal(state.calls.length,3)
+  }
+})
 test('a second operation cannot race, reopen, or use a late stored result',async()=>{
   for(const reason of ['collapsed','binding','control','off','stale','changed','backwards','midnight']){
     const ui=await open(),{field,state,advance}=ui

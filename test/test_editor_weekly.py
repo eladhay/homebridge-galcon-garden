@@ -348,6 +348,33 @@ class EditorWeekly(unittest.TestCase):
                 plan.assert_called_once_with((frame, frame), day_bits=tuple(range(7)))
                 settings.assert_called_once_with((frame, frame))
 
+    def test_cyclic_counter_notice_only_for_an_exact_idle_stored_pair(self):
+        self.status_clock()
+        value = cycle(3, 3, duration=1)
+        for frame in (value, cycle(3, 3, hour=23, duration=1)):
+            self.now = 0
+            self.device = RequestDevice(first=frame, second=frame)
+            self.check(args=PROGRAM_STATUS, opened=True, output='Garden Cyclic counter | 3')
+            self.assertEqual(self.device.values, [SESSION] + READS)
+            with self.assertRaises(ValueError):
+                calendar_reader.cycle_settings_estimate((frame, frame))
+        for args in (CYCLE_STATUS, WEEKLY_STATUS):
+            self.now = 0
+            self.device = RequestDevice(first=value, second=value)
+            self.check(args=args, opened=True)
+        for other in (cycle(3, 4, duration=1), cycle(3, 3, duration=2),
+                      cycle(2, 3, duration=1), cycle(3, 3, hour=0, duration=1),
+                      value[:14] + bytes([10]) + value[15:], value[:-1] + bytes([1])):
+            for first in (value, other):
+                self.now = 0
+                self.device = RequestDevice(first=first, second=other)
+                self.check(args=PROGRAM_STATUS, opened=True)
+        for final, unconfirmed in ((UNCLASSIFIED, False), (bytes((88, 0, 0, 0, 0, 63, 2)), True)):
+            self.now = 0
+            self.device = RequestDevice(first=value, second=value, final_status=final)
+            self.check(args=PROGRAM_STATUS, opened=True, unconfirmed=unconfirmed)
+            self.assertEqual(self.device.values, [SESSION] + READS)
+
     def test_program_status_refuses_leftovers_unknown_shapes_and_mixed_pairs_without_retry(self):
         self.status_clock()
         for frame in (bytes(20), week(mask=0), week(mask=128), week(duration=60),
@@ -382,7 +409,9 @@ class EditorWeekly(unittest.TestCase):
         plan = dict(mode='weekly', days=[1], starts=['12:34', None, None, None], minutes=15)
         settings = dict(days=3, delay=1, at='08:00', minutes=24)
         cyclic = dict(cycle_days=3, cycle_settings=settings)
-        for fields in ({}, dict(program=plan, **cyclic), dict(program=plan, cycle_days=3),
+        for fields in (dict(cycle_counter=True), dict(cycle_counter=3.0), dict(cycle_counter=2),
+                       dict(cycle_counter=3, program=plan), dict(cycle_counter=3, **cyclic),
+                       dict(cycle_counter=3, layout=1), {}, dict(program=plan, **cyclic), dict(program=plan, cycle_days=3),
                        dict(cycle_days=3), dict(cycle_settings=settings),
                        dict(program=plan, raw='private'), dict(**cyclic, extra=True),
                        dict(program=dict(plan, extra=True)), dict(program=dict(plan, minutes=True)),

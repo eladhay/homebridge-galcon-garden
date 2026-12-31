@@ -41,6 +41,7 @@ A saved, enabled link in the full Linux editor supports [Read stored program](CO
 | --- | --- |
 | Weekly | Selected days, one enabled start, the numbered position of that start, clock time and duration of 1–59 minutes. |
 | Cyclic in days | A three-, four- or six-day interval with a stored delay of one day, or a three-day interval with zero delay. Recognized starts fall on the hour from 01:00 through 23:00, with a duration of 1–59 minutes. |
+| Cyclic counter only | The record matches a one-minute, three-day pattern with Start In 3 and a whole-hour start. Confirm the active mode, unit and next date in Galcon BT. This reading cannot be copied, edited or matched for rain advice. |
 | Other patterns | The planner can still model examples such as multiple Weekly starts or hourly intervals. The reader cannot confirm these settings. |
 
 The timer can return old data twice. Neither agreement nor a fresh status check proves that the plan is current, that a stored delay still counts from today, or that the next run will happen. Verify the time zone, active program and **Next irrigation** in Galcon BT. Check actual flow separately.

@@ -107,6 +107,8 @@ Wait for updates to finish before reading. If an update interrupts a check, clos
 3. Garden sends one status refresh. If the timer reports idle, Garden reads the program twice. When those samples match, Garden reads status again without another refresh. Both status replies must indicate idle. If the final check fails, Garden discards the samples.
 4. Compare the [recognized fields](PROGRAM.md#what-the-reader-recognizes) with Galcon BT. The stored delay cannot establish the next actual watering date. Close the section to clear the snapshot.
 
+If you see **Start In 3** after a one-minute Cyclic run, check **Status → Next irrigation** in Galcon BT. Confirm the active mode and interval unit. The counter can change even when you leave the settings alone. Garden does not calculate a new date, offer a copy or edit, or use this result for rain advice.
+
 If you see **No status request was sent**, the reader could not confirm a connection in time. Disconnect Galcon BT if it is connected. Check [Bluetooth range from the server](INSTALL.md) and wait until the valve is idle before starting a fresh check. A phone that can reach the timer does not confirm that the server can reach it. This message says nothing about the valve’s current state.
 
 If you see **Could not confirm idle** with a reminder to check **Rain off**, the editor withholds rain recommendations and projected restart times for both drafts. Closing the program panel, discarding a comparison or checking just one field leaves the warning in place. You can still edit the drafts and see available hourly weather.

@@ -147,9 +147,9 @@ def read_stored_program(link, *, day_bits, before_status):
     freshness, the active mode, the unit or permission to operate the timer.
     """
     if __package__:
-        from .calendar_reader import cycle_settings_estimate, weekly_estimate
+        from .calendar_reader import cycle_counter_observation, cycle_settings_estimate, weekly_estimate
     else:
-        from calendar_reader import cycle_settings_estimate, weekly_estimate
+        from calendar_reader import cycle_counter_observation, cycle_settings_estimate, weekly_estimate
     _check_day_bits(day_bits)
     check(callable(before_status), 'observation-mode')
     result, pair = _read_program_pair(link, before_status)
@@ -168,6 +168,12 @@ def read_stored_program(link, *, day_bits, before_status):
         pass
     else:
         patterns.append(dict(cycle_days=settings['days'], cycle_settings=settings))
+    try:
+        counter = cycle_counter_observation(pair)
+    except ValueError:
+        pass
+    else:
+        patterns.append(dict(cycle_counter=counter))
     check(len(patterns) == 1, 'unknown-or-ambiguous-program')
     result.update(patterns[0])
     return result

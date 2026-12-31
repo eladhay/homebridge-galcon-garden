@@ -37,6 +37,20 @@ def cycle_settings_estimate(samples):
     return dict(days=frame[12], delay=frame[11], at='%02d:00' % frame[14], minutes=frame[1])
 
 
+def cycle_counter_observation(samples):
+    """Recognize only the short, whole-hour shape seen after a Cyclic run.
+
+    A stored counter of three is not a date or a new editable reference.
+    Keep it out of cycle_settings_estimate and day interval comparisons.
+    """
+    frame = _pair(samples)
+    hour = frame[9]
+    _expect(1 <= hour <= 23 and frame == bytes(
+        [0, 1, 0] + [255, 0] * 3 + [hour, 0, 3, 3, 0, hour] + [0] * 5
+    ), 'unknown-cycle-counter')
+    return frame[11]
+
+
 def weekly_estimate(samples, *, day_bits):
     """Interpret matching replies from a known weekly configuration.
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.43 · Source preview
+
+- **Read stored program** can now explain [Start In 3](docs/PROGRAM.md#what-the-reader-recognizes) on a one-minute, three-day Cyclic program. Check the next irrigation in Galcon BT. This observation offers no date, copy, edit or weather recommendation.
+- Added [field evidence](docs/RELEASE.md#weekly-and-cyclic-field-checks) for one-minute Weekly and Cyclic tests. The private test controller is separate from this package. Automatic skips stay unavailable.
+
 ## 0.3.0-preview.42 · Source preview
 
 - Home can show **Off** during a two-day Rain Off pause after two matching readings confirm an inactive valve. [Check the pause in Galcon BT](docs/CONFIG.md#check-rain-off) before relying on the next start. A paused reading cannot enable watering.

@@ -18,6 +18,7 @@ const requireMatch = ok => { if (!ok) throw Error('Unavailable') }
 const unavailable = () => ({state:'unavailable'})
 const readerBusy = Symbol('readerBusy')
 const noLink = Symbol('no-link')
+const cycleCounter = Symbol('cycle-counter')
 const openingChecks = new Set(['time-idle','program-status','rain-status'])
 const checkRain = Symbol('check-rain')
 const programChecks = new Set(['weekly','cycle-days','weekly-status','cycle-days-status','program-status'])
@@ -175,6 +176,8 @@ function validateInterval(bytes) {
     intervals.find(days=>bytes.equals(Buffer.from('Garden Cyclic estimate | '+days+' days\n'))) ?? null
 }
 function validateProgram(bytes) {
+  // This notice never becomes a stored program or receives a copy ticket.
+  if(bytes.equals(Buffer.from('Garden Cyclic counter | 3\n')))return cycleCounter
   // One helper call, one complete record. An interval alone is insufficient.
   return validateCycleDetails(bytes) ?? validateOutput(bytes)
 }
@@ -565,7 +568,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,launch,makeLinkA
       // Report it even when there is no reading to deliver to the editor.
       if(!local)try{
         requireMatch(snapshot(file,request,confirmation).revision===saved.revision)
-        if(kind==='program-status'&&value===noLink)
+        if(kind==='program-status'&&(value===noLink||value===cycleCounter))
           requireMatch(pendingRead===pending && (viewing||pendingProgram===pending) && allowed())
         else if(viewing||rain||value===checkRain)requireMatch(pendingRead===pending && allowed())
         else if(operation==='program-status')requireMatch(allowed())
@@ -602,6 +605,7 @@ function reader(file,{start=spawn,allowed=supported,limit=50000,launch,makeLinkA
         // Time the entire idle check, including both config checks and shutdown.
         if(kind==='time-idle')return value===true?{state:'idle',elapsedMs:Math.ceil(elapsed)}:unavailable()
       }
+      if(kind==='program-status'&&value===cycleCounter)return {state:'cycle-counter'}
       if(kind==='cycle-days'||kind==='cycle-days-status')return {state:'interval',...cycleValue(value)}
       if(kind==='program-status' && typeof value==='object')
         return stored({state:'program',pattern:'cyclic',...cycleValue(value)})

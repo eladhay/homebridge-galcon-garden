@@ -281,6 +281,7 @@ for(const [why,arrange] of [
 
 for(const [why,arrange,expected='blocked'] of [
   ['possible existing pause',s=>{s.code=77;s.reply=''},'possible-pause'],
+  ['a Cyclic counter without a verified start',s=>s.reply='Garden Cyclic counter | 3\n'],
   ['wrong stored schedule',s=>s.reply=weekly.replace('9 min','8 min')],
   ['connection lost',s=>{s.code=76;s.reply=''}],
   ['late reply',s=>s.readMs=50000],

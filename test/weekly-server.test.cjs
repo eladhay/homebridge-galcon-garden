@@ -1247,6 +1247,33 @@ test('only the observed four Cyclic settings can pass from a clean helper to the
     a.deepEqual(await other.cycle(),{state:'unavailable'})
   }
 })
+test('Cyclic counter notice uses only a clean stored read, retires a prior plan and grants no copy',async t=>{
+  const kind='program-status',line='Garden Cyclic counter | 3\n'
+  const {result}=await stub([line.slice(0,-2),'3\n'],{kind})
+  a.equal(typeof result,'symbol')
+  for(const bad of [line.trim(),line+line,line.replace('3','1'),line.replace('3','4'),line+'\0']){
+    a.equal((await stub([bad],{kind})).result,null)
+  }
+  for(const opts of [{code:1},{signal:'SIGTERM'},{diagnostic:true},{disconnect:true}]){
+    a.equal((await stub([line],{kind,...opts})).result,null)
+  }
+  for(const other of ['cycle-days','cycle-days-status','weekly','weekly-status','rain-status'])
+    a.equal((await stub([line],{kind:other})).result,null)
+  let now=0,wait=2700,value=estimate
+  t.mock.method(performance,'now',()=>now)
+  const observe=()=>{now+=wait;return value}
+  const {program,copy,cycle}=setup(t,observe)
+  a.deepEqual(await program(),weeklyProgram)
+  value=result
+  a.deepEqual(await program(),{state:'cycle-counter'})
+  a.deepEqual(copy(),{state:'configuration'})
+  a.deepEqual(await cycle(),{state:'unavailable'})
+  const manual=setup(t,observe,{},{platforms:[{...block,enableControl:true}]})
+  a.deepEqual(await manual.handler.viewProgram(viewRequest),{state:'cycle-counter'})
+  a.deepEqual(manual.copy(),{state:'configuration'})
+  wait=2599
+  a.deepEqual(await program(),{state:'unavailable'})
+})
 test('the stored program pipe accepts exactly one complete estimate and no interval alone',async()=>{
   const kind='program-status'
   const week=estimate+'\n'

@@ -1,6 +1,14 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.42`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the runtime shared by previews 39 through 41. Preview.42 adds a display change that still needs a paired check. Its field results are separate from the installed editor checks.
+**Source preview `0.3.0-preview.43`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the runtime shared by previews 39 through 41. Preview.42 adds a display change that still needs a paired check. Its field results are separate from the installed editor checks.
+
+## Weekly and Cyclic field checks
+
+A private test controller used one-minute programs on one GL7001A. A listener heard water start and stop on Weekly and Cyclic runs with no pause. During a second Weekly test with Rain Off, the listener heard no water throughout the scheduled minute. The timer reported a pause before and after that minute. The Bluetooth connection failed during the minute, and no flow meter was used.
+
+After the unpaused Cyclic run, four program readings on two connections agreed. Only the stored Start In field differed from the earlier program, changing from zero to three. The reader missed the countdown. These results leave the next run and three-day recurrence unverified. [Read stored program](CONFIG.md#read-the-stored-program) can now show a notice for this specific shape. Offline tests cover the notice and rejection of conflicting readings.
+
+The private controller also set and cancelled a two-day test pause under supervision. A stored value cleared while the pause indicator remained active. The same readings could describe a pause someone else set. The installed plugin cannot set, change or cancel a pause.
 
 ## Read an interrupted return
 
