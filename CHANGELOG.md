@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.44 · Source preview
+
+- Added [paired Apple Home results](docs/RELEASE.md#cold-visits-with-and-without-rain-off) from a single GL7001A with a one-day pause and with the pause clear.
+- Documented a [supervised one-day trial](docs/RELEASE.md#one-day-trial-with-sample-rain) using a private controller. Forecast advice in the package still cannot set, edit or cancel Rain Off.
+- Added offline tests for withdrawing permission, competing reviews, interrupted storage and replay after a lost response. The valve runtime is unchanged.
+
 ## 0.3.0-preview.43 · Source preview
 
 - **Read stored program** can now explain [Start In 3](docs/PROGRAM.md#what-the-reader-recognizes) on a one-minute, three-day Cyclic program. Check the next irrigation in Galcon BT. This observation offers no date, copy, edit or weather recommendation.

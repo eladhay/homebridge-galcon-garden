@@ -25,7 +25,7 @@
   "homebridge-ui/vendor/plugin-ui-utils.mjs": "b133998b25c0b5245d28c07904f9effce942c2f236bf9bec92528d7e281e3e62",
   "homebridge-ui/weekly.js": "6d0d2507aadd6cf6d46e1b31679e528275ac954a7650ae3ff95af81bc940d8e3",
   "index.js": "3f4c893a4dfa8006de0ed6f557f9d24aa6655d3a3655d035f279264ff904e0c3",
-  "package.json": "e5ea06094340e066cda3d09aa135d1afe6a9f91a85672e0f9f6197c00a9a9e9e",
+  "package.json": "c0b1a45bbc3987a5bbb7497bbe3fe884ffd8bd0f20d0aff87da120750a3dda5e",
   "platform.js": "d219712b82e5a395654f1515b7cf7126de34cc204db730bdae150e30a56a31c8",
   "schedule/program_change.py": "07996c819a813d1834b472529191e4b3967f5391c0730ac74a2d8e8f4a4d24af",
   "schedule/program_dashboard.py": "fc297a5b6b547b159e5ab1a4262bdaecb98ab7413d401bfab38f51da54d6bb82",

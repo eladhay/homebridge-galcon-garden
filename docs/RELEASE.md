@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.43`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the runtime shared by previews 39 through 41. Preview.42 adds a display change that still needs a paired check. Its field results are separate from the installed editor checks.
+**Source preview `0.3.0-preview.44`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime shared by previews 42 through 44. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
 
 ## Weekly and Cyclic field checks
 
@@ -9,6 +9,20 @@ A private test controller used one-minute programs on one GL7001A. A listener he
 After the unpaused Cyclic run, four program readings on two connections agreed. Only the stored Start In field differed from the earlier program, changing from zero to three. The reader missed the countdown. These results leave the next run and three-day recurrence unverified. [Read stored program](CONFIG.md#read-the-stored-program) can now show a notice for this specific shape. Offline tests cover the notice and rejection of conflicting readings.
 
 The private controller also set and cancelled a two-day test pause under supervision. A stored value cleared while the pause indicator remained active. The same readings could describe a pause someone else set. The installed plugin cannot set, change or cancel a pause.
+
+During a second Cyclic test with Rain Off, the owner heard no water throughout the scheduled minute. Two connections on either side of that minute showed a pause and an inactive valve. A reply on the second in-minute connection failed the idle check. The exact cause is unknown. The stored counter advanced to three in both Cyclic trials, so the counter alone cannot establish flow. After the last test, the private controller cleared that specific pause and restored the original Weekly program. Two fresh connections confirmed the complete program.
+
+## One-day trial with sample rain
+
+The forecast and planning modules from an installed preview.43 processed example rain. A separate, supervised test controller checked the original Weekly program, idle state and absence of a pause before sending one experimental one-day request to the real timer. No live weather service was contacted. Two independent connections showed an indicator of one. Two more still showed one after the [Mac visit](#cold-visits-with-and-without-rain-off), even though the retained control field had cleared.
+
+Two observation windows inside the scheduled run and one afterward showed the valve inactive and the pause indicator present. The check before the run and the first in-run check did not produce complete pairs. There was no flow measurement. These samples are consistent with a skipped run.
+
+The indicator remained one shortly before local midnight and was zero just afterward. A later timed check stopped before connecting because local reference copies were missing. After the original files were recovered and their hashes verified, a separate check confirmed zero, an idle valve and the unchanged Weekly program. The test controller sent no cancellation. The observations leave the exact clearing time and the following watering unverified.
+
+### Recovery simulations
+
+The [single-run rehearsal](../DEVELOPMENT.md#exercise-a-single-forecast-review-offline) checks consent, short-lived readings, competing reviews and lost responses using disposable data. It cannot operate a valve. The controller’s ability to protect a pause set by another operator remains unverified.
 
 ## Read an interrupted return
 
@@ -55,7 +69,7 @@ An installed preview.37 settings process refused the first local history check b
 | Bluetooth and valve | [Preview.31 on a GL7001A](#one-minute-test-on-a-real-timer) covered Start, a falling countdown, early Stop and automatic expiry in isolated Homebridge instances. | These checks cover one controller. Neither test measured water flow or used the paired Apple Home tile. |
 | Program reads | The [preview.31 settings server](#weekly-draft-check) read a Weekly plan on a GL7001A. A test client confirmed the summary from that reading. | The confirmation reused the summary. It cannot establish a new connection or the next run. |
 | Program changes | The signed-in [preview.26 editor](#weekly-and-cyclic-on-a-real-timer) changed the Weekly start, switched to Cyclic, moved the first day both ways and restored the entire program. | The current editor still needs a real save and return. Interrupted saves and scheduled starts need separate hardware checks. |
-| [Paired Apple Home](#apple-home-availability) | With the pause indicator clear, the Mac overview ended both cold visits showing **Off**. One visit briefly showed **No Response**. | These visits cover one timer and a managed installation. An active Rain Off pause still needs a paired check. |
+| [Paired Apple Home](#cold-visits-with-and-without-rain-off) | On the latest managed build, two cold Mac visits ended Off, one during a one-day pause and one with the indicator clear. Both briefly showed Updating. | One installation and one timer. The paired display during a two-day pause remains unverified. |
 | Homebridge | Isolated tests exercise plugin discovery, settings, restarts, cached accessories, loss of Bluetooth and removal of manual access. A separate manual test used the Homebridge API and real Bluetooth. | The restart and fault tests use simulated radio responses. A paired Home installation can behave differently. |
 | Dashboard | Browser tests exercise saved drafts, simulated forecasts and one-time countdowns with manual access on and off. | A host may display a simpler form. The [HOOBS configuration page](#hoobs-configuration) opened without settings. |
 | Weather | Synthetic forecasts exercise hourly thresholds, missing data, expired forecasts and multiple starts inside a proposed pause. The editor also tests an unknown end before, during and after a program read, and clears stale advice when the browser restores changed settings. Clock tests check that the stored comparison clears if the forecast will expire before the first Weekly or Cyclic start. Both examples check that the following start falls outside the proposed pause. Cyclic tests cover garden midnight and clock changes. | A prediction cannot establish actual rain, a controller suspension or independent resumption of watering. |
@@ -187,13 +201,21 @@ In a field check with separate copies, the reader reported busy before opening a
 
 ## Apple Home availability
 
-**During Rain Off, the same Mac later showed No Response.** After the owner set one day, the app displayed an end date and still listed the expected irrigation time. Two reader connections found the same inactive pattern with an indicator of one and the unchanged program. Preview.38’s installed settings child, using a temporary profile and test parent, also read one and withheld the saved-plan forecast. It issued no forecast request.
+### Cold visits with and without Rain Off
+
+The managed bridge was updated without changing the pairing. The installer stopped at a startup verification check after Start. Independent verification found the new worker, a stable replacement listener, both installed copies, the original settings, pairing and the original Weekly program. The specific reason the first check failed is unresolved.
+
+On the Mac, we opened the Home overview without opening the valve’s details. The first few seconds were unreadable. With Rain Off clear, the tile settled at **Off** after about eight seconds. With a confirmed one-day pause, it settled at **Off** after about ten seconds. In both minute-long visits the tile briefly showed **Updating**. No readable sample showed **No Response**. This result describes the tested installation. It cannot guarantee recovery on a different network or timer.
+
+### Earlier managed builds
+
+**During an earlier one-day pause, the same Mac showed No Response.** After the owner set one day, the app displayed an end date and still listed the expected irrigation time. Two reader connections found the same inactive pattern with an indicator of one and the unchanged program. Preview.38’s installed settings child, using a temporary profile and test parent, also read one and withheld the saved-plan forecast. It issued no forecast request.
 
 In the next cold overview, Home showed **Off**, **Updating**, then **No Response** through the rest of the minute. The paired worker and Bluetooth traffic were present. This sequence is consistent with the earlier worker rejecting the pause pattern. The observation alone cannot identify the cause.
 
 **After the indicator cleared**, the same paired Mac showed **Off**, then **Updating**, then **Off** again in about eight seconds. It stayed Off for the rest of the minute without opening details. The bridge host had restarted since the earlier visit. This observation cannot isolate what restored the display. Both visits used the earlier managed runtime.
 
-**Preview.39 display checks.** In that preview the worker required two matching full replies at least 0.6 seconds apart. Both had to carry the tested inactive pattern, zero time left and an indicator of one. Home can display Off. A pause reading cannot authorize a command or clear a previous watering guard. Simulated tests include delayed responses, interrupted displays, changes between reads and a returning Home reader. A separate test ran preview.39 on the physical Linux host with a real timer during the pause. An isolated Homebridge process answered an in-memory Home request with no activity, zero remaining time and no fault. All four handlers logged slow reads. The worker exited normally. A paired Apple Home observation with this build during Rain Off is still needed.
+**Preview.39 display checks.** In that preview the worker required two matching full replies at least 0.6 seconds apart. Both had to carry the tested inactive pattern, zero time left and an indicator of one. Home can display Off. A pause reading cannot authorize a command or clear a previous watering guard. Simulated tests include delayed responses, interrupted displays, changes between reads and a returning Home reader. A separate test ran preview.39 on the physical Linux host with a real timer during the pause. An isolated Homebridge process answered an in-memory Home request with no activity, zero remaining time and no fault. All four handlers logged slow reads. The worker exited normally. That isolated check used preview.39. The later paired test used the updated display code.
 
 **Two cold visits on the updated bridge.** After the Rain Off indicator cleared, a managed bridge was updated with the display change. The startup check stopped when another process appeared. A separate verification confirmed that the new worker was running, the existing pairing and settings were intact, and the original Weekly program still matched.
 

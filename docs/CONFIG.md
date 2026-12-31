@@ -92,6 +92,8 @@ The installed Linux Homebridge UI X editor can check a saved GL7001A with **Stat
 
 A nonzero indicator puts rain advice on hold in both Weekly and Cyclic, even if you have only a draft. The warning stays in this editor after the result clears. If the next reading is zero, **Rain advice is still on hold** explains why. A zero by itself cannot lift it. Check Galcon BT, leave any intended pause in place and disconnect. When the timer is idle, select **Show stored program check** or open **Program on the timer**. This takes you to **Read stored program**. Choose that button to start the new check. Keep the section visible until the reading finishes. Review any differences before using the forecast.
 
+**Home can show Off while Rain Off is active.** Garden needs two matching readings with the valve inactive. The Home tile does not tell you when the pause will end. In a [paired Mac test](RELEASE.md#cold-visits-with-and-without-rain-off), the valve returned to Off after briefly showing Updating. If **No Response** persists, [check the connection](INSTALL.md#when-home-shows-no-response) before attempting any manual start.
+
 The [weather guide](WEATHER.md#check-pause-coverage) explains how to assess other starts during a pause. Garden leaves setting and cancelling the pause to the connected app.
 
 ## Read the stored program

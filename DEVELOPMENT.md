@@ -134,6 +134,12 @@ For a single affected 15-minute Weekly run, the study requires a held reading be
 
 `compare_near_expiry` checks the bounds and compares an independent five-reading trace at the first unaffected start, with two program reads on each side. Two samples can show a change in reported hold state. A cancellation could produce the same pattern. The comparison cannot prove continuous suppression, automatic expiry, autonomous resumption or water flow.
 
+## Exercise a single forecast review offline
+
+Run `node --test test/rain-one-run.test.cjs` with a supported Node version. This source-only rehearsal uses synthetic weather, a temporary local journal and a simulated timer. The test checks consent before the indicator and forecast callbacks and again before a simulated action. Reopening the same history must block an overlapping review, even when a reply was lost after the journal changed.
+
+The fixture assumes an exact 24-hour interval and a controller able to refuse a replacement atomically. A reported day count does not establish either capability. A failed review can leave a reservation on disk. Preserve it for inspection.
+
 ## Linux and optional timing checks
 
 The Linux workflow exercises selection on an isolated D-Bus and a linked valve on loopback. The linked check requires the paired dependencies, a supported Linux build of Homebridge and a Docker engine. The container has no external network or Bluetooth device. Never connect it to a live bridge.
@@ -154,7 +160,7 @@ The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` co
 
 ```sh
 npm pack --offline --ignore-scripts --pack-destination "$scratch"
-archive="$scratch/homebridge-galcon-garden-0.3.0-preview.43.tgz"
+archive="$scratch/homebridge-galcon-garden-0.3.0-preview.44.tgz"
 python3 -ISB tools/stage_package.py --check "$archive"
 ```
 
