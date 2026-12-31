@@ -263,10 +263,10 @@ class Timer:
         requested=time.monotonic()
         deadline=min(deadline,requested+2.5)
         val,received=att(self.link,struct.pack('<BH',10,self.status),deadline,timestamp=True)
-        # A one-valued indicator accompanied an inactive valve in two
-        # app trials. Confirm the whole reply again, including the activity
-        # fields. The display result never becomes a command preflight.
-        if display and len(val)==7 and val[:5]==bytes(IDLE)+bytes(3) and val[6]==1:
+        # One- and two-day app pauses produced these indicators alongside
+        # inactive status. Confirm the entire frame twice for display only.
+        # Neither value establishes duration, ownership or permission to act.
+        if display and len(val)==7 and val[:5]==bytes(IDLE)+bytes(3) and val[6] in (1,2):
             check(acknowledged+1.2<=requested<=received,'unknown-state')
             getattr(self.link,'settle',time.sleep)(.6)
             check(timely(deadline)>=received+.6,'unknown-state')

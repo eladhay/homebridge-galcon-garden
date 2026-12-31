@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.41`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. A paired installation moved to a managed adaptation of the bridge runtime shared by previews 39 and 40. Its field results are separate from the installed editor checks.
+**Source preview `0.3.0-preview.42`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the runtime shared by previews 39 through 41. Preview.42 adds a display change that still needs a paired check. Its field results are separate from the installed editor checks.
 
 ## Read an interrupted return
 
@@ -112,7 +112,7 @@ The installed editor’s separate [Rain off check](CONFIG.md#check-rain-off) dis
 
 A later test used two separate connections at each step. An inactive indicator changed during a one-day pause set in Galcon BT and returned to zero after explicit cancellation. The stored program matched on every read, and the owner confirmed the expected next irrigation. A separate control field still differed from its initial value after cancellation.
 
-In a further one-day trial the control field was clear while the status indicator was still one. After an earlier cancellation, the field still differed when the indicator returned to zero. It cleared by a later check before the next app test. The duration is unknown. A retained value cannot establish who paused a timer or when watering resumes. Garden cannot set or cancel a pause. Automatic rain skips remain unavailable.
+In a further one-day trial the control field was clear while the status indicator was still one. After an earlier cancellation, the field still differed when the indicator returned to zero. It cleared by a later check before the next app test. The duration is unknown. A retained value cannot establish who paused a timer or when watering resumes. This preview cannot set, edit or cancel a pause. Automatic rain skips remain unavailable.
 
 ### One-day Rain Off
 
@@ -127,6 +127,14 @@ The owner set one day in Galcon BT and left the pause in place. The app displaye
 In this trial the indicator cleared well before 24 hours had elapsed. A calendar-day interpretation fits the observations. The exact transition time and behavior on other timers remain unknown. These readings cannot establish who set a pause, whether water flowed or whether irrigation resumed at the next eligible start. The external reader was separate from the installed plugin.
 
 In the [pause coverage preview](WEATHER.md#check-pause-coverage), keep **Days or date · no time** selected for a date-only display. The result from one device cannot supply an exact end time for your plan.
+
+### Two-day Rain Off
+
+The owner selected two days in Galcon BT and then cancelled the pause. Each sampled status showed an inactive valve. Its status indicator changed from zero to two and back to zero. The program matched the original on all twelve reads. A separate control field still held the cancellation value several minutes later. A later check found it clear. The effect of reopening the app is unknown.
+
+**Separate supervised experiment.** With the owner present, a private test sent one two-day Rain Off request to the same GL7001A. Two independent connections confirmed the pattern seen in the app test. Galcon BT showed the expected end date. The owner cancelled in the app. Two new connections confirmed an inactive valve and a zero indicator. The original program matched on every read. This experiment did not establish how to edit a pause, cancel it from Garden or distinguish a pause replaced by the owner. The test sender is outside this package.
+
+**Display in preview.42.** Home can show **Off** after two matching inactive readings with the indicator observed in either the one-day or the two-day test. In simulations a changed second reading, an unexpected indicator or a nonzero countdown blocked this result. A pause reading cannot confirm a pending command, enable Start or Stop, or authorize a schedule change. The paired display during a two-day pause remains unverified.
 
 ### Rain off timing
 
@@ -177,11 +185,13 @@ In the next cold overview, Home showed **Off**, **Updating**, then **No Response
 
 **After the indicator cleared**, the same paired Mac showed **Off**, then **Updating**, then **Off** again in about eight seconds. It stayed Off for the rest of the minute without opening details. The bridge host had restarted since the earlier visit. This observation cannot isolate what restored the display. Both visits used the earlier managed runtime.
 
-**Preview.39 display checks.** The worker requires matching full replies, separated by at least 0.6 seconds after the first reading. Both must carry the tested inactive pattern, zero time left and an indicator of one. Home can display Off. A pause reading cannot authorize a command or clear a previous watering guard. Simulated tests include delayed responses, interrupted displays, changes between reads and a returning Home reader. A separate test ran preview.39 on the physical Linux host with a real timer during the pause. An isolated Homebridge process answered an in-memory Home request with no activity, zero remaining time and no fault. All four handlers logged slow reads. The worker exited normally. A paired Apple Home observation with this build during Rain Off is still needed.
+**Preview.39 display checks.** In that preview the worker required two matching full replies at least 0.6 seconds apart. Both had to carry the tested inactive pattern, zero time left and an indicator of one. Home can display Off. A pause reading cannot authorize a command or clear a previous watering guard. Simulated tests include delayed responses, interrupted displays, changes between reads and a returning Home reader. A separate test ran preview.39 on the physical Linux host with a real timer during the pause. An isolated Homebridge process answered an in-memory Home request with no activity, zero remaining time and no fault. All four handlers logged slow reads. The worker exited normally. A paired Apple Home observation with this build during Rain Off is still needed.
 
 **Two cold visits on the updated bridge.** After the Rain Off indicator cleared, a managed bridge was updated with the display change. The startup check stopped when another process appeared. A separate verification confirmed that the new worker was running, the existing pairing and settings were intact, and the original Weekly program still matched.
 
 The paired Mac opened the Home overview twice, more than three minutes apart. Neither visit opened the valve details. The first showed **Off** by about five seconds. The second showed **Off**, **Updating** and one sample of **No Response**. It recovered to **Off** by about eleven seconds without a tap. Both visits ended with **Off** after roughly a minute. Neither tested an active pause.
+
+**After moving the bridge**, the timer still answered direct Bluetooth checks, but three Mac visits ended in **No Response**. On the same Mac, TCP connections to the bridge succeeded over Ethernet and timed out over Wi-Fi. After wireless access returned, both cold visits ended at **Off** without opening details. One briefly showed **No Response** and settled by about twelve seconds. The other settled by about nine seconds without a warning. The tests cannot isolate which network change restored access. [Check both connections](INSTALL.md#when-home-shows-no-response) before changing pairing or permissions.
 
 In a separate simulation with Homebridge 2.6.0, a verified reply after 8.49 seconds arrived within the display deadline. When the reply arrived at 9.30 seconds, the first request had already timed out at about 8.75 seconds. The late reply restored all four fields. The real radio trace cannot establish why Home briefly showed the warning. Record even a warning that clears on its own when you [check the Home tile after an update](INSTALL.md#check-the-home-tile-after-an-update).
 

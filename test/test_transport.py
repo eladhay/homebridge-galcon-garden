@@ -820,6 +820,66 @@ class Device(unittest.TestCase):
             with self.assertRaisesRegex(ValueError,'no-sample'):self.t.act(action)
         self.assertEqual(self.p.writes(),[REQ,REQ])
 
+    def test_two_day_pause_is_display_only_after_two_equal_reads(self):
+        second=IDLE[:-1]+bytes([2])
+        for allow in (False,True):
+            with self.subTest(allow=allow):
+                p=Link()
+                t=Timer(p,allow,60)
+                p.status=second
+                now=[100.]
+                def wait(seconds):now[0]+=seconds+.001
+                p.settle=wait
+                with patch('transport.time.monotonic',side_effect=lambda:now[0]):
+                    self.assertEqual(t.sample(observe=True,display=True),dict(mode='rain',seconds=0))
+                    self.assertEqual(p.sent[-3:],[REQ,bytes((10,16,0)),bytes((10,16,0))])
+                    self.assertIsNone(t.last)
+                    self.assertIsNone(t.start_field)
+                    for action in (dict(action='start',seconds=60),dict(action='stop')):
+                        with self.assertRaisesRegex(ValueError,'no-sample'):t.act(action)
+                    self.assertEqual(p.writes(),[REQ])
+                    if allow:
+                        with self.assertRaisesRegex(ValueError,'check-rain'):
+                            t.sample(observe=True,display=True,start_check=True)
+                        for pending in (60,'stop'):
+                            t.verifying=pending
+                            with self.assertRaisesRegex(ValueError,'check-rain'):
+                                t.sample(observe=True,display=True)
+                            self.assertEqual(t.verifying,pending)
+                        self.assertTrue(all(x==REQ for x in p.writes()))
+
+    def test_two_day_pause_rejects_mismatched_second_read(self):
+        initial=IDLE[:-1]+bytes([2])
+        for follow in (IDLE,IDLE[:-1]+bytes([1]),MANUAL,initial[:5]+bytes((69,2)),initial[:6]):
+            with self.subTest(follow=follow):
+                p=Link()
+                t=Timer(p,True)
+                frames=iter((initial,follow))
+                old=p.recv
+                def read(n):
+                    if p.sent[-1]==bytes((10,16,0)):return bytes([11])+next(frames)
+                    return old(n)
+                p.recv=read
+                now=[100.]
+                def wait(seconds):now[0]+=seconds+.001
+                p.settle=wait
+                with patch('transport.time.monotonic',side_effect=lambda:now[0]):
+                    with self.assertRaisesRegex(ValueError,'unknown-state'):
+                        t.sample(observe=True,display=True)
+                self.assertIsNone(t.last)
+                self.assertEqual(p.sent[-3:],[REQ,bytes((10,16,0)),bytes((10,16,0))])
+                self.assertEqual(p.writes(),[REQ])
+
+    def test_countdown_with_indicator_two_is_not_a_paused_display(self):
+        for sample in (bytes((89,0,0,1,0,70,2)),MANUAL[:-1]+bytes([2]),bytes((88,0,0,1,0,70,2))):
+            with self.subTest(status=sample):
+                self.p.status=sample
+                with self.assertRaisesRegex(ValueError,'status-format'):
+                    self.t.sample(observe=True,display=True)
+                self.assertIsNone(self.t.last)
+                self.assertEqual(self.p.sent[-2:],[REQ,bytes((10,16,0))])
+                self.assertTrue(all(req==REQ for req in self.p.writes()))
+
     def test_reject_unconfirmed_or_conflicting_pause_observations(self):
         rain=IDLE[:-1]+bytes([1])
         for other in (IDLE,MANUAL,rain[:5]+bytes([69,1]),rain[:-1]+bytes([2]),rain[:6]):
@@ -840,7 +900,7 @@ class Device(unittest.TestCase):
             self.assertEqual(p.sent[-3:],[REQ,bytes((10,16,0)),bytes((10,16,0))])
             self.assertIsNone(t.last)
             self.assertEqual(p.writes(),[REQ])
-        for value in range(2,256):
+        for value in range(3,256):
             self.p.status=IDLE[:-1]+bytes([value])
             with self.assertRaisesRegex(ValueError,'check-rain'):self.t.sample(observe=True,display=True)
         self.p.status=rain

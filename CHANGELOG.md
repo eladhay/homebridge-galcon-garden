@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.42 · Source preview
+
+- Home can show **Off** during a two-day Rain Off pause after two matching readings confirm an inactive valve. [Check the pause in Galcon BT](docs/CONFIG.md#check-rain-off) before relying on the next start. A paused reading cannot enable watering.
+- Added [field results from a separate supervised test](docs/RELEASE.md#two-day-rain-off). This preview cannot set, edit or cancel a pause.
+- Updated [No Response troubleshooting](docs/INSTALL.md#when-home-shows-no-response) for a dashboard that works over Ethernet while the bridge is unreachable over Wi-Fi.
+
 ## 0.3.0-preview.41 · Source preview
 
 - Added [two cold visits on a paired Mac](docs/RELEASE.md#apple-home-availability) after the pause indicator cleared. Both ended with **Off**. One briefly showed **No Response**.

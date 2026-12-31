@@ -23,7 +23,7 @@ Place the Linux host in a sheltered spot with stable power, a network connection
 
 ### Install from source for UI X
 
-These steps build `0.3.0-preview.41` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
+These steps build `0.3.0-preview.42` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
 
 From the root of a reviewed source copy, the following commands build and install a local archive under your home directory. Use the account that runs the test processes. If a command fails, stop and inspect the error.
 
@@ -299,7 +299,7 @@ A fresh bridge reading and an unavailable Home tile can coexist. Check Bluetooth
 
 Check actual flow first. Leave the valve controls alone while investigating and keep the pairing.
 
-1. Open the usual Homebridge dashboard from the same network. If it also fails to load, check the server’s power and network connection first. A dashboard timeout alone cannot identify a Bluetooth problem.
+1. Try the usual dashboard from the phone’s home Wi-Fi. If a computer also has Ethernet, its working dashboard can use a different path. If the phone cannot load the page, confirm the server has power and check wireless access to it before changing the plugin. A dashboard timeout alone cannot identify a Bluetooth problem.
 2. If the dashboard loads, check that the Garden child bridge is running. A working dashboard alone cannot confirm that the child is responding.
 3. With a saved status-only link, [check the timer response](CONFIG.md#check-timer-response). Keep existing Stop access if manual watering is already enabled. Check the logs below instead of changing permissions to run a test.
 4. Once service returns, check the Home overview before opening details. Details can request a fresh reading. A cached **Off** or a warning with an elapsed time cannot confirm the valve’s current state.

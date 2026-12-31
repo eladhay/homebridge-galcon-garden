@@ -24,8 +24,8 @@ function normalize(config) {
 // could select a different release during an update. Recheck the bytes in
 // the unprivileged child before running them, including on ordinary accounts.
 const workerPath=join(__dirname,'transport.py')
-const workerSize=21026
-const workerHash='226e475296ca9d7083d52263395158044321fe7b43a5da96b5084b4ec6d00f67'
+const workerSize=21042
+const workerHash='345473e33e86cedb2c5c39e7aa8251c202657c6ae4459232bc65a96438555170'
 const loader=`import os, hashlib
 if os.geteuid()==0: raise SystemExit(1)
 with open(3,'rb') as worker:
