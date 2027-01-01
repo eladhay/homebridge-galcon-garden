@@ -1825,6 +1825,76 @@ async function pendingVisit(run){
   },true,undefined,schedule,cancel)
 }
 
+test('two expired openings keep a fault until the current worker supplies a fresh reading',async()=>{
+  for(const path of ['fault','details'])for(const manual of [false,true]){
+    await pendingVisit(async x=>{
+      const failed=()=>{
+        assert.equal(x.ch('StatusFault').value,1)
+        assert.equal(x.v.snapshot(),null)
+        assert.equal(x.v.displayIdle(),null)
+      }
+      await x.open()
+      const first=x.io.child
+      x.advance(2250)
+      await x.lose()
+      await defer()
+      failed()
+
+      // Model a separate visit with a second slow Bluetooth opening.
+      x.advance(49000)
+      x.arm('stall','prepare')
+      const next=x.fetch()
+      await defer()
+      await defer()
+      const second=x.io.child
+      assert.ok(second && second!==first)
+      x.advance(8750)
+      x.expireFirst()
+      assert.equal(await next,x.failure)
+      x.advance(3250)
+      // A timeout consumes the complete error line. This worker has
+      // no partial message that could mask a late, valid reply.
+      await x.lose('connect-timeout')
+      await defer()
+      failed()
+      assert.deepEqual(x.trace,['prepare','prepare'])
+
+      // A fault-only request waits for the recheck window. Opening
+      // the details can ask for a fresh sample sooner.
+      x.advance(path==='fault'?14999:1)
+      assert.equal(await x.fetch('StatusFault'),1)
+      assert.deepEqual(x.trace,['prepare','prepare'])
+      x.advance(1)
+      x.arm('stall','prepare')
+      const fresh=x.fetch(path==='fault'?'StatusFault':'Active')
+      await defer()
+      await defer()
+      const current=x.io.child
+      assert.ok(current && current!==first && current!==second)
+
+      // Delayed data from either failed worker must leave the fault
+      // in place even if it describes the opposite valve state.
+      for(const old of [first,second]){
+        old.stdout.write('{"ready":true}\n')
+        old.stdout.write(manual?'{"mode":"idle","seconds":0}\n':'{"mode":"manual","seconds":40}\n')
+      }
+      await defer()
+      failed()
+      assert.equal(x.io.child,current)
+      assert.equal(x.io.ready,false)
+      assert.deepEqual(x.trace,['prepare','prepare','prepare'])
+
+      x.advance(7000)
+      if(manual)x.manual()
+      current.stdout.write('{"ready":true,"manualLimit":300}\n')
+      assert.equal(await fresh,path==='fault'?0:Number(manual))
+      const view=await Promise.all(['Active','InUse','RemainingDuration','StatusFault'].map(k=>x.fetch(k)))
+      assert.deepEqual(view,manual?[1,1,30,0]:[0,0,0,0])
+      assert.deepEqual(x.trace,['prepare','prepare','prepare','sample'])
+    })
+  }
+})
+
 test('a late opening error leaves the original Home deadline and valve state alone',async()=>{
   await pendingVisit(async x=>{
     await x.open()
