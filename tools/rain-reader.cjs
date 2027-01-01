@@ -66,10 +66,13 @@ function verifyInstalled(root,file){
   check(!expected.size)
 }
 
-function localReader(root,file,signal){
+function localReader(root,file,signal,verifyRain=false){
+  check(typeof verifyRain==='boolean')
+  const flag=verifyRain?'--rain-plan-status':'--program-status'
   function validate(){
     signal.throwIfAborted()
     verifyInstalled(root,file)
+    return true
   }
   function launch(path,msg){
     check(path===file&&msg.action==='catalog')
@@ -97,9 +100,9 @@ function localReader(root,file,signal){
     return {done,cancel}
   }
   function start(cmd,args,optionsFromReader,permit){
-    check(same([cmd,args],pythonSpec(['-ISB',join(source,'setup','editor_weekly.py'),'--program-status'])))
+    check(same([cmd,args],pythonSpec(['-ISB',join(source,'setup','editor_weekly.py'),flag])))
     validate()
-    const spec=pythonSpec(['-ISB',join(root,'setup','editor_weekly.py'),'--program-status'])
+    const spec=pythonSpec(['-ISB',join(root,'setup','editor_weekly.py'),flag])
     // The installed-tree comparison can take time on a slow storage card.
     check(!signal.aborted&&permit()===true)
     return spawn(...spec,

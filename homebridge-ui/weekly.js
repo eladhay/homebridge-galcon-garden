@@ -19,9 +19,9 @@ const unavailable = () => ({state:'unavailable'})
 const readerBusy = Symbol('readerBusy')
 const noLink = Symbol('no-link')
 const cycleCounter = Symbol('cycle-counter')
-const openingChecks = new Set(['time-idle','program-status','rain-status'])
+const openingChecks = new Set(['time-idle','program-status','rain-status','rain-plan-status'])
 const checkRain = Symbol('check-rain')
-const programChecks = new Set(['weekly','cycle-days','weekly-status','cycle-days-status','program-status'])
+const programChecks = new Set(['weekly','cycle-days','weekly-status','cycle-days-status','program-status','rain-plan-status'])
 const programLifetime=5*60*1000
 
 // JSON.parse silently picks the final occurrence of a repeated field. After
@@ -181,6 +181,14 @@ function validateProgram(bytes) {
   // One helper call, one complete record. An interval alone is insufficient.
   return validateCycleDetails(bytes) ?? validateOutput(bytes)
 }
+// Console only. Do not add a dashboard route or accept an old estimate.
+function validateRainPlan(bytes) {
+  const prefix=Buffer.from('Rain fields clear | ')
+  requireMatch(bytes.subarray(0,prefix.length).equals(prefix))
+  const result=validateProgram(bytes.subarray(prefix.length))
+  requireMatch(result&&result!==cycleCounter)
+  return result
+}
 function countdownValue(value) {
   requireMatch(Object.getPrototypeOf(value)===Object.prototype && Reflect.ownKeys(value).length===2 &&
     Object.hasOwn(value,'kind') && Object.hasOwn(value,'seconds'))
@@ -225,6 +233,7 @@ const commands=new Map([
   ['weekly-status',[helper,'--weekly-status',validateOutput,'weekly-status']],
   ['cycle-days-status',[helper,'--cycle-days-status',validateInterval,'cycle-days-status']],
   ['program-status',[helper,'--program-status',validateProgram,'program-status']],
+  ['rain-plan-status',[helper,'--rain-plan-status',validateRainPlan,'rain-plan-status']],
   ['time-idle',[helper,'--time-idle',bytes=>bytes.equals(Buffer.from('Garden idle verified\n'))?true:null,'idle-only']],
   ['countdown',[helper,'--countdown',validateCountdown,'countdown-only']],
   ['rain-status',[helper,'--rain-status',validateRain,'rain-status']],
@@ -233,7 +242,7 @@ const commands=new Map([
 ])
 function inspect(binding,signal,start=spawn,kind='weekly') {
   const bindings=kind==='check-bluez', local=kind==='check-host'||bindings
-  if((bindings||kind==='rain-status')&&signal.aborted)return Promise.resolve(null)
+  if((bindings||kind==='rain-status'||kind==='rain-plan-status')&&signal.aborted)return Promise.resolve(null)
   if(!commands.has(kind) || (local ? binding!==undefined : !binding))return Promise.resolve(null)
   const [script,flag,decode]=commands.get(kind)
   return new Promise(resolve=>{

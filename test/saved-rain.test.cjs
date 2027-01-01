@@ -380,3 +380,114 @@ test('console accepts only an approximate area, interactive review and fixed rea
   }
   assert.throws(()=>reader.start('other',['--save']))
 })
+
+// Read-only checks of the stored program and control field. These text
+// fixtures are paired with the packet-level tests in test_rain_fields.py.
+const {verifyRainPlan}=require('../tools/saved-rain.cjs')
+async function rainReview(t,mode='weekly'){
+  const s=await fixture(t,mode)
+  const reader=s.options.readerOptions
+  reader.verify=()=>true
+  const first=s.reply
+  const original=reader.start
+  let count=0
+  reader.start=(cmd,args,options,permit)=>{
+    assert.equal(args.at(-1),'--rain-plan-status')
+    s.reply='Rain fields clear | '+first
+    s.visit?.(++count)
+    return original(cmd,args,options,permit)
+  }
+  s.count=what=>s.events.filter(e=>e===what).length
+  s.review=()=>verifyRainPlan(s.options)
+  return s
+}
+
+for(const mode of ['weekly','cyclic'])test(mode+' reads twice more after one wet forecast without changing history',async t=>{
+  const s=await rainReview(t,mode)
+  const result=await s.review()
+  assert.equal(result.state,'reviewed')
+  assert.equal(s.proposal.due,slot-90*minute)
+  assert.equal(result.slot,slot)
+  assert.equal(result.following,slot+(mode==='weekly'?2:3)*86400000)
+  assert.equal(result.comparisons,3)
+  assert.match(show(s.proposal),/Type REVIEW ONCE/)
+  assert.match(describe(result),/Watering is unchanged/)
+  assert.doesNotMatch(describe(result),/C2:|51\.5|config\.json|rain-owner/)
+  assert.equal(s.count('provider'),1)
+  assert.equal(s.count('timer'),3)
+  s.unchanged()
+})
+test('dry review is finished after one weather request',async t=>{
+  const s=await rainReview(t)
+  s.sky='dry'
+  assert.equal((await s.review()).wet,false)
+  assert.equal(s.count('provider'),1)
+  assert.equal(s.count('timer'),1)
+  s.unchanged()
+})
+for(const n of [1,2,3]){
+  for(const issue of ['unconfirmed','different','ordinary','aborted']){
+    test(issue+' at review connection '+n+' stops all remaining work',async t=>{
+      const s=await rainReview(t)
+      s.visit=i=>{
+        if(i!==n)return
+        if(issue==='unconfirmed'){s.reply='';s.code=77}
+        if(issue==='different')s.reply=s.reply.replace('9 min','8 min')
+        if(issue==='ordinary')s.reply=weekly
+        if(issue==='aborted')s.duringRead=()=>s.controller.abort()
+      }
+      const r=await s.review()
+      assert.equal(r.state,issue==='unconfirmed'?'possible-pause':issue==='aborted'?'cancelled':'blocked')
+      assert.equal(s.count('provider'),n===1?0:1)
+      assert.equal(s.count('timer'),n)
+      s.unchanged()
+    })
+  }
+}
+for(const drift of [100,1950])test('verified review separates the connections even with '+drift+' ms clock drift',async t=>{
+  const s=await rainReview(t)
+  s.duringFetch=()=>{s.at+=drift}
+  assert.equal((await s.review()).state,'reviewed')
+  assert.equal(s.count('wait'),3)
+  s.unchanged()
+})
+for(const review of [false,true]){
+  for(const change of ['profile','catalog','journal']){
+    test((review?'review':'advice')+' stops on a queued '+change+' change before weather',async t=>{
+      const s=review?await rainReview(t):await fixture(t)
+      s.options.readerOptions.verify=()=>{
+        queueMicrotask(()=>{
+          if(change==='profile'){s.record.enabled=false;s.save()}
+          if(change==='catalog')fs.mkdirSync(join(s.folder,'..','.galcon-program'),{mode:0o700})
+          if(change==='journal'){
+            const head=join(s.folder,fs.readdirSync(s.folder).find(n=>/^rain-[a-f0-9]{64}$/.test(n)),'head')
+            const copy=head+'.new'
+            fs.writeFileSync(copy,fs.readFileSync(head),{mode:0o600})
+            fs.renameSync(copy,head)
+          }
+        })
+        return true
+      }
+      const result=await (review?s.review():s.run())
+      assert.equal(result.state,'blocked')
+      assert.equal(result.sent,false)
+      assert.ok(s.events.includes('timer')&&!s.events.includes('provider'))
+    })
+  }
+}
+test('the post-forecast review requires a synchronous installation check',async t=>{
+  const s=await rainReview(t)
+  s.options.readerOptions.verify=()=>Promise.resolve(true)
+  assert.equal((await s.review()).sent,false)
+  assert.equal(s.count('provider'),0)
+})
+
+test('pre-aborted new probe does not even create the helper',async()=>{
+  const {inspect}=require('../homebridge-ui/weekly')
+  const abort=new AbortController()
+  abort.abort()
+  let starts=0
+  const r=await inspect(peer,abort.signal,()=>{starts++;throw Error()},'rain-plan-status').catch(()=>null)
+  assert.equal(r,null)
+  assert.equal(starts,0)
+})

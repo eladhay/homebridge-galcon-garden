@@ -283,7 +283,7 @@ def read_file(root, path, limit=LIMIT):
 # The shared reader also checks saved schedule permission before each write.
 # It is shipped with both profiles, separately from the editor-only modules.
 SHARED_READER = 'homebridge-ui/weekly.js'
-SHARED_READER_SHA256 = '6d0d2507aadd6cf6d46e1b31679e528275ac954a7650ae3ff95af81bc940d8e3'
+SHARED_READER_SHA256 = '26f4ee9c94eda2683b1a7c9d402b694058c48adc856fd71d78f153aee9a53ebe'
 SCHEDULER_MODULES = {
     'homebridge-ui/program-child.js': 'e05afc37719d48596b61cda8da2ffdf95f834ed70b2a3989c838e67bad203166',
     'homebridge-ui/program.js': 'a735eb286a0b584e48fca8f27f4b18b63052854899fdb22e876c4a673f08046d',
@@ -317,11 +317,11 @@ RAIN_SETUP = {
 
 # The explicit, read-only terminal command is the only exception under tools/.
 RAIN_TERMINAL = {
-    'tools/check-saved-rain.cjs': '5ae68276c7a5f7b679acc0247041828830f4caa9f8de73b3b23b68f2fd961f0e',
+    'tools/check-saved-rain.cjs': '503847a6589cd87fe35cdc820a1300110c31fd41b2d0f84c4aa039a1371676e9',
     'tools/forecast-client.js': 'f1685806fea18ac082849277db71c2ab15eac9575562ba8fb19f679c7eae44c5',
-    'tools/rain-files.json': '4c34b922553d3389b9e0e8c7596bd4610e79317e9fdfd12384766db77ccdd9d0',
-    'tools/rain-reader.cjs': '5b0852de3cf1e012deb401cfea50c1e7dedd497370b401a32066f5b82d830b72',
-    'tools/saved-rain.cjs': '93a4aaa02ce4a3b33a221907a0b1408a6351e0643d9958ee490abc13a4aed7f0',
+    'tools/rain-files.json': 'e417c6342e5fbd02c31234e52ff46cdf1ce5adfc6745d29caf329d78388ad5f6',
+    'tools/rain-reader.cjs': 'b035222cefe84e5c9408179abcf7c7218502510dafd993183c2f3b70c13b288f',
+    'tools/saved-rain.cjs': 'ca4018d71fd2460562bb3effc25f9ff5b37a94f48d7fb2b739f2e0710a62bdfc',
 }
 
 

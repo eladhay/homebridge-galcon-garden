@@ -1,6 +1,10 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.44`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime shared by previews 42 through 44. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
+**Source preview `0.3.0-preview.46`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime shared by previews 42 through 44. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
+
+## Read-only rain review
+
+The [terminal review](WEATHER.md#review-one-possible-skip) uses separate connections before and after a wet forecast. Test it on a linked, idle timer with matching settings. Check a change during the forecast, a retained control value, a previous pause, a cancellation and a timeout on either additional connection in simulation. A matched review cannot set a pause. Native automatic skips and protection against a replacement pause remain release requirements.
 
 ## Weekly and Cyclic field checks
 

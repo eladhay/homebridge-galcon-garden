@@ -113,9 +113,10 @@ def read_weekly(link, *, day_bits, before_status=None):
     return _read(link, program=True, day_bits=day_bits, before_status=before_status)
 
 
-def _read_program_pair(link, before_status):
+def _read_program_pair(link, before_status, *, rain_fields=False):
     samples = []
-    result = _read(link, program=True, observe_pair=samples.append, before_status=before_status)
+    result = _read(link, program=True, observe_pair=samples.append, before_status=before_status,
+                   rain_fields=rain_fields)
     pair, = samples
     return result, pair
 
@@ -140,7 +141,7 @@ def read_cycle_days(link, *, before_status=None, details=False):
     return result
 
 
-def read_stored_program(link, *, day_bits, before_status):
+def read_stored_program(link, *, day_bits, before_status, rain_fields=False):
     """Request status once, then compare both patterns against one idle pair.
 
     A unique match identifies a stored layout only. It cannot establish
@@ -151,8 +152,8 @@ def read_stored_program(link, *, day_bits, before_status):
     else:
         from calendar_reader import cycle_counter_observation, cycle_settings_estimate, weekly_estimate
     _check_day_bits(day_bits)
-    check(callable(before_status), 'observation-mode')
-    result, pair = _read_program_pair(link, before_status)
+    check(callable(before_status) and type(rain_fields) is bool, 'observation-mode')
+    result, pair = _read_program_pair(link, before_status, rain_fields=rain_fields)
     # Only a decoder's rejection is a non-match. Never catch an I/O failure
     # or invoke a second reader to choose between the two formats.
     patterns = []
@@ -202,7 +203,11 @@ def weekly_candidate(frame):
 
 
 def _read(link, *, program, day_bits=None, before_status=None, observe_pair=None,
-          observe_hold=None):
+          observe_hold=None, rain_fields=False):
+    check(type(rain_fields) is bool, 'observation-mode')
+    if rain_fields:
+        check(program is True and callable(before_status) and callable(observe_pair)
+              and day_bits is None and observe_hold is None, 'observation-mode')
     # Pair observers consume both actual replies in memory.
     # No raw program or caller output is included in the returned report.
     if observe_hold is not None:
@@ -309,8 +314,17 @@ def _read(link, *, program, day_bits=None, before_status=None, observe_pair=None
                 status_req=struct.pack('<BH',10,status)
                 status_by=deadline
                 if before_status is not None:
+                    if rain_fields:
+                        began=time.monotonic()
                     status_by=before_status(link,session,deadline)
                     check(type(status_by) in (float,int) and 0<status_by<=deadline,'status-window')
+                    if rain_fields:
+                        # The requested session refresh was the last packet.
+                        # Preserve its original ACK and connection budgets.
+                        ack=link.received_at
+                        check(began<=ack<began+2.2 and ack+1.2<=time.monotonic(),'refresh-window')
+                        deadline=min(deadline,began+5.3,ack+3.7)
+                        status_by=min(status_by,deadline)
                 prior=att(link,status_req,status_by)
             if observe_hold is not None:
                 # A suspension could change the normal idle tag. Only the
@@ -344,14 +358,41 @@ def _read(link, *, program, day_bits=None, before_status=None, observe_pair=None
                 else:
                     from calendar_reader import weekly_observation
                 candidate=dict(verified=False, program=weekly_observation(first,day_bits=day_bits))
-            getattr(link,'settle',time.sleep)(1.4)
+            if rain_fields:
+                # This is a READ of the control characteristic. The only
+                # earlier request beyond reads was the session refresh.
+                program_at=time.monotonic()
+                query_field=struct.pack('<BH',10,control)
+                field=att(link,query_field,deadline)
+                check(len(field)==7,'field-length')
+                if any(field):
+                    raise UnconfirmedStatus('stored-control')
+                field_at=time.monotonic()
+                check(field_at+.7<deadline,'field-window')
+                link.settle(.7)
+                check(time.monotonic()>=field_at+.7,'field-gap')
+                other=att(link,query_field,deadline)
+                check(len(other)==7,'field-length')
+                if other!=field:
+                    raise UnconfirmedStatus('changed-control')
+                remaining=program_at+1.4-time.monotonic()
+                if remaining>0:
+                    check(program_at+1.4<deadline,'program-window')
+                    link.settle(remaining)
+                check(time.monotonic()>=program_at+1.4,'program-gap')
+            else:
+                getattr(link,'settle',time.sleep)(1.4)
             second=att(link,req,deadline)
             check(second==first,'inconsistent-program')
             if needs_idle:
                 # A hold can leave both program samples unchanged. Recheck
                 # before releasing either sample, without another refresh
                 # or extending the original deadline. Status may be cached.
-                _require_idle(att(link,status_req,deadline))
+                tail=att(link,status_req,deadline)
+                _require_idle(tail)
+                if rain_fields:
+                    check(tail==prior,'inconsistent-status')
+                    r['clear_samples']=2
             if observe_pair is not None:
                 observe_pair((first, second))
             r.update(candidate,layout=True,step='program',reads=2)

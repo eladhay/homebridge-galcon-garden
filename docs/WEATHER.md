@@ -219,6 +219,29 @@ node /path/to/node_modules/homebridge-galcon-garden/tools/check-saved-rain.cjs -
 
 If setup fails, check the installed version, permissions, saved profile and history in Plugin Config. If the timer cannot be confirmed, check the program and any pause in Galcon BT. The tool never falls back to a draft, retries the forecast or moves the check to a later start. A missed check gives no advice.
 
+### Review one possible skip
+
+**This optional check cannot change watering.** Use the [same installed plugin and preparation](#check-a-saved-plan-with-plugin-config-closed), including **Status only**. Allow at least 91 minutes before the next saved start. The check must fall on the same garden date as the planned start. Choose one command.
+
+**Today**
+
+~~~sh
+node /path/to/node_modules/homebridge-galcon-garden/tools/check-saved-rain.cjs --review-once
+~~~
+
+**Tomorrow**
+
+~~~sh
+node /path/to/node_modules/homebridge-galcon-garden/tools/check-saved-rain.cjs --review-tomorrow
+~~~
+
+1. Review the timer ending, garden time zone, next start and threshold. The planner checks two possible meanings of one day, until the next local midnight and for 24 hours. Both must cover only the selected start, leave time for its entire run and agree on the following start.
+2. Enter the city area only if you want weather. Review the rounded location and the check time. Open-Meteo sees that area, weather parameters and the server’s network address. Type `REVIEW ONCE` to agree, or press Return to cancel. One approval covers one forecast.
+3. Leave the terminal open, the timer idle and Galcon BT disconnected. Garden checks the saved plan about 90 minutes before the start. It compares the stored program, idle status and seven control positions twice on one connection. If these checks pass, Garden rechecks local settings and requests the forecast.
+4. Below the threshold, the check ends. If the threshold is met, two new connections compare the same fields again using the original forecast. Each connection can briefly delay other timer requests. Control+C cancels pending work. A request that already left the host cannot be withdrawn.
+
+**Three matches** mean that all three comparisons agreed. The active mode, actual expiry and water flow remain unverified. A previous Rain Off command can leave a value behind even after the pause ends. If a check stops, verify Rain Off and the next irrigation in Galcon BT without changing a pause you do not recognize. No pause is applied, edited or cancelled by this check.
+
 ### What leaves your device
 
 Open-Meteo receives latitude and longitude rounded to one decimal place, forecast parameters and your IP address. Its [privacy policy](https://open-meteo.com/en/terms) says troubleshooting logs may contain coordinates and are deleted after 90 days. Choose a nearby town if you prefer, or use sample weather without sharing an area. The request excludes your schedule, timer identifiers and draft filename. The installed editor requests a seven-day forecast from a sandboxed browser frame without cookies or a referrer. Garden compares the response locally. A forecast grid point more than 25 km from the rounded request requires review.

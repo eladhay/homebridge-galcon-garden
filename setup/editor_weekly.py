@@ -2,8 +2,9 @@
 
 The UI server checks the saved link and access mode before launching this
 helper. The stored program and countdown views also accept manual access.
-The three *-status estimates request status once before reading
-the program. The --program-status and --rain-status checks can reopen a lost
+The *-status estimates request status once before reading the program.
+Only --rain-plan-status also reads the seven control positions twice.
+The stored program and --rain-status checks can reopen a lost
 initial connection once before discovery. Matching samples can still be stale.
 The idle, countdown and rain checks request status once and never read a
 program. The rain indicator cannot authorize control or verify a pause.
@@ -30,6 +31,7 @@ ESTIMATES = {
     '--weekly-status': dict(request_status=True),
     '--cycle-days-status': dict(cycle_days=True, request_status=True),
     '--program-status': dict(stored=True, request_status=True),
+    '--rain-plan-status': dict(stored=True, request_status=True, rain_fields=True),
 }
 PROGRAM_REPORT = dict(verified=False, layout=True, step='program', reads=2, matches=4, chars=10)
 UNCONFIRMED = object()
@@ -85,7 +87,8 @@ def client_guard(weekly, fd):
     return check_client
 
 
-def estimate(weekly, data, fd, *, cycle_days=False, request_status=False, stored=False):
+def estimate(weekly, data, fd, *, cycle_days=False, request_status=False, stored=False, rain_fields=False):
+    weekly.require(type(rain_fields) is bool and (not rain_fields or stored is True))
     if stored:
         weekly.require(request_status is True and cycle_days is False)
     peer = binding(weekly, data)
@@ -121,7 +124,11 @@ def estimate(weekly, data, fd, *, cycle_days=False, request_status=False, stored
                 link = RequestedLink(link.link, link.worker, link.reader)
             try:
                 if stored:
-                    result = read_stored_program(link, day_bits=tuple(range(7)), before_status=refresh)
+                    if rain_fields:
+                        result = read_stored_program(link, day_bits=tuple(range(7)), before_status=refresh,
+                                                     rain_fields=True)
+                    else:
+                        result = read_stored_program(link, day_bits=tuple(range(7)), before_status=refresh)
                 elif cycle_days:
                     result = read_cycle_days(link, before_status=refresh, details=True)
                 else:
@@ -144,6 +151,9 @@ def estimate(weekly, data, fd, *, cycle_days=False, request_status=False, stored
     weekly.require(type(result) is dict)
     if stored:
         cycle_days = 'cycle_settings' in result
+    if rain_fields:
+        samples = result.pop('clear_samples', None)
+        weekly.require(type(samples) is int and samples == 2 and 'cycle_counter' not in result)
     fields = {'cycle_days', 'cycle_settings'} if cycle_days else {'program'}
     counter = stored and 'cycle_counter' in result
     if counter:
@@ -303,6 +313,9 @@ def main(args):
                 if line is UNCONFIRMED:
                     client_guard(weekly, fd)
                     return 77  # No output, timer state unconfirmed.
+                if flag == '--rain-plan-status':
+                    # A legacy estimate cannot be mistaken for a checked sample.
+                    line = b'Rain fields clear | ' + line
             else:
                 line = status_check(weekly, data, fd, countdown=flag == '--countdown', rain=flag == '--rain-status')
         except weekly.ReaderBusy:
@@ -310,7 +323,7 @@ def main(args):
         except weekly.ConnectionAttemptLost:
             return 76 if flag == '--time-idle' else 1
         except weekly.StoredConnectionLost:
-            return 76 if flag in ('--program-status', '--rain-status') else 1
+            return 76 if flag in ('--program-status', '--rain-status', '--rain-plan-status') else 1
         # One short pipe write after closing the channel. No buffered text
         # or diagnostics to flush if the UI already closed its end.
         if os.write(fd, line) != len(line):

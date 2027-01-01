@@ -2,7 +2,7 @@
 const {join,dirname,basename}=require('node:path')
 const {createInterface}=require('node:readline/promises')
 const {credit}=require('./forecast-client')
-const {savedCheck}=require('./saved-rain.cjs')
+const {savedCheck,verifyRainPlan}=require('./saved-rain.cjs')
 const {localReader}=require('./rain-reader.cjs')
 const root=dirname(__dirname)
 const installed=basename(dirname(root))==='node_modules'
@@ -14,6 +14,10 @@ const help=[
   'node '+command+' --saved-once'+target,
   'node '+command+' --tomorrow-once'+target,
   'Use --saved-once for today or --tomorrow-once for tomorrow in the garden time zone.',
+  'Read-only rain review for today or tomorrow',
+  'node '+command+' --review-once'+target,
+  'node '+command+' --review-tomorrow'+target,
+  'Allow at least 91 minutes. This mode checks the control field as well as the plan.',
   'Only the next saved start qualifies. Requires a matching installation, Status only',
   'and a linked rain history. Review the plan before entering a city.',
   'Press Return at either prompt to cancel. This check cannot change watering.'
@@ -52,14 +56,30 @@ function show(p){
   return [
     ...summary(p),
     'Check '+localTime(p).format(p.due),
+    ...(p.verifyRain?[
+      'Read-only review of one possible skip. Following start '+localTime(p).format(p.following)+'.',
+      'Garden will also check the rain fields. If wet, two more connections will check again.',
+      'Each connection can briefly delay another timer request.'
+    ]:[]),
     'Once only. Garden will compare the timer, then send the area '+p.area+' to Open-Meteo.',
     'The provider sees your IP address. No timer or plan is sent. Personal use only.',
     'This is advice only. Check the plan and time zone. Keep Galcon BT closed.',
-    'Type CHECK ONCE within one minute to agree, or press Return to cancel > '
+    'Type '+(p.verifyRain?'REVIEW ONCE':'CHECK ONCE')+' within one minute to agree, or press Return to cancel > '
   ].join('\n')
 }
 
 function describe(result){
+  if(result.state==='reviewed'){
+    const date=localTime(result)
+    return [
+      'Rain threshold reached for '+date.format(result.slot)+' · '+result.zone+'.',
+      result.mm+' mm counted · peak chance '+result.peak+'% · 12 full hours',
+      'Three stored-program comparisons matched. All rain field readings were clear.',
+      'Only this start falls in both windows, through local midnight or for 24 hours. Next planned start '+date.format(result.following)+'.',
+      'This cannot prove the active mode or when Rain Off would expire. Watering is unchanged.',
+      credit
+    ].join('\n')
+  }
   if(result.state==='advice'){
     return [(result.wet?'Rain threshold reached. Check Rain off and Status → Next irrigation in Galcon BT. A pause can affect multiple starts.':
       'Forecast below your rain threshold.'),
@@ -69,7 +89,7 @@ function describe(result){
   const message={
     setup:'Check the matching installation, Status only, saved plan, Rain advice and linked rain history.',
     installation:'The installed plugin could not be confirmed. Check the installation before a new review.',
-    start:'Check the next saved start in the garden time zone. Allow at least five minutes. Use --saved-once for today or --tomorrow-once for tomorrow.',
+    start:'Check the next saved start in the garden time zone. Allow at least five minutes for advice or 91 minutes for the one-day review.',
     area:'City entry expired or invalid. Use latitude, longitude with at most one decimal place.',
     review:'The local review expired or the saved settings changed.',
     unsupported:'Choose a single Weekly start or a three-day cycle starting on the selected date on the hour. Duration must be 1–59 minutes.',
@@ -85,7 +105,8 @@ function describe(result){
 }
 
 async function main(args){
-  if(args.length!==(installed?1:2)||!['--saved-once','--tomorrow-once'].includes(args[0])){
+  const verifyRain=['--review-once','--review-tomorrow'].includes(args[0])
+  if(args.length!==(installed?1:2)||(!verifyRain&&!['--saved-once','--tomorrow-once'].includes(args[0]))){
     console.log(help)
     return args.length?1:0
   }
@@ -100,8 +121,9 @@ async function main(args){
   for(const event of events)process.on(event,stop)
   terminal.once('SIGINT',stop).once('close',stop)
   try{
-    const result=await savedCheck({file,signal,tomorrow:args[0]==='--tomorrow-once',
-      readerOptions:localReader(installed?root:args[1],file,signal),
+    const run=verifyRain?verifyRainPlan:savedCheck
+    const result=await run({file,signal,tomorrow:['--tomorrow-once','--review-tomorrow'].includes(args[0]),
+      readerOptions:localReader(installed?root:args[1],file,signal,verifyRain),
       async chooseArea(plan){
         const prompt=AbortSignal.any([signal,AbortSignal.timeout(60000)])
         const input=await terminal.question(cityPrompt(plan),{signal:prompt})
@@ -109,12 +131,12 @@ async function main(args){
       },
       async confirm(plan){
         const prompt=AbortSignal.any([signal,AbortSignal.timeout(60000)])
-        const yes=await terminal.question(show(plan),{signal:prompt})==='CHECK ONCE'
+        const yes=await terminal.question(show(plan),{signal:prompt})===(verifyRain?'REVIEW ONCE':'CHECK ONCE')
         if(yes)console.log('Leave this terminal open. Plugin Config can stay closed. Control+C cancels a pending check.')
         return yes
       }})
     console.log(describe(result))
-    return result.state==='advice'?0:1
+    return ['advice','reviewed'].includes(result.state)?0:1
   }finally{
     stop()
     terminal.close()

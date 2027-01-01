@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.46 · Private candidate
+
+- The [one-day review](docs/WEATHER.md#review-one-possible-skip) checks a saved program and its rain fields before requesting a forecast. A wet result triggers two more read-only checks.
+- The terminal verifies saved profile revisions immediately before requesting weather. A late change ends the check.
+- Rain Off and the valve are unchanged. No automatic pause, recurring forecast or location is saved.
+
 ## 0.3.0-preview.44 · Source preview
 
 - Added [paired Apple Home results](docs/RELEASE.md#cold-visits-with-and-without-rain-off) from a single GL7001A with a one-day pause and with the pause clear.
