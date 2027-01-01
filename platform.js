@@ -618,10 +618,11 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
   }
   // Homebridge dispatches the fields of one read together. Give that batch
   // its own marker. A later request must not hide this read's timeout.
-  let batch
+  let batch,lastBatch
   function displayBatch() {
     if (!batch) {
-      batch={fault:false}
+      lastBatch={}
+      batch={fault:false,marker:lastBatch}
       queueMicrotask(()=>{batch=undefined})
     }
     return batch
@@ -644,14 +645,37 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
         !valve.closed && !valve.pending && !valve.stopWaiting &&
         !valve.latest?.active && !valve.programVeto
       const mayReopen=()=>unchanged() && !displayTimedOut && performance.now()<until
-      // Only a new GET from the same activity listener has a new budget.
+      // Only a new GET can receive a fresh reply budget.
       // The timed-out GET remains failed. Stop can use the radio throughout
       // the pause, and invalidates this request even if it finishes early.
+      // One overview may read both activity fields and then wait solely
+      // for events. The expired GETs stay failed. A single replacement
+      // must still have the same subscribed owner on both fields.
+      let eventsOnly=false
+      const waitingForEvents=worker=>{
+        if (!worker || !activity?.connection || displayBudget!==HOME_REPLY_MS ||
+            activity.group.marker!==lastBatch || secondRead) return false
+        const connection=activity.connection
+        try {
+          if (connection.handlingRequest!==false) return false
+          for (const field of [active,used]) {
+            const done=expiredActivity.get(field),read=pendingActivity.get(field)
+            if (done?.worker!==worker || done.connection!==connection ||
+                read?.worker!==worker || read.group!==activity.group || read.next ||
+                read.visit?.connection!==connection ||
+                subscription(field,read.visit)?.subscribed!==true) return false
+          }
+          return true
+        } catch { return false }
+      }
       const stillWaiting=(worker,limit)=>{
         if (!worker || !unchanged() || !displayTimedOut ||
             hadRun || published!==prior) return false
         const now=valve.clock()
         if (valve.manualVeto>now || valve.localVeto>now) return false
+        // Do not switch from the event-only case to a newer request
+        // during the transport pause or worker startup.
+        if (eventsOnly) return waitingForEvents(worker)
         const eligible=read=>{
           const {field,visit,until}=read
           const remaining=until-performance.now()
@@ -670,7 +694,9 @@ function bind(api, accessory, io, preferences, clock, log, persist, restored) {
           secondRead=next
           return true
         }
-        return false
+        if (!waitingForEvents(worker)) return false
+        eventsOnly=true
+        return true
       }
       // A slow opening may leave too little time for a direct answer.
       // Pin one authenticated listener from the original GET batch at

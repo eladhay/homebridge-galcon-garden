@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0-preview.61 · Source preview
+
+- After a slow Bluetooth opening fails, Garden can try once more for a Home overview that is still listening for both activity fields. The original read keeps its deadline. Only a fresh timer reading can clear the fault.
+- In [paired simulations](docs/RELEASE.md#when-bluetooth-drops-before-discovery), the same client received the updated valve state and remaining time without another read. Recovery on a real Apple Home visit remains unverified for this change.
+
 ## 0.3.0-preview.57 · Source preview
 
 - Plugin Config now explains a [pending rain check](docs/WEATHER.md#rain-check-pending) and keeps existing records intact. The warning cannot establish whether a timer received a request.

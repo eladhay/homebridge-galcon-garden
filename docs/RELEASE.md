@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.57`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime also used by previews 42, 43, 44, 46, 48 and 52. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
+**Source preview `0.3.0-preview.61`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime also used by previews 42, 43, 44, 46, 48 and 52. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
 
 ## Read-only rain review
 
@@ -256,6 +256,10 @@ The dashboard, Garden child bridge and Bluetooth timer can become unavailable in
 If a Bluetooth connection fails while it is still opening, Garden can try one replacement for a status read. For an ordinary connection loss after 1.2 seconds or a qualifying pending connection error after four seconds, Garden checks who is listening. Up to 6.45 seconds into the first attempt, an authenticated controller from that same request must still be listening for **Active** or **In Use**. Garden checks again before letting the replacement connect. A valve tap takes priority. This recovery path never repeats a timer request or a watering command.
 
 The first Home request keeps its 8.75-second deadline. A slow replacement can still supply a verified update after the request fails. In tests with disposable HomeKit pairings, the simulator reported two kinds of connection loss at 5.4 seconds. In each case the listener received the fresh countdown after its request timed out, without a second read from the client. A real connection failure can have a different cause. Check Apple Home separately.
+
+**After the first read times out**, a controller can continue listening without asking again. If the pending Bluetooth connection then fails before discovery, Garden can try one more connection to read status. The same authenticated connection must have requested **Active** and **In Use** together and still be listening for both after the reply. A later valve display read has its own eligibility rules. The extra attempt can take more time on the radio. It never repeats a watering command.
+
+**Simulated results.** A disposable HomeKit client made one overview request. Its three fields all timed out. In two tests the worker then reported a pending connection failure, at 11.2 and 11.6 seconds. After the replacement connected, the same client received the current activity and remaining time. The first test reported idle and the second reported 58 seconds remaining. Both Homebridge 2.5.1 and 2.6.0 passed. This check used a simulated timer. It cannot establish Bluetooth range, the reason for a particular failure or what Apple Home will display.
 
 ### When a controller misses an update
 

@@ -21,13 +21,15 @@ async function run() {
   process.umask(0o077)
   const storage = process.env.HOME
   const setup=process.env.SOCKET_MODE==='setup'
-  assert.ok(setup || ['shared','separate','controls','race','late','resident','resident-manual','returning','monitor','fault-return','pending','pending-listener','pending-event','pending-recovery','pending-second','pending-reader','ordinary-reader'].includes(process.env.SOCKET_MODE))
+  assert.ok(setup || ['shared','separate','controls','race','late','resident','resident-manual','returning','monitor','fault-return','pending','pending-listener','pending-event','pending-recovery','pending-second','pending-reader','ordinary-reader','lost-idle','lost-manual'].includes(process.env.SOCKET_MODE))
   const second=process.env.SOCKET_MODE==='pending-second'
   const recovery=second || process.env.SOCKET_MODE==='pending-recovery'
   const ordinary=process.env.SOCKET_MODE==='ordinary-reader'
   const slowReader=ordinary || process.env.SOCKET_MODE==='pending-reader'
   const pendingEvent=slowReader || process.env.SOCKET_MODE==='pending-event'
-  const pending=slowReader?5400:process.env.SOCKET_MODE==='pending'?2000:(recovery || pendingEvent || process.env.SOCKET_MODE==='pending-listener')?3600:0
+  const runningLoss=process.env.SOCKET_MODE==='lost-manual'
+  const overviewLoss=runningLoss || process.env.SOCKET_MODE==='lost-idle'
+  const pending=overviewLoss?(runningLoss?11600:11200):slowReader?5400:process.env.SOCKET_MODE==='pending'?2000:(recovery || pendingEvent || process.env.SOCKET_MODE==='pending-listener')?3600:0
   const race=process.env.SOCKET_MODE==='race'
   const manualReader=process.env.SOCKET_MODE==='resident-manual'
   const returning=process.env.SOCKET_MODE==='returning'
@@ -682,6 +684,38 @@ async function run() {
       assert.equal(p.valve.latest?.mode,second?'manual':'idle')
       assert.equal(fault.value,0)
       assert.equal(visits,second?2:3)
+      assert.equal(disconnects,0)
+      assert.deepEqual(warnings.splice(0).map(iid=>index({aid:a.aid,iid})).sort(),[0,1,2])
+      return
+    }
+    if (overviewLoss) {
+      phase='overview'
+      assert.ok(overviewOnly && !recovery)
+      assert.equal(p.valve.snapshot()?.mode,'idle')
+      assert.deepEqual(workerTrace,['open','status'])
+      io.release(io.child)
+      offset+=180000
+      assert.equal(p.valve.displayIdle(),null)
+      const began=performance.now()
+      await checkRead(true)
+      const replyMs=performance.now()-began
+      assert.ok(replyMs>=8750 && replyMs<pending)
+      assert.deepEqual(workerTrace,['open','status','open'])
+      assert.deepEqual(events,[])
+      assert.ok(subscribed.isAuthenticated() && subscribed.handlingRequest===false)
+      assert.equal(service.getCharacteristic(h.Characteristic.StatusFault).value,1)
+      // The original pending connection loss occurs well after the GET reply.
+      // Permit no other GET, write or client connection to repair this display.
+      const end=began+pending+4000
+      while(events.length<3 && performance.now()<end)await sleep(25)
+      assert.ok(performance.now()<end)
+      await sleep(400)
+      assert.deepEqual(workerTrace,['open','status','open','open','status'])
+      const wanted=runningLoss?[[0,58],[1,1],[2,1]]:[[0,0],[1,0],[2,0]]
+      assert.deepEqual(events.slice().sort(),wanted)
+      assert.equal(p.valve.snapshot()?.mode,runningLoss?'manual':'idle')
+      assert.equal(service.getCharacteristic(h.Characteristic.StatusFault).value,0)
+      assert.equal(visits,1)
       assert.equal(disconnects,0)
       assert.deepEqual(warnings.splice(0).map(iid=>index({aid:a.aid,iid})).sort(),[0,1,2])
       return

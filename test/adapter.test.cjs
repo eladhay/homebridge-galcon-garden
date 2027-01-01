@@ -3536,3 +3536,134 @@ for (const reason of ['pending-connect-lost','connect-lost']) {
     }
   })
 }
+
+// All connections, times and radio behavior here are simulated.
+async function overview(x,why,delay){
+ x.io.release(x.io.child)
+ x.arm('stall','prepare')
+ x.reader.handlingRequest=true
+ if(why==='not subscribed')x.leave()
+ const first=x.fetch('Active')
+ if(why==='separate batch')await defer()
+ const read=why==='only'?null:x.fetch('InUse',why==='other socket'?x.client():x.reader)
+ await defer();await defer()
+ assert.deepEqual(x.trace,['prepare'])
+ x.advance(8750)
+ x.expireFirst()
+ if(read)x.expireFirst()
+ assert.equal(await first,x.failure)
+ if(read)assert.equal(await read,x.failure)
+ x.reader.handlingRequest=why==='draining'
+ assert.equal(x.v.snapshot(),null)
+ if(why==='not subscribed')x.listen()
+ if(why==='left')x.leave()
+ if(why==='revoked')x.revoke()
+ if(why==='program')x.v.programVeto={}
+ if(why==='manual')x.v.manualVeto=x.v.clock()+12000
+ if(why==='local')x.v.localVeto=x.v.clock()+12000
+ if(why==='tapped')await assert.rejects(x.set(1))
+ if(why==='no drain evidence')delete x.reader.handlingRequest
+ if(why==='unsubscribed'){
+  x.ch('Active').emit('unsubscribe')
+  x.ch('Active').emit('subscribe')
+ }
+ const extra=why==='different reader'&&x.fetch('Active',x.client())
+ x.advance(delay-8750)
+ const issue={'ambiguous':'connect-lost','profile':'att-denied','timeout':'connect-timeout','generic':'link-transient'}[why]
+ await x.lose(issue)
+ assert.equal(x.v.snapshot(),null)
+ assert.equal(x.ch('StatusFault').value,1)
+ return {extra}
+}
+for(const [why,ms] of Object.entries({
+ 'idle':11200,'running':11600,'limit':12750,'over budget':12751,'only':11300,'other socket':9900,
+ 'separate batch':11700,'no drain evidence':11700,'draining':11600,'not subscribed':9800,
+ 'left':11600,'revoked':11600,'manual':10800,'program':11000,'local':12000,'tapped':10700,
+ 'unsubscribed':11700,'different reader':10100,'timeout':11600,'generic':11100,'profile':11200,
+ 'ambiguous':11100,'pause revoke':11700,'pause unsubscribe':11200,'pause leave':11600,
+ 'pause veto':11100,'pause tap':11700,'pause replace':11200,'pause shutdown':11500,
+ 'wake late':11300,'backwards':11600,'second failure':11600,'stop':11600,'stale reply':11600
+})){
+ test('two subscribed fields with no second GET · '+why,async()=>{
+  await pendingVisit(async x=>{
+   const {extra}=await overview(x,why,ms)
+   if(why==='running')x.manual()
+   if(why==='pause revoke')x.revoke()
+   if(why==='pause leave')x.leave()
+   if(why==='pause unsubscribe'){
+     x.ch('InUse').emit('unsubscribe')
+     x.ch('InUse').emit('subscribe')
+   }
+   if(why==='pause veto')x.v.programVeto={}
+   if(why==='pause tap')await assert.rejects(x.set(1))
+   if(why==='pause shutdown')x.v.close()
+   const later=why==='pause replace'&&x.fetch()
+   if(['second failure','stale reply'].includes(why))x.arm('stall','prepare')
+   if(why==='stop'){x.manual(); await x.set(0)}
+   x.advance(why==='wake late'?301:why==='backwards'?-1:180)
+   if(why==='second failure'||why==='stale reply'){
+     await x.replacement()
+     const failed=x.io.child
+     await x.lose()
+     if(why==='stale reply')failed.stdout.write('{"ready":true}\n{"mode":"idle","seconds":0}\n')
+   }
+   if(extra)assert.equal(await extra,x.failure)
+   if(later)assert.equal(await later,x.failure)
+   await new Promise(r=>setTimeout(r,260))
+   await defer()
+   if(why==='stop'){
+    assert.deepEqual(x.trace,['prepare','prepare','sample','stop','sample'])
+    assert.equal(x.v.snapshot()?.mode,'idle')
+   }else if(['idle','running','limit'].includes(why)){
+    assert.deepEqual(x.trace,['prepare','prepare','sample'])
+    assert.equal(x.v.snapshot()?.mode,why==='running'?'manual':'idle')
+    assert.equal(x.ch('Active').value,Number(why==='running'))
+    assert.equal(x.ch('InUse').value,Number(why==='running'))
+    assert.equal(x.ch('StatusFault').value,0)
+   }else{
+    assert.deepEqual(x.trace,['second failure','stale reply'].includes(why)?['prepare','prepare']:['prepare'])
+    assert.equal(x.v.snapshot(),null)
+    assert.equal(x.ch('StatusFault').value,1)
+   }
+  })
+ })
+}
+
+for(const edge of ['stop running','stop idle','stop lose','disconnect','disconnect fail','shutdown','start','lost after start']){
+ test('already admitted event replacement · '+edge,async()=>{
+  await pendingVisit(async x=>{
+   await overview(x,'idle',11500)
+   x.arm('stall','prepare')
+   x.advance(180)
+   await x.replacement()
+   assert.deepEqual(x.trace,['prepare','prepare'])
+   assert.equal(x.v.snapshot(),null)
+   const start=edge==='start'||edge==='lost after start'
+   const stop=edge.startsWith('stop')
+   const lost=edge==='stop lose'||edge==='disconnect fail'||edge==='lost after start'
+   if(edge==='stop running'||edge==='stop lose')x.manual()
+   if(edge.startsWith('disconnect')){
+    x.leave();x.revoke()
+    x.ch('Active').emit('unsubscribe')
+    x.ch('InUse').emit('unsubscribe')
+   }
+   const stops=stop?Promise.allSettled([x.set(0),x.set(0)]):null
+   if(stop||start)await assert.rejects(x.set(1))
+   if(stop){await defer();assert.equal(x.v.pending?.kind,'stop')}
+   if(edge==='shutdown')x.v.close()
+   else if(lost)await x.lose()
+   else x.io.child.stdout.write('{"ready":true}\n')
+   if(stop)for(const result of await stops)assert.equal(result.status,lost?'rejected':'fulfilled')
+   await defer();await defer()
+   await new Promise(r=>setTimeout(r,245))
+   assert.equal(x.trace.includes('start'),false)
+   if(edge==='shutdown'||lost){
+    assert.deepEqual(x.trace,['prepare','prepare'])
+    assert.equal(x.v.snapshot(),null)
+   }else{
+    assert.deepEqual(x.trace,edge==='stop running'?['prepare','prepare','sample','stop','sample']:['prepare','prepare','sample'])
+    assert.equal(x.v.snapshot()?.mode,'idle')
+   }
+  })
+ })
+}

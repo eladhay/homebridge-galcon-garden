@@ -390,7 +390,8 @@ class Adapter {
       // A pre-discovery loss can still leave time for one replacement.
       // Past the usual cutoff, require the original activity subscriber
       // and reserve two seconds for a reply. Only pending failures can
-      // qualify under the separate second-read rule after the deadline.
+      // qualify after the deadline. The platform must verify a second
+      // request or both original subscriptions waiting for events.
       const ownReader=pending ? later && !repeat && lostAt>4000 : lostAt>1200
       const cutoff=repeat ? HOME_REPLY_MS+4000 :
         ownReader ? HOME_REPLY_MS-READER_RESERVE_MS-REOPEN_GRACE_MS :

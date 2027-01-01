@@ -23,7 +23,7 @@ Place the Linux host in a sheltered spot with stable power, a network connection
 
 ### Install from source for UI X
 
-These steps build `0.3.0-preview.57` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
+These steps build `0.3.0-preview.61` from a reviewed source copy. The npm package remains private. You can [try the editor offline](../README.md#try-the-editor-offline) without installing Homebridge. Use an isolated Linux test instance with Homebridge, npm and Homebridge UI X already available, a separate storage folder, a unique bridge identity and unused ports.
 
 From the root of a reviewed source copy, the following commands build and install a local archive under your home directory. Use the account that runs the test processes. If a command fails, stop and inspect the error.
 
@@ -298,6 +298,8 @@ A fresh bridge reading and an unavailable Home tile can coexist. Check Bluetooth
 ### When Home shows No Response
 
 Check actual flow first. Leave the valve controls alone while investigating and keep the pairing.
+
+If the first read times out, leave the overview open for a minute. Garden can make [one more connection attempt](RELEASE.md#when-bluetooth-drops-before-discovery) for a controller that is still listening. Opening details can request a separate reading. If the warning persists, check the connection before using the valve. An earlier Off display may be out of date.
 
 1. Try the usual dashboard from the phone’s home Wi-Fi. If a computer also has Ethernet, its working dashboard can use a different path. If the phone cannot load the page, confirm the server has power and check wireless access to it before changing the plugin. A dashboard timeout alone cannot identify a Bluetooth problem.
 2. If the dashboard loads, check that the Garden child bridge is running. A working dashboard alone cannot confirm that the child is responding.

@@ -25,8 +25,8 @@
   "homebridge-ui/vendor/plugin-ui-utils.mjs": "b133998b25c0b5245d28c07904f9effce942c2f236bf9bec92528d7e281e3e62",
   "homebridge-ui/weekly.js": "26f4ee9c94eda2683b1a7c9d402b694058c48adc856fd71d78f153aee9a53ebe",
   "index.js": "3f4c893a4dfa8006de0ed6f557f9d24aa6655d3a3655d035f279264ff904e0c3",
-  "package.json": "f179a4fcbe6e67dba7ab00dfc12813db2ecccbb3032bc1fff7cf78f6578c31df",
-  "platform.js": "d219712b82e5a395654f1515b7cf7126de34cc204db730bdae150e30a56a31c8",
+  "package.json": "1ecc03ea0b954043e752ffa697a8de7fa1d8056984456a01d742f26cece74d43",
+  "platform.js": "34e700834a668a0f915f4f72608b939572d4e0d083fb91671078a8cfda891141",
   "schedule/program_change.py": "07996c819a813d1834b472529191e4b3967f5391c0730ac74a2d8e8f4a4d24af",
   "schedule/program_dashboard.py": "fc297a5b6b547b159e5ab1a4262bdaecb98ab7413d401bfab38f51da54d6bb82",
   "schedule/program_editor.py": "f3a67e4db551d39677e01cf5c99df2a0f0824724de3d49795805bea034e4ae7d",
@@ -46,7 +46,7 @@
   "tools/forecast-client.js": "f1685806fea18ac082849277db71c2ab15eac9575562ba8fb19f679c7eae44c5",
   "tools/rain-reader.cjs": "edb471550e0cf5acff8b1297c6c6f93d71f0675f81b0c0fcaace72a750205f3e",
   "tools/saved-rain.cjs": "17bce2d174ece9bf4276cade1a3a7c535ca660272f8227f45a5a83af5ceac94b",
-  "transport.js": "492922b15e51f14782d435f7f7ebdac9f0db4fe719c8c2830685a5628efe4a73",
+  "transport.js": "efcc5bf9f5d47c271a14f6274521c7f1be0331a6d90de9e8e683aadb5efb75ef",
   "transport.py": "345473e33e86cedb2c5c39e7aa8251c202657c6ae4459232bc65a96438555170",
   "valve.js": "3ad4de597ad327cec3847ba214c5b35be98869701ecfe1768038fd8d4ab5bb9a"
 }

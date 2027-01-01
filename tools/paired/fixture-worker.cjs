@@ -110,7 +110,9 @@ const address=Array(6).fill('C2').join(':')
 module.exports.identity=createHash('sha256').update('public-'+address).digest('hex')
 module.exports.pending=function pending(now,trace,lossMs,hold,recovery,second,ordinary=false) {
   assert.ok(!ordinary || (lossMs===5400 && !recovery && !second))
-  assert.ok(lossMs===2000 || lossMs===3600 || lossMs===5400)
+  const overviewLoss=lossMs===11200 || lossMs===11600
+  assert.ok(lossMs===2000 || lossMs===3600 || lossMs===5400 || overviewLoss)
+  if(overviewLoss)assert.ok(!ordinary&&!hold&&!recovery&&!second)
   const file=require.resolve('../../transport.js')
   const mod={exports:{}}
   const host={platform:'linux',getuid:()=>1000,env:{}}
@@ -150,13 +152,13 @@ module.exports.pending=function pending(now,trace,lossMs,hold,recovery,second,or
         if(trace.length===3)return reply({error:ordinary?'connect-lost':'pending-connect-lost'},lossMs)
         assert.equal(trace.length,4)
         if(hold)return hold.then(()=>reply({ready:true},0))
-        return reply({ready:true},2200)
+        return reply({ready:true},overviewLoss?100:2200)
       }
       assert.deepEqual(msg,{action:'sample'})
       trace.push('status')
       if(trace.length===2)return reply({mode:'idle',seconds:0},0)
       assert.equal(trace.length,second?4:5)
-      if(recovery && !second)return reply({mode:'idle',seconds:0,sampleMs:1400},1450)
+      if(lossMs===11200 || (recovery && !second))return reply({mode:'idle',seconds:0,sampleMs:1400},1450)
       reply({mode:'manual',seconds:58,sampleMs:1400},1450)
     })
     return worker
