@@ -12,6 +12,12 @@ const source=dirname(__dirname)
 const pkg=require('../package.json')
 const installed=basename(dirname(source))==='node_modules'
 const inventoryName='tools/rain-files.json'
+const members=Object.freeze(['package.json',...pkg.files])
+const directories=new Set(members.flatMap(file=>{
+  const parts=file.split('/')
+  return parts.slice(0,-1).map((_,i)=>parts.slice(0,i+1).join('/'))
+}))
+const maximumRetainedBytes=2*1024*1024
 // Keep the original build inventory for the whole appointment. This detects
 // mixed versions and updates, not the authenticity of a downloaded package.
 const inventory=Object.freeze(require('./rain-files.json'))
@@ -24,6 +30,15 @@ const options={cwd:'/',env:{PATH:'/usr/bin:/bin',LC_ALL:'C'},shell:false}
 // The installed command can only use its own plugin tree. A checkout
 // additionally compares those bytes to the separate trusted source copy.
 function verifyInstalled(root,file){
+  inspectInstalled(root,file,null)
+}
+
+// A reader owns one private reference for the lifetime of a review. On
+// the first complete visit, verify each code input against the package
+// manifest. Every later visit still checks the whole tree and reads every
+// code input. Compare the new bytes with the verified bytes exactly.
+// Never remember a user's settings, permissions or household data here.
+function inspectInstalled(root,file,previous){
   if(installed)check(root===source)
   const uid=process.getuid()
   check(process.platform==='linux'&&uid>0&&uid===process.geteuid()&&
@@ -42,12 +57,14 @@ function verifyInstalled(root,file){
       if(p==='/')break
     }
   }
-  const expected=new Set(['package.json',...pkg.files])
+  const expected=new Set(members)
+  const remember=previous===undefined ? new Map() : null
+  let size=0
   function verify(dir=''){
     for(const name of fs.readdirSync(join(root,dir))){
       const relative=join(dir,name),path=join(root,relative),s=trusted(path)
       if(s.isDirectory()){
-        check(pkg.files.some(item=>item.startsWith(relative+'/')))
+        check(directories.has(relative))
         verify(relative)
       }else{
         check(expected.delete(relative)&&s.isFile()&&s.nlink===1)
@@ -56,7 +73,15 @@ function verifyInstalled(root,file){
           check(s.size>0&&s.size<=4194304)
           const data=fs.readFileSync(path)
           if(relative===inventoryName)check(data.equals(encoded))
-          else check(createHash('sha256').update(data).digest('hex')===inventory[relative])
+          else if(previous?.has(relative)){
+            check(data.equals(previous.get(relative)))
+          }else{
+            check(createHash('sha256').update(data).digest('hex')===inventory[relative])
+            if(remember&&size+data.length<=maximumRetainedBytes){
+              remember.set(relative,data)
+              size+=data.length
+            }
+          }
           if(!installed)check(data.equals(fs.readFileSync(join(source,relative))))
         }
       }
@@ -64,14 +89,18 @@ function verifyInstalled(root,file){
   }
   verify()
   check(!expected.size)
+  return remember??previous
 }
 
 function localReader(root,file,signal,verifyRain=false){
   check(typeof verifyRain==='boolean')
   const flag=verifyRain?'--rain-plan-status':'--program-status'
+  let reference
   function validate(){
     signal.throwIfAborted()
-    verifyInstalled(root,file)
+    const checked=inspectInstalled(root,file,reference)
+    signal.throwIfAborted()
+    reference=checked
     return true
   }
   function launch(path,msg){

@@ -1,10 +1,18 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.46`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime shared by previews 42 through 44. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
+**Source preview `0.3.0-preview.48`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime also used by previews 42, 43, 44, 46 and 48. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
 
 ## Read-only rain review
 
 The [terminal review](WEATHER.md#review-one-possible-skip) uses separate connections before and after a wet forecast. Test it on a linked, idle timer with matching settings. Check a change during the forecast, a retained control value, a previous pause, a cancellation and a timeout on either additional connection in simulation. A matched review cannot set a pause. Native automatic skips and protection against a replacement pause remain release requirements.
+
+### What has been tested
+
+A temporary read-only helper used the packaged Python reader on one GL7001A. On two independent connections, the stored Weekly program matched six times. All eight status readings showed idle with no rain pause. All six reads of the seven control positions were clear. This checked the reader on a real timer with no weather request.
+
+A separate Linux rehearsal used the preview.48 verifier on a temporary installation with a fictional timer, example weather and scripted approvals. It checked the package again during a simulated decision. Both ordinary examples finished within the test deadline. An extra delay prevented the simulated command. Bluetooth and external connections were disabled for that rehearsal.
+
+The automatic control experiment is separate from this package. It has not established safe handling of another operator changing Rain Off at the same time. A matching number of days cannot identify who set a pause. Use Galcon BT to check an existing pause before making any change.
 
 ## Weekly and Cyclic field checks
 

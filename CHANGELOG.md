@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.3.0-preview.46 · Private candidate
+## 0.3.0-preview.48 · Source preview
+
+- The terminal verifies package code against its manifest at the start of a review. Later checks reread those files and compare their bytes with the verified copies. Each new review starts fresh.
+- Added [reader and timing evidence](docs/RELEASE.md#what-has-been-tested), including a real program comparison and a separate rehearsal using fictional weather and a simulated timer.
+- The installed plugin continues to provide rain advice only. The valve runtime and pairing behavior are unchanged.
+
+## 0.3.0-preview.46 · Source preview
 
 - The [one-day review](docs/WEATHER.md#review-one-possible-skip) checks a saved program and its rain fields before requesting a forecast. A wet result triggers two more read-only checks.
 - The terminal verifies saved profile revisions immediately before requesting weather. A late change ends the check.

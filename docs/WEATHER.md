@@ -191,6 +191,8 @@ node tools/rain-advice.cjs --city --draft Garden-weekly-draft.json --save-foreca
 
 The installed plugin includes a command for one forecast. Run it yourself in a private Linux terminal on the Homebridge server. It reads the saved plan, so unsaved edits in the browser will not appear. It cannot pause, start or stop watering. Starting or restarting Homebridge never schedules a check.
 
+The terminal checks the installation before using it. During this one review it keeps a verified copy of package code in memory and compares the files again. It rereads the saved settings from disk. If the installation changes, let the review stop. Finish the update and start a new review only after checking the saved plan again.
+
 1. Use a linked timer with **Status only**, **Rain advice** enabled and a [linked rain history](#local-rain-history). Resolve any [interrupted save](RELEASE.md#read-an-interrupted-return) first. Keep Galcon BT disconnected and the timer idle.
 2. Find the **next saved start** in the garden time zone. It must be today or tomorrow and at least five minutes away. Duration must be 1–59 minutes. Weekly supports one enabled start from 01:00 through 23:59. Cyclic requires a three-day interval with the first date on the selected day and a start on the hour from 01:00 through 23:00.
 3. As the ordinary Homebridge account, open the storage directory containing `config.json`. Use the installed copy on this server. Choose **one** command and replace `/path/to/node_modules` with its absolute directory. You do not need the source checkout. Do not use sudo.
