@@ -88,7 +88,13 @@ for(const manual of [false,true])
 
 for(const [why,scenario,state='blocked'] of [
   ['expired read',{elapsed:50000}],['implausibly fast read',{elapsed:2599}],
-  ['no link',{code:76,text:''}],['possible hold',{code:77,text:''},'possible-pause'],
+  ['no link',{code:76,text:''},'no-link'],
+  ['busy reader',{code:75,text:''},'reader-busy'],
+  ['connection error with output',{code:76}],
+  ['busy error with output',{code:75}],
+  ['connection failure after expiry',{code:76,text:'',elapsed:50000}],
+  ['cancel during connection failure',{code:76,text:'',cancel:true}],
+  ['possible hold',{code:77,text:''},'possible-pause'],
   ['nonempty hold refusal',{code:77}],
   ['different duration',{text:line.replace('10 min','11 min')}],
   ['extra reply',{text:line+line}],['cancel before a valid reply',{cancel:true}]

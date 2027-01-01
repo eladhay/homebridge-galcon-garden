@@ -54,6 +54,8 @@ The screenshots use fictional settings in the installed editor. The examples swi
 
 **If the review stops**
 
+- **Garden could not confirm a Bluetooth connection** means the connection failed or the opening check ran out of time. It sent no status request on that attempt. Close Galcon BT, check the server’s Bluetooth range and start a new review when the timer is free. The saved schedule and Rain Off state are still unconfirmed.
+- **The timer reader is busy or unavailable** means Garden could not confirm it had access to the reader. If another check or update is running, wait for it to finish. This message does not tell you whether water is flowing. The review ends without sharing the area.
 - **No fresh match** means Garden could not confirm the saved plan against the timer. Compare the duration, days and start times. Leave the program unchanged while you check.
 - **No area shared** can appear if someone saves the profile again after the match. Reopen the saved settings and start a new review. Your previous consent has cleared.
 
@@ -216,6 +218,8 @@ node /path/to/node_modules/homebridge-galcon-garden/tools/check-saved-rain.cjs -
 **Checking tomorrow morning?** For a 07:00 start, leave the terminal open overnight. At 06:30 in the garden time zone, Garden checks the saved settings, history and timer again. A Cyclic plan must now report a first start today. If it still reports tomorrow, Garden stops before sharing the area. The check also stops if the next start is still today when you book it, the plan changes, the clocks disagree across midnight or the server wakes too late. It never moves your approval to a different start.
 
 **Read the result here.** Garden counts [12 complete forecast hours](#how-the-rain-rule-works) for this start. If the threshold is met, review **Rain off** and **Status → Next irrigation** in Galcon BT before deciding. A pause may cover several starts. Keep any intended pause in place.
+
+**If the Bluetooth connection is unconfirmed or the reader is unavailable**, the terminal stops the review. When this happens on the first comparison, there is no forecast request. A later comparison in the one-day review happens after the weather request. Check the terminal message before deciding whether to share the area again. A failed comparison says nothing about whether watering is paused.
 
 **If an update interrupts the check**, wait for the installation to finish and review the new build before deciding again. The command compares the installed files with a list of expected checksums before reading the timer and again before sending the area. A mismatch ends this check. A request that already left the host cannot be cancelled.
 

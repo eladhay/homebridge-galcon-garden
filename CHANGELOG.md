@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.52 · Source preview
+
+- The saved-plan weather check now distinguishes an unavailable reader, an unconfirmed Bluetooth connection and an unverified program. [Troubleshooting](docs/WEATHER.md#review-the-saved-plan-before-sharing-weather) explains what to do next.
+- A failed comparison ends the review. The terminal says whether a forecast request may already have left the server. The check cannot set or cancel Rain Off.
+- The valve runtime, saved program and pairing behavior are unchanged.
+
 ## 0.3.0-preview.48 · Source preview
 
 - The terminal verifies package code against its manifest at the start of a review. Later checks reread those files and compare their bytes with the verified copies. Each new review starts fresh.

@@ -88,9 +88,13 @@ function savedAdvice(file,readerOptions){
       t.abort.signal,()=>Boolean(current(t)))
     const result=snapshotEvidence(record)
     const end=current(t)
-    if(same(result,{state:'check-rain'})){
-      cancel()
-      return {state:'possible-pause'}
+    // Keep the reason from this specific comparison without issuing a
+    // match. A connection failure says nothing about Rain Off or the plan.
+    for(const [state,reason] of [['check-rain','possible-pause'],['no-link','no-link'],['busy','reader-busy']]){
+      if(same(result,{state})){
+        cancel()
+        return {state:reason}
+      }
     }
     ensure(matchesPlan(result,t.draft,began.at,end.at))
     const match=token()

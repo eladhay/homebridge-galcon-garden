@@ -2221,6 +2221,40 @@ for(const manual of [false,true])for(const cyclic of [false,true])
     a.equal(panel.encode(),draft)
   })
 
+for(const manual of [false,true])for(const cyclic of [false,true])
+  for(const [state,message] of [['no-link',/could not confirm a Bluetooth connection/],['reader-busy',/timer reader is busy or unavailable/i]]){
+    test('saved weather explains '+state+' without inferring a pause '+[manual,cyclic],async()=>{
+      const ui=await savedWeather({manual,cyclic})
+      const {$,responses,panel}=ui
+      const draft=panel.encode()
+      responses.compare={state}
+      await ui.review()
+      ui.place()
+      await ui.compare()
+      const text=$('savedWeatherInfo').textContent
+      a.match(text,message)
+      a.match(text,/No area shared/)
+      a.doesNotMatch(text,/active pause|program matched|No fresh match|config\.json/)
+      a(!panel.hasRainHold())
+      a($('savedWeatherRead').hidden)
+      a(!$('areaConsent').checked&&$('areaCheck').disabled)
+      a.equal(ui.sent.length,0)
+      a.equal(ui.state.writes,0)
+      a.equal(panel.encode(),draft)
+      a.deepEqual(ui.state.calls.map(([,body])=>body.action),['review','compare','cancel'])
+    })
+    for(const key of ['unexpected','match'])test('saved weather drops extra '+key+' in '+state+' '+[manual,cyclic],async()=>{
+      const ui=await savedWeather({manual,cyclic})
+      ui.responses.compare={state,[key]:'5'.repeat(32)}
+      await ui.review()
+      await ui.compare()
+      a.match(ui.$('savedWeatherInfo').textContent,/No fresh match/)
+      a(!ui.panel.hasRainHold())
+      a.equal(ui.sent.length,0)
+      a.equal(ui.state.writes,0)
+    })
+  }
+
 test('saved weather keeps expiry and malformed replies distinct from a timer warning',async()=>{
   for(const expired of [true,false]){
     const ui=await savedWeather(),{$,responses,panel}=ui

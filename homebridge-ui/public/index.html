@@ -1769,7 +1769,11 @@ if(typeof module!=='undefined')module.exports=makeRainWindow
       try{
         const reply=await api.request({action:'compare',visit:t.visit,checkTimer:true},()=>alive(t))
         if(!alive(t))throw Error()
-        if(reply.state==='possible-pause'){
+        if(reply.state==='no-link'){
+          retire('Garden could not confirm a Bluetooth connection. No status request was sent for this comparison. Close Galcon BT and check Bluetooth range from the server. No area shared.')
+        }else if(reply.state==='reader-busy'){
+          retire('The timer reader is busy or unavailable. If another check is running, wait for it to finish before reviewing this plan again. No area shared.')
+        }else if(reply.state==='possible-pause'){
           retire('Check Rain off in Galcon BT before proceeding. No area shared.')
         }else{
           if(reply.state!=='matched'||typeof reply.match!=='string'||!/^[a-f0-9]{32}$/.test(reply.match))throw Error()

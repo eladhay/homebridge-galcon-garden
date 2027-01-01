@@ -60,6 +60,7 @@ function coverage(plan,due){
   return Object.freeze({slot,due,deadline,following})
 }
 
+const stoppedComparisons=new Set(['possible-pause','no-link','reader-busy'])
 function savedCheck(options){return appointment(options)}
 // Read-only, explicit terminal review of the entire proposed one-day
 // interval. No profile history or timer settings are changed.
@@ -177,7 +178,7 @@ async function appointment({file,chooseArea,confirm,signal,readerOptions,tomorro
     phase='timer'
     preRadio()
     const match=await api.run({action:'compare',visit:fresh.visit,checkTimer:true})
-    if(match.state==='possible-pause')return {state:'possible-pause',sent}
+    if(stoppedComparisons.has(match.state))return {state:match.state,sent}
     check(match.state==='matched')
     // A scan after the timer read can detect a mixed installation. Its
     // time counts against the match lifetime and the dispatch window.
@@ -231,7 +232,7 @@ async function appointment({file,chooseArea,confirm,signal,readerOptions,tomorro
         phase='timer'
         preRadio()
         const paired=await api.run({action:'compare',visit:again.visit,checkTimer:true})
-        if(paired.state==='possible-pause')return {state:'possible-pause',sent}
+        if(stoppedComparisons.has(paired.state))return {state:paired.state,sent}
         check(paired.state==='matched')
         phase='installation'
         verifyInstallation()

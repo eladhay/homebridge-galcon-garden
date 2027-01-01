@@ -99,7 +99,9 @@ function describe(result){
     timer:'The timer or its saved program could not be verified.',
     forecast:'No usable forecast. Check your settings before deciding.'
   }[result.phase]
-  const why=result.state==='possible-pause'?'A pause may be active. Check Rain off in Galcon BT.':
+  const why=result.state==='no-link'?'Garden could not confirm a Bluetooth connection. No status request was sent for this comparison. Close Galcon BT and check Bluetooth range from the server.':
+    result.state==='reader-busy'?'The timer reader is busy or unavailable. If another check is running, wait for it to finish before reviewing this plan again.':
+    result.state==='possible-pause'?'A pause may be active. Check Rain off in Galcon BT.':
     result.state==='cancelled'?'Check cancelled.':message
   return why+(result.sent?' The forecast request may already have left this host.':' No forecast request sent.')
 }

@@ -283,7 +283,10 @@ for(const [why,arrange,expected='blocked'] of [
   ['possible existing pause',s=>{s.code=77;s.reply=''},'possible-pause'],
   ['a Cyclic counter without a verified start',s=>s.reply='Garden Cyclic counter | 3\n'],
   ['wrong stored schedule',s=>s.reply=weekly.replace('9 min','8 min')],
-  ['connection lost',s=>{s.code=76;s.reply=''}],
+  ['connection lost',s=>{s.code=76;s.reply=''},'no-link'],
+  ['reader busy',s=>{s.code=75;s.reply=''},'reader-busy'],
+  ['connection failure with output',s=>{s.code=76}],
+  ['busy with output',s=>{s.code=75}],
   ['late reply',s=>s.readMs=50000],
   ['interrupted read',s=>s.duringRead=()=>s.controller.abort(),'cancelled'],
   ['saved config changed',s=>s.duringRead=()=>{s.record.enabled=false;s.save()}]
@@ -425,6 +428,23 @@ test('dry review is finished after one weather request',async t=>{
   assert.equal(s.count('timer'),1)
   s.unchanged()
 })
+for(const mode of ['weekly','cyclic'])for(const n of [1,2,3]){
+  for(const [code,state,notice] of [[76,'no-link',/could not confirm a Bluetooth connection/],[75,'reader-busy',/timer reader is busy or unavailable/i]]){
+    test(mode+' '+state+' at comparison '+n+' ends only that review',async t=>{
+      const s=await rainReview(t,mode)
+      s.visit=i=>{if(i===n){s.reply='';s.code=code}}
+      const result=await s.review()
+      assert.deepEqual(result,{state,sent:n>1})
+      const text=describe(result)
+      assert.match(text,notice)
+      assert.match(text,n>1?/may already have left/:/No forecast request sent/)
+      assert.doesNotMatch(text,/pause may be active|threshold reached|C2:|51\.5|config\.json|rain-owner/i)
+      assert.equal(s.count('provider'),n>1?1:0)
+      assert.equal(s.count('timer'),n)
+      s.unchanged()
+    })
+  }
+}
 for(const n of [1,2,3]){
   for(const issue of ['unconfirmed','different','ordinary','aborted']){
     test(issue+' at review connection '+n+' stops all remaining work',async t=>{

@@ -3417,6 +3417,9 @@
                 else if(keys!=='match|state'||reply.state!=='matched')panel.focusedReading(null,'unavailable')
               }
               if(!reply||!here()||!await matches())throw Error()
+              if(body.action==='compare'&&keys==='state'&&['no-link','reader-busy'].includes(reply.state)){
+                return {state:reply.state}
+              }
               if(body.action==='review'){
                 if(keys!=='chance|ending|manual|minimum|minutes|mode|plan|slot|state|visit|zone')throw Error()
                 const plan=programFields(reply.plan)
@@ -3425,7 +3428,7 @@
                      !(plan.days.length>=1&&plan.days.length<=7)||!list(plan.days,plan.days.length))throw Error()
                 }else if(reply.mode!=='cyclic'||!exact(plan,'at|every|first|unit'))throw Error()
                 reply.plan=plan
-              }else if(body.action==='compare'?keys!=='match|state':
+              }else if(body.action==='compare'?(keys!=='match|state'||reply.state!=='matched'):
                        body.action!=='recheck'||keys!=='state')throw Error()
               return reply
             }finally{

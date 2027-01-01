@@ -302,7 +302,7 @@ SCHEDULER_MODULES = {
 # The dashboard loads local setup only. The terminal command below is separate.
 RAIN_SETUP = {
     'homebridge-ui/rain/compare.cjs': '13966a5308ec948517dbdbe26f3232c60e5484b9f6b733b55bb8a6ce01d4f826',
-    'homebridge-ui/rain/advice.cjs': 'b90c79b2bb42f820a08b685817fe0476d0cdc1107a451e52c5f38d93dac9411c',
+    'homebridge-ui/rain/advice.cjs': 'f2420f4ef52f24c287dc0227b6918278934f90f719be36b5a5b037b2f588e2aa',
     'homebridge-ui/rain/catalog.cjs': 'ed547a970e2d459d72a7271f33e8487dd8b7a8c466b44b0525f3cbdc4bf80685',
     'homebridge-ui/rain/config.cjs': 'c9251bbad71e434d0183ffb108c814eefb91ed73f5e971079bd388a9bdfc3e4b',
     'homebridge-ui/rain/draft.js': '0b5032665fcf4914fefe84cba945735ec898a1f5c91447e3c5c1eefbe0a7de25',
@@ -317,11 +317,11 @@ RAIN_SETUP = {
 
 # The explicit, read-only terminal command is the only exception under tools/.
 RAIN_TERMINAL = {
-    'tools/check-saved-rain.cjs': '503847a6589cd87fe35cdc820a1300110c31fd41b2d0f84c4aa039a1371676e9',
+    'tools/check-saved-rain.cjs': '0ecb0790f9b30925260c98807e3477681276b434a7fbb723b6fd4ab4a416342a',
     'tools/forecast-client.js': 'f1685806fea18ac082849277db71c2ab15eac9575562ba8fb19f679c7eae44c5',
-    'tools/rain-files.json': 'cc6e251d63695f4d55eb083cfdea85bb2dd446a402a3b20dfd25423b61ca5bf0',
+    'tools/rain-files.json': '5b28727e868f8b75a88a6510e5fc3378e9177056124bc103341a3a109d70638f',
     'tools/rain-reader.cjs': 'edb471550e0cf5acff8b1297c6c6f93d71f0675f81b0c0fcaace72a750205f3e',
-    'tools/saved-rain.cjs': 'ca4018d71fd2460562bb3effc25f9ff5b37a94f48d7fb2b739f2e0710a62bdfc',
+    'tools/saved-rain.cjs': '17bce2d174ece9bf4276cade1a3a7c535ca660272f8227f45a5a83af5ceac94b',
 }
 
 

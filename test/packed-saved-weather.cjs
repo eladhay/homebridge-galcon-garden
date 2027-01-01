@@ -22,7 +22,7 @@ function settings(cyclic){
 }
 
 function host(){
-  const {file,installed,cyclic,mismatch}=workerData
+  const {file,installed,cyclic,mismatch,refusal}=workerData
   const origin=performance.now()
   Date.now=()=>start+Math.floor(performance.now()-origin)
   const {openLocalProfile}=require(join(installed,'profile.cjs'))
@@ -40,6 +40,19 @@ function host(){
       assert.deepEqual(binding,peer)
       assert.equal(kind,'program-status')
       assert.equal(++readings,1)
+      if(refusal){
+        // Run the installed parser against a closed, empty helper stream.
+        const {inspect}=require(join(installed,'..','weekly.js'))
+        const {PassThrough}=require('node:stream')
+        const {EventEmitter}=require('node:events')
+        return inspect(binding,signal,()=>{
+          const child=Object.assign(new EventEmitter(),{
+            stdin:new PassThrough(),stdout:new PassThrough(),stderr:new PassThrough()
+          })
+          setImmediate(()=>child.emit('close',refusal==='no-link'?76:75,null))
+          return child
+        },kind)
+      }
       await require('node:timers/promises').setTimeout(2700,null,{signal})
       return cyclic?{days:3,delay:1,at:'07:00',minutes:9}:mismatch?line.replace('9 min','8 min'):line
     }
@@ -115,7 +128,8 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
     await fs.mkdir(samples,{mode:0o700})
   }
   const summary=[]
-  for(const kind of ['weekly','cyclic','different-duration','edited-after-match']){
+  for(const kind of ['weekly','cyclic','different-duration','edited-after-match','no-link','reader-busy']){
+    const refusal=['no-link','reader-busy'].includes(kind)?kind:null
     const cyclic=kind==='cyclic',mismatch=kind==='different-duration'
     const changed=kind==='edited-after-match'
     const store=await fileStore(options)
@@ -130,7 +144,7 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
       }:contextOptions)
       options.ui.configService.configPath=file
       worker=new Worker(__filename,{execArgv:[],workerData:{
-        installed:join(options.publicPath,'..','rain'),file,cyclic,mismatch}})
+        installed:join(options.publicPath,'..','rain'),file,cyclic,mismatch,refusal}})
       closed=once(worker,'exit').catch(()=>{errors.push('Worker error');return [-1]})
       const state={errors,requests:0,pluginRequests:0,saves:0,lookups:0,sampleTime:start,saved:exchange(worker,events)}
       api=await routes(context,options,store,state)
@@ -144,7 +158,7 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
       const check=field('areaCheck'),consent=field('areaConsent')
       const save=page.getByRole('button',{name:'Save',exact:true})
       async function picture(id,fileName){
-        if(!capture||mismatch||changed)return
+        if(!capture||mismatch||changed||refusal)return
         const png=await field(id).screenshot({animations:'disabled'})
         await fs.writeFile(join(samples,fileName+'.png'),png,{mode:0o600,flag:'wx'})
       }
@@ -187,7 +201,13 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
       if(cyclic)await picture('savedWeather','saved-weather-review')
       await field('savedWeatherRead').click()
       const info=field('savedWeatherInfo')
-      if(mismatch){
+      if(refusal){
+        await info.filter({hasText:refusal==='no-link'?'could not confirm a Bluetooth connection':'The timer reader is busy or unavailable'}).waitFor()
+        assert.match(await info.textContent(),/No area shared/)
+        expected.push(['compare',refusal,1])
+        assert(await check.isDisabled()&&!await consent.isChecked())
+        assert(await field('savedWeatherRead').isHidden())
+      }else if(mismatch){
         await info.filter({hasText:'No fresh match'}).waitFor()
         expected.push(['compare','blocked',1])
         assert(await check.isDisabled()&&!await consent.isChecked())
@@ -262,7 +282,7 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
       assert(await field('areaDates').isHidden())
       assert.equal(await field('areaCalendar').textContent(),'')
       assert.deepEqual(events,expected)
-      assert.equal(state.lookups,mismatch||changed?0:1)
+      assert.equal(state.lookups,mismatch||changed||refusal?0:1)
       assert(await save.isDisabled())
       assert.equal(state.saves,0)
       assert.equal(await fs.readFile(file,'utf8'),changed?profile+'\n':profile)

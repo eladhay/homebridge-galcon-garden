@@ -1,6 +1,6 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.48`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime also used by previews 42, 43, 44, 46 and 48. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
+**Source preview `0.3.0-preview.52`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime also used by previews 42, 43, 44, 46, 48 and 52. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
 
 ## Read-only rain review
 
@@ -10,7 +10,11 @@ The [terminal review](WEATHER.md#review-one-possible-skip) uses separate connect
 
 A temporary read-only helper used the packaged Python reader on one GL7001A. On two independent connections, the stored Weekly program matched six times. All eight status readings showed idle with no rain pause. All six reads of the seven control positions were clear. This checked the reader on a real timer with no weather request.
 
+Two later field checks failed while Bluetooth was connecting. Neither produced a fresh program or pause reading. A separate host check found the adapter powered with Bluetooth LE enabled. That check cannot establish range or identify the cause of a failed connection. The [saved weather review](WEATHER.md#review-the-saved-plan-before-sharing-weather) explains a confirmed connection failure without inferring a mismatch or a pause.
+
 A separate Linux rehearsal used the preview.48 verifier on a temporary installation with a fictional timer, example weather and scripted approvals. It checked the package again during a simulated decision. Both ordinary examples finished within the test deadline. An extra delay prevented the simulated command. Bluetooth and external connections were disabled for that rehearsal.
+
+A later private simulation used the installed program catalog reader on Linux with a fictional timer and weather. It asked separately about a forecast, leaving Garden as the sole operator during the check and one request for the one-day Rain Off setting. Weekly and Cyclic examples each produced one simulated request. An extra delay prevented a simulated request. The sole-operator agreement cannot physically lock the timer.
 
 The automatic control experiment is separate from this package. It has not established safe handling of another operator changing Rain Off at the same time. A matching number of days cannot identify who set a pause. Use Galcon BT to check an existing pause before making any change.
 
