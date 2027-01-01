@@ -106,6 +106,7 @@ test('all screenshots are embedded, shipped and nonempty PNGs with reviewed dime
     "docs/images/saved-weather-result.png": [1108, 468],
     "docs/images/saved-weather-decision.png": [1060, 348],
     "docs/images/history-linked.png": [1232, 430],
+    "docs/images/history-pending.png": [1232, 602],
     "docs/images/cyclic-tomorrow.png": [374, 649],
     "docs/images/cyclic-delay-today.png": [374, 688],
     "docs/images/cyclic-delay-tomorrow.png": [374, 688],

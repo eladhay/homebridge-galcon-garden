@@ -22,7 +22,7 @@ async function open(){
         const {rainSetup}=require('./rain/session.cjs')
         const {savedAdvice}=require('./rain/advice.cjs')
         this.history=rainSetup(this.homebridgeConfigPath)
-        this.advice=savedAdvice(this.homebridgeConfigPath)
+        this.advice=savedAdvice(this.homebridgeConfigPath,undefined,this.history.remember)
         process.prependOnceListener('disconnect',()=>this.advice.close())
         this.onRequest('/rain-advice',input=>this.advice.run(input))
         process.prependOnceListener('disconnect',()=>this.history.close())

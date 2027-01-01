@@ -15,7 +15,7 @@ const Plan=require('./planner')
 const blocked=Object.freeze({state:'blocked'})
 const ensure=ok=>{if(!ok)throw Error('Review unavailable')}
 const token=()=>randomBytes(16).toString('hex')
-function savedAdvice(file,readerOptions){
+function savedAdvice(file,readerOptions,onExisting){
   const revision=openingRevision(file)
   let active,closed=false
   function cancel(){
@@ -58,7 +58,7 @@ function savedAdvice(file,readerOptions){
     phase(t,'opening',15000)
     const {id,peer,manual,draft}=saved(file)
     ensure(id===revision)
-    const profile=await openLocalProfile({file,signal:t.abort.signal},readerOptions,
+    const profile=await openLocalProfile({file,signal:t.abort.signal,onExisting},readerOptions,
       resolve=>{t.resolve=resolve})
     mark(t)
     ensure(profile.state==='linked')

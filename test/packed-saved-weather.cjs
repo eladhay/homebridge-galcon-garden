@@ -58,7 +58,7 @@ function host(){
     }
   }
   const history=rainSetup(file,args=>openLocalProfile(args,reader))
-  const advice=savedAdvice(file,reader)
+  const advice=savedAdvice(file,reader,history.remember)
   parentPort.on('message',async request=>{
     if(request==='close'){
       advice.close()
@@ -119,6 +119,141 @@ async function closeHost(worker,closed){
   }
 }
 
+// The browser and host use a disposable profile. Every request here
+// stays local. Never treat an unfinished rain check as a setup invitation.
+async function checkInterrupted({field,page,state,events,save,store,file,cyclic,picture}){
+  const panel=field('gg-history'),probe=field('gg-history-inspect'),note=field('gg-history-note')
+  const first=field('gg-history-first'),accept=field('gg-history-link'),create=field('gg-history-create')
+  const section=field('gg-history-new')
+  const view=async()=>{await probe.click();await section.waitFor()}
+  const paint=()=>page.evaluate(()=>new Promise(done=>requestAnimationFrame(()=>requestAnimationFrame(()=>done()))))
+  const flip=async attr=>{
+    await panel.evaluate((el,k)=>{
+      if(k==='open'){el.open=false;el.open=true}
+      else {el.setAttribute(k,'');el.removeAttribute(k)}
+    },attr)
+    await paint()
+  }
+  const noApproval=async()=>{
+    assert(await section.isHidden())
+    assert(await create.isDisabled())
+    assert(!await first.isChecked()&&!await accept.isChecked())
+    assert(await probe.isVisible()&&await probe.isEnabled())
+  }
+  async function dismissed(){
+    await noApproval()
+    assert.equal(await note.textContent(),'')
+  }
+  let cancels=0,hold,notify,blocked=false
+  const saved=state.saved
+  state.saved=async packet=>{
+    const reply=await saved(packet)
+    if(packet.body.action==='cancel')cancels++
+    if(hold&&packet.body.action==='inspect'){
+      blocked=true
+      notify()
+      await hold
+      hold=undefined
+    }
+    return reply
+  }
+  async function waitForCancellation(at){
+    for(let i=0;i<80&&cancels===at;i++)await new Promise(r=>setTimeout(r,25))
+    assert.equal(cancels,at+1)
+  }
+  const attrs=['open','hidden','inert']
+  for(const attr of attrs){
+    const count=cancels
+    await view()
+    await first.check()
+    await accept.check()
+    assert(!await create.isDisabled())
+    await flip(attr)
+    await dismissed()
+    await waitForCancellation(count)
+  }
+  assert.equal(events.length,3)
+  const root=join(store.folder,'.galcon-rain')
+  assert.equal((await fs.readdir(store.folder)).includes('.galcon-rain'),false)
+  await view()
+  await first.check()
+  await accept.check()
+  await create.click()
+  await note.filter({hasText:'History created'}).waitFor()
+  await noApproval()
+  await probe.click()
+  await note.filter({hasText:'History linked'}).waitFor()
+  await flip('open')
+  await dismissed()
+  const dir=join(root,(await fs.readdir(root)).find(n=>/^rain-[a-f0-9]{64}$/.test(n)))
+  const head=join(dir,'head'),pending=join(dir,'pending'),owner=join(root,'rain-owner')
+  const unchanged=async paths=>Promise.all(paths.map(async p=>{
+    const a=await fs.lstat(p,{bigint:true})
+    return [a.dev,a.ino,a.mode,a.ctimeNs,await fs.readFile(p)]
+  }))
+  const initial=await unchanged([file,head,owner])
+  await fs.writeFile(pending,cyclic?'incomplete private fixture':'',{mode:0o600,flag:'wx'})
+  const files=[file,head,owner,pending]
+  const held=await unchanged(files)
+  assert.deepEqual(initial,held.slice(0,3))
+  async function observe(){
+    await probe.click()
+    await note.filter({hasText:'Rain check pending'}).waitFor()
+    await noApproval()
+    const txt=await note.textContent()
+    assert.match(txt,/outcome may be unknown/)
+    assert.match(txt,/do not repeat/)
+    assert.match(txt,/Never cancel an unfamiliar pause/)
+    assert.doesNotMatch(txt,/private fixture|pending\.json|C2:|config\.json|rain-owner|[a-f0-9]{32}/)
+    assert.equal(await note.getAttribute('role'),'status')
+    assert.equal(await note.getAttribute('data-tone'),'attention')
+    assert(await note.evaluate(n=>n.scrollWidth<=n.clientWidth+1))
+    assert(await panel.evaluate(n=>n.scrollWidth<=n.clientWidth+1))
+  }
+  for(const attr of attrs){
+    await observe()
+    if(attr==='open'&&!cyclic)await picture('gg-history','history-pending')
+    await flip(attr)
+    await dismissed()
+  }
+  for(const attr of attrs){
+    let done
+    const began=new Promise(resolve=>{notify=resolve})
+    hold=new Promise(resolve=>{done=resolve})
+    blocked=false
+    const count=cancels
+    try{
+      await probe.click()
+      await Promise.race([began,new Promise((_,reject)=>setTimeout(()=>reject(Error('No delayed inspection')),5000).unref())])
+      assert(blocked&&await probe.isDisabled())
+      await flip(attr)
+      await dismissed()
+    }finally{done()}
+    await waitForCancellation(count)
+    await paint()
+    await dismissed()
+  }
+  await observe()
+  assert.deepEqual(await unchanged(files),held)
+  assert.equal(events.filter(e=>e[1]==='pending').length,7)
+  const archive=root+'-saved'
+  const lastCount=cancels
+  assert.equal(lastCount,6)
+  await fs.rename(root,archive)
+  await probe.click()
+  await note.filter({hasText:'History could not be verified'}).waitFor()
+  await waitForCancellation(lastCount)
+  await noApproval()
+  assert.equal((await fs.readdir(store.folder)).includes('.galcon-rain'),false)
+  assert.deepEqual(await unchanged(files.map(n=>n===file?n:archive+n.slice(root.length))),held)
+  assert.equal(events.at(-1)[1],'blocked')
+  assert.equal(state.saves+state.lookups,0)
+  assert(await save.isDisabled())
+  assert.ok(events.every(e=>e[2]===0))
+  assert.equal(events.filter(e=>e[0]==='link').length,1)
+  assert.equal(cancels,7)
+}
+
 async function run({browser,options,contextOptions,routes,fileStore,attachForecast,origin}){
   const previous=options.ui.configService.configPath
   const capture=process.argv.includes('--capture-saved-weather')
@@ -128,9 +263,11 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
     await fs.mkdir(samples,{mode:0o700})
   }
   const summary=[]
-  for(const kind of ['weekly','cyclic','different-duration','edited-after-match','no-link','reader-busy']){
+  for(const kind of ['weekly','cyclic','different-duration','edited-after-match','no-link','reader-busy',
+      'weekly-pending','cyclic-pending']){
     const refusal=['no-link','reader-busy'].includes(kind)?kind:null
-    const cyclic=kind==='cyclic',mismatch=kind==='different-duration'
+    const held=kind.endsWith('-pending')
+    const cyclic=kind==='cyclic'||kind==='cyclic-pending',mismatch=kind==='different-duration'
     const changed=kind==='edited-after-match'
     const store=await fileStore(options)
     const file=store.configPath
@@ -139,7 +276,9 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
     const events=[],errors=[]
     let api,context,worker,closed
     try{
-      context=await browser.newContext(capture?{
+      context=await browser.newContext(held?{
+        ...contextOptions,viewport:cyclic?{width:390,height:844}:{width:1320,height:1056},deviceScaleFactor:2
+      }:capture?{
         ...contextOptions,viewport:{width:1840,height:1160},deviceScaleFactor:2
       }:contextOptions)
       options.ui.configService.configPath=file
@@ -171,6 +310,10 @@ async function run({browser,options,contextOptions,routes,fileStore,attachForeca
       await save.waitFor()
       await field('gg-history').waitFor()
       await open('gg-history')
+      if(held){
+        await checkInterrupted({field,page,state,events,save,store,file,cyclic,picture})
+        continue
+      }
       await field('gg-history-inspect').click()
       await field('gg-history-new').waitFor()
       const create=field('gg-history-create')

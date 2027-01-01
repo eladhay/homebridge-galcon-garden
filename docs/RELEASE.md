@@ -1,12 +1,14 @@
 # Compatibility and evidence
 
-**Source preview `0.3.0-preview.52`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime also used by previews 42, 43, 44, 46, 48 and 52. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
+**Source preview `0.3.0-preview.57`** targets one Galcon GL7001A per Linux bridge. Galcon Garden uses the [MIT license](../LICENSE). The npm package remains private. This is an independent project. The project is uncertified. Tests used individual preview.31 components with a real timer. The latest paired Mac checks used a managed adaptation of the valve runtime also used by previews 42, 43, 44, 46, 48 and 52. The one-day pause was set by a separate supervised controller. The installed package offers forecast advice only.
 
 ## Read-only rain review
 
 The [terminal review](WEATHER.md#review-one-possible-skip) uses separate connections before and after a wet forecast. Test it on a linked, idle timer with matching settings. Check a change during the forecast, a retained control value, a previous pause, a cancellation and a timeout on either additional connection in simulation. A matched review cannot set a pause. Native automatic skips and protection against a replacement pause remain release requirements.
 
 ### What has been tested
+
+**Rain history in Plugin Config.** In isolated Weekly and Cyclic examples, a pending record blocked a new weather review. The editor cleared choices and ignored delayed results when the panel was closed and reopened. Creating and then moving the history folder during review invalidated the first setup choice. These checks used sample profiles and do not establish the timer’s current state.
 
 A temporary read-only helper used the packaged Python reader on one GL7001A. On two independent connections, the stored Weekly program matched six times. All eight status readings showed idle with no rain pause. All six reads of the seven control positions were clear. This checked the reader on a real timer with no weather request.
 

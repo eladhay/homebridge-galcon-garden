@@ -30,6 +30,20 @@ The examples below use two independent sample profiles and the same fictional ti
 
 Keep the entire Homebridge profile and its backups private. Replacing the profile, changing the configuration path or moving to another account can break the link. Never delete a record to clear a warning. A linked record cannot establish who applied a pause on the physical timer.
 
+### Rain check pending
+
+If **Check saved history** finds an unfinished entry, the settings page can show **Rain check pending**. This is a local record. It cannot tell you whether a request reached the timer or who set a pause.
+
+![Sample pending entry in Plugin Config with instructions to preserve the history and check Rain Off](images/history-pending.png)
+
+1. Keep the history intact. Let any check finish. Never repeat a request whose outcome is unknown.
+2. Once all checks have ended, open **Galcon BT** near the timer. Check **Rain Off** and **Status → Next irrigation**. Leave an unfamiliar pause alone and disconnect the app.
+3. If the message remains, keep weather reviews on hold and ask the administrator to check the original Homebridge profile and its backups. Do not delete the record or create a replacement.
+
+A missing, damaged or mismatched record may instead show **History could not be verified**. A change to the storage folder can also interrupt first-time setup. Closing and reopening the section clears the old choices. A new settings process cannot tell whether a missing history existed before. Use first-time setup only if you know this timer has never had a rain history.
+
+The image uses sample data. This preview cannot set or cancel Rain Off.
+
 ## Review the saved plan before sharing weather
 
 Use **Plugin Config → Programs & rain → Rain advice → Check weather here**. Start with [linked rain history](#local-rain-history). Keep the saved draft open, choose **Ready and idle** and leave **Check before the next start** clear. If you edit the draft, restore or reopen the saved version first.

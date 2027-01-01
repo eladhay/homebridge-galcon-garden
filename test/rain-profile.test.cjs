@@ -44,6 +44,7 @@ function base(t){
     return draft.mode==='weekly'?'Garden Weekly estimate | Sun Tue Fri | Start 3 | 07:00 | 9 min':
       {days:3,delay:0,at:'07:00',minutes:9}
   }}
+  state.reader=readerOptions
   state.advice=()=>savedAdvice(file,readerOptions)
   state.open=()=>openLocalProfile(host,readerOptions)
   state.review=async()=>{
@@ -371,3 +372,219 @@ test('a saved match survives UTC midnight when the garden day stays the same',as
   assert.deepEqual(await api.run(recheck(result.match)),{state:'current'})
   assert.deepEqual(s.calls,['catalog','catalog','program-status'])
 })
+
+const {rainSetup}=require('../homebridge-ui/rain/session.cjs')
+const inspect={action:'inspect'}
+const blocked={state:'blocked'}
+function createSession(t,s){
+ const page=rainSetup(s.file,args=>openLocalProfile(args,s.reader))
+ t.after(()=>page.close())
+ return page
+}
+function snapshot(folder){
+ return fs.readdirSync(folder).sort().map(n=>{
+  const p=join(folder,n),v=fs.lstatSync(p,{bigint:true})
+  return [n,v.dev,v.ino,v.ctimeNs,v.size,v.mode,v.isDirectory()?snapshot(p):
+    v.isSymbolicLink()?fs.readlinkSync(p):fs.readFileSync(p)]
+ })
+}
+function plan(s,mode,manual=false){
+ s.block.enableControl=manual
+ if(mode==='cyclic'){
+   s.draft.mode=mode
+   s.draft.plan={first:'2027-01-01',at:'07:00',unit:'days',every:3}
+ }
+ s.save()
+}
+function noContact(s){assert.ok(s.calls.every(k=>['catalog','view_catalog'].includes(k)))}
+for(const mode of ['weekly','cyclic'])for(const manual of [false,true]){
+ const label=mode+(manual?' manual':' status')
+ const summary={ending:'04:05',zone:'UTC',mode,manual}
+ for(const kind of ['empty','partial','existing','link','extra','wrong-head','root-only','mode','hard-link','catalog-edit','missing-head','directory','huge']){
+  test(label+' existing history '+kind,async t=>{
+    const s=base(t)
+    plan(s,mode,manual)
+    await s.enroll()
+    const page=createSession(t,s)
+    const head=s.head(),p=join(head,'..','pending')
+    const expected=['empty','partial','existing'].includes(kind)
+    if(kind==='link')fs.symlinkSync(head,p)
+    else if(kind==='directory')fs.mkdirSync(p,{mode:0o700})
+    else if(kind==='hard-link')fs.linkSync(head,p)
+    else if(kind==='root-only')fs.renameSync(join(s.dir,own),join(s.dir,'moved'))
+    else {
+     const b=kind==='empty'?'':kind==='existing'?fs.readFileSync(head):kind==='huge'?'D'.repeat(4097):'private incomplete check'
+     fs.writeFileSync(p,b,{mode:0o600})
+     if(kind==='wrong-head')fs.writeFileSync(head,'unconfirmed')
+     if(kind==='mode')fs.chmodSync(p,0o644)
+     if(kind==='extra')fs.writeFileSync(join(head,'..','extra'),'extra',{mode:0o600})
+     if(kind==='missing-head')fs.unlinkSync(head)
+     if(kind==='catalog-edit')s.catalog='catalog:1:weekly:weekly-14'
+    }
+    const before=snapshot(s.root)
+    const res=await page.run(inspect)
+    assert.deepEqual(res,expected?{state:'pending',...summary}:blocked)
+    assert.equal(Object.hasOwn(res,'visit'),false)
+    assert.doesNotMatch(JSON.stringify(res),/C2:|config\.json|[a-f0-9]{16}|rain-|private|Sample/)
+    assert.deepEqual(await page.run({action:'link',visit:'f'.repeat(32),...allow}),blocked)
+    await assert.rejects(s.open(),/unavailable/i)
+    const advice=s.advice()
+    try{assert.deepEqual(await advice.run({action:'review'}),blocked)}finally{advice.close()}
+    assert.deepEqual(snapshot(s.root),before)
+    // Simulate a move between requests, in this disposable profile only.
+    fs.renameSync(s.dir,s.dir+'-elsewhere')
+    s.catalog='catalog:0:-:-'
+    assert.deepEqual(await page.run(inspect),blocked)
+    assert.ok(!fs.existsSync(s.dir))
+    noContact(s)
+  })
+ }
+ test(label+' decline prior choice when record appears',async t=>{
+   const s=base(t)
+   plan(s,mode,manual)
+   const page=createSession(t,s)
+   const first=await page.run(inspect)
+   assert.equal(first.state,'new')
+   await s.enroll()
+   fs.writeFileSync(join(s.head(),'..','pending'),'',{mode:0o600})
+   const before=snapshot(s.root)
+   assert.deepEqual(await page.run(inspect),{state:'pending',...summary})
+   assert.deepEqual(await page.run({action:'link',visit:first.visit,...allow}),blocked)
+   assert.deepEqual(snapshot(s.root),before)
+   noContact(s)
+ })
+ test(label+' linked and pending states never expose first-use rights',async t=>{
+   const s=base(t)
+   plan(s,mode,manual)
+   await s.enroll()
+   const page=createSession(t,s)
+   assert.deepEqual(await page.run(inspect),{state:'linked',...summary})
+   const pending=join(s.head(),'..','pending')
+   fs.writeFileSync(pending,'partial',{mode:0o600})
+   assert.deepEqual(await page.run(inspect),{state:'pending',...summary})
+   assert.deepEqual(await page.run({action:'cancel'}),{state:'cancelled'})
+   assert.deepEqual(await page.run(inspect),{state:'pending',...summary})
+   assert.equal(fs.readFileSync(pending,'utf8'),'partial')
+   noContact(s)
+ })
+}
+
+for(const mode of ['weekly','cyclic']){
+ for(const stage of ['before-confirmation','during-flush']){
+  for (const partial of [true,false]){
+   test(mode+' history moved away '+stage+' partial '+partial,async t=>{
+    const s=base(t)
+    plan(s,mode)
+    const page=createSession(t,s)
+    const visit=await page.run(inspect)
+    assert.equal(visit.state,'new')
+    const other=await s.open()
+    let kept
+    const changed=()=>{
+      assert.deepEqual(other.enroll(other.summary,allow),{state:'linked'})
+      if(partial)fs.writeFileSync(join(s.head(),'..','pending'),'unfinished',{mode:0o600})
+      fs.renameSync(s.dir,s.dir+'-held')
+      kept=snapshot(s.root)
+    }
+    if(stage==='before-confirmation')changed()
+    else{
+      const original=fs.fsyncSync
+      let nested=false
+      t.mock.method(fs,'fsyncSync',fd=>{
+       original(fd)
+       if(!nested){
+        nested=true
+        changed()
+       }
+      })
+    }
+    const result=await page.run({action:'link',visit:visit.visit,...allow})
+    assert.ok(kept)
+    assert.deepEqual(result,blocked)
+    assert.deepEqual(snapshot(s.root),kept)
+    assert.ok(!fs.existsSync(s.dir))
+    assert.deepEqual(await page.run(inspect),blocked)
+    noContact(s)
+   })
+  }
+ }
+ for(const kind of ['linked','pending','unreadable']){
+  test(mode+' advice encounters '+kind+' before first history inspection',async t=>{
+   const s=base(t)
+   plan(s,mode)
+   const page=createSession(t,s)
+   const advice=savedAdvice(s.file,s.reader,page.remember)
+   t.after(()=>advice.close())
+   await s.enroll()
+   if(kind==='pending')fs.writeFileSync(join(s.head(),'..','pending'),'unfinished',{mode:0o600})
+   if(kind==='unreadable')fs.chmodSync(s.owner,0o644)
+   const res=await advice.run({action:'review'})
+   assert.equal(res.state,kind==='linked'?'ready':'blocked')
+   advice.cancel()
+   fs.renameSync(s.dir,s.dir+'-held')
+   assert.deepEqual(await page.run(inspect),blocked)
+   assert.ok(!fs.existsSync(s.dir))
+   noContact(s)
+  })
+ }
+ test(mode+' first-use ticket is invalidated by a later notice even with no folder activity',async t=>{
+   const s=base(t)
+   plan(s,mode)
+   const page=createSession(t,s)
+   const visit=await page.run(inspect)
+   assert.equal(visit.state,'new')
+   if(page.remember)page.remember()
+   assert.deepEqual(await page.run({action:'link',visit:visit.visit,...allow}),blocked)
+   assert.ok(!fs.existsSync(s.dir))
+   noContact(s)
+ })
+}
+
+for(const mode of ['weekly','cyclic']){
+ for(const operation of ['cancel','supersede','first','advice']){
+  test(mode+' first-use rights after parent change and '+operation,async t=>{
+    const s=base(t)
+    plan(s,mode)
+    const page=createSession(t,s)
+    if(operation==='advice'){
+      const advice=savedAdvice(s.file,s.reader,page.remember)
+      try{assert.deepEqual(await advice.run({action:'review'}),blocked)}finally{advice.close()}
+    }else if(operation!=='first'){
+      assert.equal((await page.run(inspect)).state,'new')
+    }
+    await s.enroll()
+    fs.writeFileSync(join(s.head(),'..','pending'),'incomplete',{mode:0o600})
+    fs.renameSync(s.dir,s.dir+'-archive')
+    const kept=snapshot(s.root)
+    if(operation==='cancel')assert.deepEqual(await page.run({action:'cancel'}),{state:'cancelled'})
+    assert.deepEqual(await page.run(inspect),blocked)
+    assert.deepEqual(await page.run(inspect),blocked)
+    assert.deepEqual(snapshot(s.root),kept)
+    assert(!fs.existsSync(s.dir))
+    noContact(s)
+  })
+ }
+ test(mode+' an unchanged parent permits a new decision after cancellation',async t=>{
+   const s=base(t)
+   plan(s,mode)
+   const page=createSession(t,s)
+   const first=await page.run(inspect)
+   assert.equal(first.state,'new')
+   await page.run({action:'cancel'})
+   const next=await page.run(inspect)
+   assert.equal(next.state,'new')
+   assert.notEqual(next.visit,first.visit)
+   assert.deepEqual(await page.run({action:'link',visit:next.visit,...allow}),{state:'created'})
+   assert.equal((await page.run(inspect)).state,'linked')
+   noContact(s)
+ })
+ test(mode+' reading existing history survives an unrelated sibling change',async t=>{
+   const s=base(t)
+   plan(s,mode)
+   await s.enroll()
+   const page=createSession(t,s)
+   fs.writeFileSync(join(s.root,'ordinary-change'),'sample',{mode:0o600})
+   assert.equal((await page.run(inspect)).state,'linked')
+   noContact(s)
+ })
+}

@@ -10,7 +10,7 @@ const {isDeepStrictEqual:same}=require('node:util')
 const {saved}=require('./config.cjs')
 const {guardCatalog}=require('./catalog.cjs')
 const {snapshotEvidence}=require('./snapshot.cjs')
-const {openJournal,provisionRainHistory}=require('./record.cjs')
+const {openJournal,provisionRainHistory,read}=require('./record.cjs')
 const Draft=require('./draft')
 const Plan=require('./planner')
 const {advance,sameGardenDay}=require('./compare.cjs')
@@ -65,10 +65,10 @@ function lookup(root,file,peer,seed){
     const history=join(root,'rain-'+createHmac('sha256',key).update('directory').digest('hex'))
     const journal=directory(history,true)
     check(id===directory(root,true))
-    return {id,journal,st,link:{root,key,...peer}}
+    return {id,journal,st,history,link:{root,key,...peer}}
   }finally{fs.closeSync(fd)}
 }
-function provision(root,file,peer,seed,guard){
+function provision(root,file,peer,seed,guard,absent){
   const key=randomBytes(16),bytes=encode(key,file,peer,seedId(seed))
   const parent=dirname(file),owner=join(root,'rain-owner')
   guard()
@@ -78,6 +78,10 @@ function provision(root,file,peer,seed,guard){
   guard()
   // Even a partial creation consumes the slot. The new entry still
   // needs its own flush. Never delete or recreate incomplete records.
+  // Reject a first-use choice if a history could have appeared and
+  // disappeared during review or while flushing the parent. Once our
+  // own directory exists, its creation legitimately changes the parent.
+  absent()
   fs.mkdirSync(root,{mode:0o700})
   const id=directory(root,true)
   sync(parent)
@@ -99,11 +103,38 @@ function provision(root,file,peer,seed,guard){
   guard()
 }
 
-async function openLocalProfile({file,signal},readerOptions,onLinked){
+// Inspection can explain a hold. It never reads the proposed bytes,
+// settles the check or passes access to the timer or forecast routines.
+function unfinished(original,verify){
+  const {history,link}=original
+  const pending=join(history,'pending'),head=join(history,'head')
+  const entry=stat(pending)
+  if(!entry)return false
+  check(entry.isFile()&&entry.nlink===1n&&entry.uid===BigInt(process.getuid())&&
+    (entry.mode&0o7777n)===0o600n&&entry.size<=4096n)
+  const id=stamp(entry),dir=stamp(stat(history)),prior=stamp(stat(head))
+  check(same(fs.readdirSync(history).sort(),['head','pending']))
+  read(head,link.key)
+  verify()
+  check(id===stamp(stat(pending))&&dir===stamp(stat(history))&&prior===stamp(stat(head)))
+  return true
+}
+
+async function openLocalProfile({file,signal,onExisting},readerOptions,onLinked){
   try{
     check(signal instanceof AbortSignal && !signal.aborted)
     const parent=dirname(file),root=join(parent,'.galcon-rain')
     const base=directory(parent,false)
+    const generation=stamp(stat(parent))
+    const inspecting=onExisting!==undefined&&onLinked===undefined
+    if(onExisting!==undefined)check(typeof onExisting==='function')
+    const before=stamp(stat(root))
+    if(before)onExisting?.()
+    function absent(){
+      const missing=!stat(root)
+      if(!missing)onExisting?.()
+      check(missing&&generation===stamp(stat(parent)))
+    }
     const {id,peer,manual,draft}=saved(file)
     const origin=advance(null,null,Date.now(),performance.now())
     const first=origin.at
@@ -113,18 +144,20 @@ async function openLocalProfile({file,signal},readerOptions,onLinked){
     const times=mode==='weekly'?plan.starts.filter(n=>n!==null):[plan.at]
     check(times.length===1 && (mode==='weekly'||plan.unit==='days'))
     const hour=Number(times[0].slice(0,2)),date=Plan.localDate(zone,first)
-    const before=stamp(stat(root))
     const catalog=await guardCatalog({file,signal,peer,manual,zone,hour,date},readerOptions)
     function current(){
       check(directory(parent,false)===base && stamp(stat(file))===id && catalog.check())
       last=advance(last,origin,Date.now(),performance.now())
       check(!signal.aborted && last.latest-first<300000 && sameGardenDay(last,zone,date))
     }
-    check(stamp(stat(root))===before)
+    const after=stamp(stat(root))
+    if(!before&&after)onExisting?.()
+    check(after===before)
     current()
     let used=false
     const summary=Object.freeze({ending:peer.address.slice(-5),zone,mode,manual})
     if(!before){
+      absent()
       // Requires a separate owner decision for a known first use. Never
       // treat a missing profile as proof that a timer has no prior history.
       function enroll(seen,consent){
@@ -135,13 +168,18 @@ async function openLocalProfile({file,signal},readerOptions,onLinked){
             current()
             check(seen===summary && same(snapshotEvidence(consent),{firstUse:true,linkHistory:true}))
           }
-          provision(root,file,peer,catalog.seed,guard)
+          absent()
+          provision(root,file,peer,catalog.seed,guard,absent)
           return Object.freeze({state:'linked'})
         }catch{return blocked}
       }
       return Object.freeze({state:'new',summary,enroll})
     }
     const original=lookup(root,file,peer,catalog.seed)
+    if(inspecting&&unfinished(original,()=>{
+      check(same(lookup(root,file,peer,catalog.seed),original))
+      current()
+    }))return Object.freeze({state:'pending',summary})
     openJournal(original.link)
     current()
     function resolve(target){

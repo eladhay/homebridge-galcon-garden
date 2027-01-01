@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0-preview.57 · Source preview
+
+- Plugin Config now explains a [pending rain check](docs/WEATHER.md#rain-check-pending) and keeps existing records intact. The warning cannot establish whether a timer received a request.
+- The settings process remembers existing history across weather and setup checks. A change to the storage folder invalidates first-use approval, even after cancelling and reopening the section.
+- Closing the section clears the earlier choices and prevents a delayed result from reappearing. The weather tools still provide advice only.
+
 ## 0.3.0-preview.52 · Source preview
 
 - The saved-plan weather check now distinguishes an unavailable reader, an unconfirmed Bluetooth connection and an unverified program. [Troubleshooting](docs/WEATHER.md#review-the-saved-plan-before-sharing-weather) explains what to do next.

@@ -14,6 +14,8 @@ if (typeof window.homebridge?.disableSaveButton === 'function' &&
 #gg fieldset{border:0;min-width:0;padding:0;margin:0}
 #gg label{display:block;font-weight:600;margin:14px 0 3px;font-size:15px}
 #gg #gg-history-note:not(:empty){background:#ebf6f1;color:#153f33;border-left:3px solid #14785e;padding:10px 12px;margin:12px 0;overflow-wrap:anywhere;border-radius:4px 10px 10px 4px}
+#gg #gg-history-note[data-tone="attention"]:not(:empty){background:#fff3da;color:#51380a;border-left-color:#996300;white-space:pre-line;line-height:1.5}
+#gg #gg-history-note[data-tone="attention"]:first-line{font-weight:650}
 #gg #gg-history-warning{color:#674216;background:#fff4df;padding:10px 12px;border-radius:9px}
 #gg #gg-history-new small{margin:10px 0 6px}
 #gg #gg-history-cancel{display:inline-block;background:transparent;color:inherit;box-shadow:inset 0 0 0 1px #8ba59b}

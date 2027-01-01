@@ -97,6 +97,7 @@ REVIEWED_IMAGES = {
     'docs/images/saved-weather-result.png': 'a6c496e1319114314ab80b5d359e4ef9cc91324e3e0103627a0e015b64f3eac3',
     'docs/images/saved-weather-decision.png': 'df7a17df2a48c1c46d7a76c18681a11ac042726f59f02de02c894b66e35bc9c2',
     'docs/images/history-linked.png': '451843b75d631998bb4627e96bac87c23a4be68074578d3719a161261321d6d5',
+    'docs/images/history-pending.png': '49fcffb650070b391fb3a2ba16777d1a2e6511d5cb1ba1c0109b98e528d89eaa',
     'demo/scene.svg': '755b93750aa540ee616f2d5660e902053151a6ed0db3db246bec0ca49367a651',
     'docs/images/cyclic-draft.png': '6baddd2fbcf315346c04e4072ce79c000ed279336ec87a1d51458ed863f626d1',
     'docs/images/child-switch.png': 'bdef36c8dde4353e4364ed36ae42781c24b8ef05a3d0729546f1529d19861104',
@@ -302,15 +303,15 @@ SCHEDULER_MODULES = {
 # The dashboard loads local setup only. The terminal command below is separate.
 RAIN_SETUP = {
     'homebridge-ui/rain/compare.cjs': '13966a5308ec948517dbdbe26f3232c60e5484b9f6b733b55bb8a6ce01d4f826',
-    'homebridge-ui/rain/advice.cjs': 'f2420f4ef52f24c287dc0227b6918278934f90f719be36b5a5b037b2f588e2aa',
+    'homebridge-ui/rain/advice.cjs': 'cd663cba0bf0780740835508c563de08514501ed5adfe45b0dca01813be5fa7b',
     'homebridge-ui/rain/catalog.cjs': 'ed547a970e2d459d72a7271f33e8487dd8b7a8c466b44b0525f3cbdc4bf80685',
     'homebridge-ui/rain/config.cjs': 'c9251bbad71e434d0183ffb108c814eefb91ed73f5e971079bd388a9bdfc3e4b',
     'homebridge-ui/rain/draft.js': '0b5032665fcf4914fefe84cba945735ec898a1f5c91447e3c5c1eefbe0a7de25',
     'homebridge-ui/rain/planner.js': 'e5814990a9dc4a288ca2c4b372206dfd83401541d9202e0740098f90edd3f789',
-    'homebridge-ui/rain/profile.cjs': '4a6e7cf8a0adaa28fd390a2d5672933221228d2b1bf9b83c0e5dbb7208752d99',
+    'homebridge-ui/rain/profile.cjs': 'a1ca1d5f5c0ea32c0462c75836216e63097371d66aace81ae71bdfcbd47e076b',
     'homebridge-ui/rain/rain.js': '1b2c79f8e7d2674d1eda7f1e4f5fd58c68ebe0c57ffa6af1be3f51ae4e38a07d',
     'homebridge-ui/rain/record.cjs': 'c9b045248e17242b9f3be619e2c3d7538cb2f02c5722825f57ce02b440040624',
-    'homebridge-ui/rain/session.cjs': '0e756eca93f5f38f59977a9504e85967120ecafae25782dbc7543a93625646c1',
+    'homebridge-ui/rain/session.cjs': '1e211561d1d328224d6ecd3470206f0dc239f39cf38e9fe0cfe546c29711d0bc',
     'homebridge-ui/rain/snapshot.cjs': '67a5dca1e4ee1ff347b0eacdd98ed8b11b20fa042502861a085c3c8c71dbc822',
 }
 
@@ -319,7 +320,7 @@ RAIN_SETUP = {
 RAIN_TERMINAL = {
     'tools/check-saved-rain.cjs': '0ecb0790f9b30925260c98807e3477681276b434a7fbb723b6fd4ab4a416342a',
     'tools/forecast-client.js': 'f1685806fea18ac082849277db71c2ab15eac9575562ba8fb19f679c7eae44c5',
-    'tools/rain-files.json': '5b28727e868f8b75a88a6510e5fc3378e9177056124bc103341a3a109d70638f',
+    'tools/rain-files.json': '7f4e0fecc83ba1c66535d00a0cb77b088525a886aa9f596295a7b90b86efd5b4',
     'tools/rain-reader.cjs': 'edb471550e0cf5acff8b1297c6c6f93d71f0675f81b0c0fcaace72a750205f3e',
     'tools/saved-rain.cjs': '17bce2d174ece9bf4276cade1a3a7c535ca660272f8227f45a5a83af5ceac94b',
 }

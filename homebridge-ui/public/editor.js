@@ -1279,7 +1279,7 @@
         historyBox===$('history')&&button===$('history-inspect')&&
         first===$('history-first')&&link===$('history-link')&&create===$('history-create')&&
         !historyBox.closest('[hidden],[inert]')
-      const end=(text='',notify=false)=>{
+      const end=(text='',notify=false,attention=false)=>{
         const send=notify&&(visit||pending)&&scheduleHost()
         visit=pending=expires=undefined
         clearTimeout(alarm)
@@ -1290,10 +1290,11 @@
         first.disabled=link.disabled=false
         button.hidden=false
         button.disabled=false
+        note.setAttribute('data-tone',attention||unconfirmed?'attention':'neutral')
         note.textContent=unconfirmed?uncertain:text
         if(send)try{hostDeadline()(()=>requestChange.call(host,'/rain-history',{action:'cancel'})).catch(()=>{})}catch{}
       }
-      const warn='History could not be verified. Check the saved plan and any unfinished schedule change. Keep the existing profile.'
+      const warn='History could not be verified. Check the saved plan and any unfinished schedule change. Keep the existing profile. Never repeat an uncertain request.'
       const uncertain='Setup could not be confirmed. Check saved history before doing anything else.'
       const agree=()=>choices.has(first)&&choices.has(link)&&first.checked&&link.checked&&!section.hidden&&!first.disabled&&!link.disabled
       isHistoryConsent=t=>t===first||t===link
@@ -1306,6 +1307,13 @@
       }
       const dismiss=()=>end('',true)
       historyBox.ontoggle=()=>{if(!historyBox.open)dismiss()}
+      // A rapid close and reopen can produce just one toggle. Forget
+      // both old approvals and in-flight responses when the panel closes.
+      if(typeof MutationObserver==='function'){
+        new MutationObserver(events=>{
+          if(events.some(e=>e.attributeName!=='open'||e.oldValue!==null))dismiss()
+        }).observe(historyBox,{attributes:true,attributeFilter:['open','hidden','inert'],attributeOldValue:true})
+      }
       document.addEventListener('visibilitychange',()=>{if(document.hidden)dismiss()})
       document.defaultView?.addEventListener('pagehide',dismiss)
       first.onclick=link.onclick=event=>{
@@ -1335,6 +1343,7 @@
         button.disabled=true
         cancel.hidden=writing
         if(writing)create.disabled=true
+        note.setAttribute('data-tone','neutral')
         note.textContent=writing?'Checking the saved timer…':'Checking local records…'
         const ask=hostDeadline(15000)
         let sent=false
@@ -1365,6 +1374,16 @@
              reply.manual!==prior.enableControl||!['weekly','cyclic'].includes(reply.mode))throw Error()
           const which='Timer ending '+reply.ending+' · '+(reply.mode==='weekly'?'Weekly':'Cyclic')+
             ' · '+reply.zone+' · '+(reply.manual?'Manual access':'Status only')
+          if(reply.state==='pending'&&Object.keys(reply).length===5){
+            created=true
+            unconfirmed=false
+            end([
+              'Rain check pending',
+              'A check may still be running or its outcome may be unknown. Keep the history and do not repeat the request.',
+              'After all checks end, verify Rain Off and the next irrigation in Galcon BT. Never cancel an unfamiliar pause.'
+            ].join('\n'),false,true)
+            return
+          }
           if(reply.state==='linked'&&Object.keys(reply).length===5){
             created=true
             unconfirmed=false
@@ -1383,7 +1402,7 @@
           expires=hostDeadline(180000)
           alarm=setTimeout(()=>end('Review expired. Check saved history again.',true),180000)
         }catch{
-          if(pending===item)end(sent?uncertain:warn,true)
+          if(pending===item)end(sent?uncertain:warn,true,true)
         }
       }
       button.onclick=event=>{if(event.isTrusted)act(false)}

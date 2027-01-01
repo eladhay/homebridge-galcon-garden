@@ -10,8 +10,23 @@ const {openingRevision}=require('../weekly')
 const blocked=Object.freeze({state:'blocked'})
 function rainSetup(file,open=openLocalProfile){
   const revision=openingRevision(file)
+  // A transient create and move can leave no entry for a later inspection.
+  // Keep the original storage directory revision across all tickets in
+  // this settings child. A change affects first use only, never a read.
+  function generation(){
+    try{
+      if(revision){
+        const parent=require('node:path').dirname(file)
+        const s=require('node:fs').lstatSync(parent,{bigint:true})
+        if(s.isDirectory())return [s.dev,s.ino,s.ctimeNs,s.size].join('/')
+      }
+    }catch{}
+  }
+  const opened=generation()
+  const allowNew=()=>!claimed&&!!opened&&generation()===opened
   const current=()=>!!revision&&revision===openingRevision(file)
   let active,closed=false,claimed=false
+  function remember(){claimed=true}
   function cancel(){
     const old=active
     active=undefined
@@ -37,21 +52,29 @@ function rainSetup(file,open=openLocalProfile){
         active=started=ticket
         ticket.timer=setTimeout(()=>{if(active===ticket)cancel()},240000)
         ticket.timer.unref?.()
-        const profile=await open({file,signal:ticket.abort.signal})
+        // This flag is one way. A failed inspection, cancellation or
+        // subsequent missing directory cannot restore first-use rights.
+        const profile=await open({file,signal:ticket.abort.signal,onExisting:remember})
         if(closed||active!==ticket)return blocked
         if(!current())throw Error()
         const {state,summary}=profile
+        if(state==='pending'){
+          claimed=true
+          cancel()
+          const {ending,mode,zone,manual}=summary
+          return {state,ending,mode,zone,manual}
+        }
         if(state==='linked'){
           claimed=true
           cancel()
           return {state,...summary}
         }
-        if(claimed||state!=='new')throw Error()
+        if(state!=='new'||!allowNew())throw Error()
         ticket.visit=randomBytes(16).toString('hex')
         ticket.profile=profile
         return {state,...summary,visit:ticket.visit}
       }
-      if(!old?.profile || active!==old || !same(body,{
+      if(!old?.profile || !allowNew() || active!==old || !same(body,{
         action:'link',visit:old.visit,firstUse:true,linkHistory:true
       }))throw Error()
       active=undefined
@@ -69,6 +92,6 @@ function rainSetup(file,open=openLocalProfile){
     }
   }
   function close(){closed=true;cancel()}
-  return {run,cancel,close}
+  return {run,cancel,close,remember}
 }
 module.exports={rainSetup}

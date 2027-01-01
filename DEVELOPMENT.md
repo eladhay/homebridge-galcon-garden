@@ -110,11 +110,13 @@ node test/upgrade.cjs --registry "$UI_ROOT"
 
 The installed dashboard check creates a fresh rain history for each fictional profile. It uses the packaged history and advice handlers with a simulated timer and intercepts weather requests in the browser. A Weekly match and a Cyclic match must each request weather once with explicit consent. A different duration or a profile saved again after the match must send no request.
 
-To refresh the six [rain guide](docs/WEATHER.md) images, set `GARDEN_SAMPLES` to a new directory outside the checkout and append `--capture-saved-weather` to the dashboard command. Use the same isolated fixtures. Review the captures for private data, text and cropping before replacing the images and updating their dimensions and privacy checksums. A normal run saves no screenshots.
+To refresh the seven [rain guide](docs/WEATHER.md) images, set `GARDEN_SAMPLES` to a new directory outside the checkout and append `--capture-saved-weather` to the dashboard command. Use the same isolated fixtures. Review the captures for private data, text and cropping before replacing the images and updating their dimensions and privacy checksums. A normal run saves no screenshots.
 
 The installed dashboard also runs `test/packed-first-return.cjs`. It uses fictional plans to check a Weekly duration and Cyclic repeat through review and cancellation, plus a narrow preview with editing off. It checks the single program read, request sequence, unchanged configuration and absence of any save. For the two [return examples](docs/CONFIG.md#preview-the-first-saved-plan), set `GARDEN_SAMPLES` to a new directory and append `--capture-first-plan` to the dashboard command. Inspect both images, dimensions and privacy digests before replacing the guide images.
 
 Keep the vendor notice with the UI library. Review any upstream library update separately and compare it to the corresponding browser helper. Use synthetic plans and forecast input across multiple time zones. Test missing data, an offset change, stale forecasts, changes to the selected period and loss of consent. The [weather guide](docs/WEATHER.md) describes what leaves the browser when a person explicitly asks for live data.
+
+The [history warning](docs/WEATHER.md#rain-check-pending) uses a fictional pending entry. Keep the first-use checks, simulated folder move and delayed browser response inside the disposable profile. The setup tests compare both weekly and cyclic drafts. Verify that the original pending entry stays unchanged and that a new check never sends weather or timer requests while the entry is present.
 
 ### Check the saved-plan prompts offline
 
@@ -160,7 +162,7 @@ The optional `node test/realtime.cjs` and `node test/realtime.cjs --extended` co
 
 ```sh
 npm pack --offline --ignore-scripts --pack-destination "$scratch"
-archive="$scratch/homebridge-galcon-garden-0.3.0-preview.52.tgz"
+archive="$scratch/homebridge-galcon-garden-0.3.0-preview.57.tgz"
 python3 -ISB tools/stage_package.py --check "$archive"
 ```
 
